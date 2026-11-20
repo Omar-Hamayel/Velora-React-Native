@@ -1,23 +1,20 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type APIRequestContext } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
-const evidence=process.env.VELORA_MOBILE_EVIDENCE;
+import { assertIsolatedBackend, backend, evidence, link } from "./isolation";
 test.skip(!evidence,"Requires the isolated local mail/backend/database fixture.");
-const backend="http://127.0.0.1:18081";
 function mails() { return JSON.parse(fs.readFileSync(path.join(evidence!,"synthetic-mail.json"),"utf8")) as {to:string;html:string}[]; }
-function ensureFixture() {
-  const db=fs.readFileSync(path.join(evidence!,"database.txt"),"utf8").replace(/^\uFEFF/,"").trim();
-  if(!/^Velora_Mobile_[a-f0-9]{32}$/.test(db))throw Error("Not an isolated synthetic fixture");
-}
+// Refuses to write unless VELORA_E2E_BACKEND is set and serves the isolated Velora_Mobile_* LocalDB.
+const ensureFixture=(request:APIRequestContext)=>assertIsolatedBackend(request);
 for(const language of ["en","ar"] as const) test(`forgot-password ${language}: visible confirmation and a real usable reset link`,async({page,request,context})=>{
-  ensureFixture();
+  await ensureFixture(request);
   const email=`reset-${language}-${Date.now()}@example.invalid`,oldPassword="SyntheticBefore1",newPassword="SyntheticAfter2";
   const registered=await request.post(backend+"/api/Identity/Auth/register",{data:{fullName:"Synthetic Reset User",email,password:oldPassword,confirmPassword:oldPassword,gender:"female",dateOfBirth:"1990-01-01"}});
   expect(registered.status()).toBe(200);
   const mail=mails().findLast(m=>m.to.includes(email))!;
-  const link=mail.html.match(/href=["'](http:\/\/127\.0\.0\.1:18081\/confirm-email\.html\?[^"']+)/)!;
-  const confirm=new URL(link[1].replace(/&amp;/g,"&"));
+  const confirmLink=mail.html.match(link("confirm-email.html"))!;
+  const confirm=new URL(confirmLink[1].replace(/&amp;/g,"&"));
   expect((await request.get(backend+"/api/Identity/Auth/confirm-email",{params:{UserId:confirm.searchParams.get("userId")!,Token:confirm.searchParams.get("token")!}})).status()).toBe(200);
   await page.goto("/");await expect(page.locator("video")).toHaveCount(0,{timeout:45000});
   await page.getByText("Get Started",{exact:true}).click();await page.waitForTimeout(1500);
@@ -34,7 +31,7 @@ for(const language of ["en","ar"] as const) test(`forgot-password ${language}: v
   await expect(page.getByText(copy.enterYourEmailAboveThenTapForgotPasswordAgain,{exact:true})).toHaveCount(0);
   expect(forgotCalls).toBe(1);
   const resetMail=mails().findLast(m=>m.to.includes(email)&&m.html.includes("/reset-password.html?"))!;expect(resetMail).toBeTruthy();
-  const resetLink=resetMail.html.match(/href=["'](http:\/\/127\.0\.0\.1:18081\/reset-password\.html\?[^"']+)/)!;
+  const resetLink=resetMail.html.match(link("reset-password.html"))!;
   const resetUrl=resetLink[1].replace(/&amp;/g,"&");
   const resetPage=await context.newPage();await resetPage.goto(resetUrl);
   await expect(resetPage.getByText("Reset your password",{exact:true})).toBeVisible();
@@ -51,7 +48,7 @@ for(const language of ["en","ar"] as const) test(`forgot-password ${language}: v
 });
 
 test("forgot-password keeps unknown and unconfirmed accounts neutral without sending reset mail",async({request})=>{
-  ensureFixture();
+  await ensureFixture(request);
   const email=`unconfirmed-reset-${Date.now()}@example.invalid`;
   expect((await request.post(backend+"/api/Identity/Auth/register",{data:{fullName:"Synthetic Unconfirmed User",email,password:"SyntheticBefore1",confirmPassword:"SyntheticBefore1",gender:"female",dateOfBirth:"1990-01-01"}})).status()).toBe(200);
   const before=mails().filter(m=>m.html.includes("/reset-password.html?")).length;

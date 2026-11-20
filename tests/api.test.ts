@@ -93,6 +93,9 @@ it("completes onboarding with actual disease IDs and stores the refreshed token"
   fetchMock.mockResolvedValueOnce(ok([{id:91,code:"hypertension",name:"Hypertension"}])).mockResolvedValueOnce(ok({token:"refreshed",userId:"synthetic",requiresProfileCompletion:false}));
   await api.completeOnboarding(body,["hypertension"]);
   expect(JSON.parse(fetchMock.mock.calls[1][1].body).diseases).toEqual({diseaseIds:[91]});expect(api.getAuthToken()).toBe("refreshed");
+  // I1: the device time zone travels with onboarding so the first plan is the local-day plan.
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body).timeZoneId).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  expect(JSON.parse(fetchMock.mock.calls[1][1].body).timeZoneId).toBe(api.recommendationTimeZone());
 });
 it("retrieves persisted recommendations and maps feedback/completion to the owned row ID",async()=>{
   fetchMock.mockImplementation(async()=>ok([]));await api.getRecommendations();await api.updateRecommendationFeedback(51,"liked",true);

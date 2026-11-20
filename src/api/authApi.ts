@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { resolveApiBaseUrl } from "./config";
 import { translate, type Language } from "../localization/core";
+import type { ExerciseScreening, ExerciseScreeningStatus, SubmitExerciseScreening } from "../screening/exerciseScreening";
 
 const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL, Platform.OS, __DEV__, process.env.EXPO_PUBLIC_ALLOW_LOCAL_HTTP === "true");
 
@@ -366,7 +367,9 @@ export function onboardingBody(payload: BodyInfoRequest, diseaseIds: number[]) {
 }
 export async function completeOnboarding(payload: BodyInfoRequest, conditions: DiseaseType[] = []): Promise<LoginResponse> {
   const ids = await resolveDiseaseIds(conditions);
-  const result = await request<LoginResponse>("/api/User/Onboarding/complete", { method: "POST", body: JSON.stringify(onboardingBody(payload, ids)) });
+  // The device zone makes the first plan the user's local-day plan, so opening Home does not
+  // trigger a second generation (older backends ignore the extra field).
+  const result = await request<LoginResponse>("/api/User/Onboarding/complete", { method: "POST", body: JSON.stringify({ ...onboardingBody(payload, ids), timeZoneId: recommendationTimeZone() }) });
   setAuthToken(result.token);
   await saveSession();
   return result;
@@ -410,6 +413,14 @@ export async function getGenerationStatus(): Promise<GenerationState | null> {
   try { return await request("/api/AI/recommendations/status"); } catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
 }
 export function retryGeneration(): Promise<GenerationState> { return request("/api/AI/recommendations/generate", {method: "POST"}); }
+// Display evidence for the caller's own recommendations (see src/analytics/impressions.ts for when
+// an item counts as displayed). Carries ids and display context only: no health data, no text.
+export type ImpressionItem = { recommendationId: number; position: number; listSize: number; clientObservedAt?: string };
+export type ImpressionBatch = { surface: "today_plan"; timeZoneId?: string; language?: Language; items: ImpressionItem[] };
+export type RecordedImpressions = { items: { recommendationId: number; impressionId: string; created: boolean }[] };
+export function recordImpressions(batch: ImpressionBatch): Promise<RecordedImpressions> {
+  return request("/api/AI/recommendations/impressions", { method: "POST", body: JSON.stringify(batch) });
+}
 export function updateRecommendationFeedback(id: number, feedback: "liked" | "disliked" | null, isCompleted: boolean): Promise<RecommendationRecord> {
   return request(`/api/User/Recommendation/${id}/feedback`, { method: "PATCH", body: JSON.stringify({feedback, isCompleted}) });
 }
@@ -540,4 +551,28 @@ export function getMedications(): Promise<MedicationRecord[]> {
 
 export function deleteMedication(id: number): Promise<void> {
   return request(`/api/User/Medication/${id}`, { method: "DELETE" });
+}
+
+// ---- Exercise Safety Check (ExerciseSafetyScreeningV1) --------------------------------------------------------
+// Owner-only endpoints; the user id always comes from the JWT. Answers are never logged or stored on the device.
+// Screens using these are gated by EXERCISE_SAFETY_CHECK_ENABLED (disabled until clinical/privacy approval).
+const SCREENING_PATH = "/api/User/ExerciseSafetyScreening";
+
+export function getExerciseScreeningStatus(): Promise<ExerciseScreeningStatus> {
+  return request(`${SCREENING_PATH}/status`);
+}
+
+/** The current screening, or null when none is on record (404). */
+export async function getCurrentExerciseScreening(): Promise<ExerciseScreening | null> {
+  try { return await request<ExerciseScreening>(`${SCREENING_PATH}/current`); }
+  catch (e) { if (e instanceof ApiError && e.status === 404) return null; throw e; }
+}
+
+/**
+ * Submits a new screening. Reuse the same idempotencyKey when retrying after a network failure.
+ * A 409 (ApiError.status === 409) means the stored answers changed elsewhere: reload and let the user review;
+ * never auto-resubmit.
+ */
+export function submitExerciseScreening(body: SubmitExerciseScreening, idempotencyKey: string): Promise<ExerciseScreening> {
+  return request(SCREENING_PATH, { method: "POST", body: JSON.stringify(body), headers: { "Idempotency-Key": idempotencyKey } });
 }

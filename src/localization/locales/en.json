@@ -522,6 +522,106 @@
     "DateInput": {
       "ddMmYyyy": "DD/MM/YYYY",
       "enterAValidDateDdMmYyyy": "Enter a valid date (DD/MM/YYYY)."
+    },
+    "ExerciseSafety": {
+      "title": "Exercise safety check",
+      "draftNotice": "Draft wording pending clinical review.",
+      "intro": "These questions help decide whether exercise suggestions may be appropriate for you. This is not a medical assessment and does not replace your doctor. Exercise suggestions are not available yet.",
+      "continue": "Continue",
+      "notNow": "Not now",
+      "later": "Later",
+      "startNow": "Start now",
+      "postOnboardingTitle": "Exercise safety check (optional)",
+      "postOnboardingBody": "About 2 minutes. You can also do it later from Health Records.",
+      "healthRecordsRow": "Exercise safety check",
+      "statusNotCompleted": "Not completed",
+      "statusCompletedOn": "Completed on {{date}}",
+      "statusReview": "Please review your answers",
+      "sectionProgress": "Section {{current}} of {{total}}",
+      "sections": {
+        "symptoms": "Symptoms",
+        "history": "Medical history",
+        "pregnancy": "Pregnancy",
+        "exercise": "Current exercise",
+        "limitations": "Limitations",
+        "clearance": "Doctor's advice",
+        "review": "Review"
+      },
+      "answers": {
+        "yes": "Yes",
+        "no": "No",
+        "unknown": "Not sure"
+      },
+      "symptoms": {
+        "chestPain": "Do you get pain, pressure or discomfort in your chest, neck, jaw or arms, at rest or during activity?",
+        "unusualShortnessOfBreath": "Do you get unusually short of breath at rest or with light activity?",
+        "dizzinessOrFainting": "Have you felt dizzy or light-headed, or fainted?",
+        "palpitations": "Do you notice a racing, pounding or irregular heartbeat?",
+        "otherWarningSymptoms": "Do you have any other symptom that worries you during physical activity?",
+        "breathlessnessLyingDown": "Do you get short of breath when lying flat, or wake up at night short of breath?",
+        "ankleSwelling": "Do you have swelling in your ankles?",
+        "legPainWhenWalking": "Do you get pain or cramping in your legs when walking that goes away when you rest?",
+        "knownHeartMurmur": "Has a doctor told you that you have a heart murmur?",
+        "unusualFatigueWithUsualActivities": "Do you feel unusually tired or short of breath during your usual daily activities?"
+      },
+      "history": {
+        "knownCardiovascularDisease": "Has a doctor ever told you that you have heart or blood vessel disease?",
+        "knownRenalDisease": "Has a doctor ever told you that you have kidney disease?",
+        "knownMetabolicDisease": "Has a doctor ever told you that you have diabetes?"
+      },
+      "pregnancyQuestion": "Are you currently pregnant?",
+      "exercise": {
+        "currentlyExercising": "Do you currently do planned exercise?",
+        "days": "Days per week",
+        "minutes": "Minutes per session",
+        "notSureNumber": "Not sure",
+        "intensity": "Usual intensity",
+        "regular3Months": "Have you exercised like this for at least 3 months?",
+        "intensityOptions": {
+          "light": "Light",
+          "moderate": "Moderate",
+          "vigorous": "Vigorous",
+          "unknown": "Not sure"
+        }
+      },
+      "limitations": {
+        "joint": "Do you have a joint or mobility limitation?",
+        "sites": "Where?",
+        "siteOptions": {
+          "lower_limb": "Legs or feet",
+          "upper_limb": "Arms or hands",
+          "back": "Back",
+          "balance": "Balance",
+          "other": "Other"
+        },
+        "restrictions": "Has a doctor told you to limit or avoid some exercise?"
+      },
+      "clearance": {
+        "question": "Have you been told you need a doctor's OK before exercising?",
+        "options": {
+          "unknown": "Not sure",
+          "pending": "I'm waiting for a doctor's OK",
+          "reported_cleared": "A doctor told me I can exercise"
+        },
+        "notVerified": "This is recorded as your own report. It is not verified."
+      },
+      "unansweredHint": "Please answer every question. \"Not sure\" is a valid answer.",
+      "next": "Next",
+      "back": "Back",
+      "submit": "Submit",
+      "submitting": "Saving…",
+      "warningSymptom": "Based on your answers, please talk to a doctor before starting or increasing exercise.",
+      "urgentCare": "If you have chest pain, severe shortness of breath or fainting right now, seek emergency care.",
+      "confirmTitle": "Thank you",
+      "confirmBody": "Your answers were saved on {{date}}.",
+      "notAvailable": "Exercise suggestions are not available yet.",
+      "staleConflict": "Your exercise safety answers were updated elsewhere. Please review the latest answers.",
+      "genderUnavailable": "Your profile gender is needed for this check. Please complete your profile first.",
+      "discardTitle": "Discard your answers?",
+      "discardBody": "Your answers have not been saved.",
+      "discard": "Discard",
+      "keepEditing": "Keep editing",
+      "done": "Done"
     }
   },
   "errors": {

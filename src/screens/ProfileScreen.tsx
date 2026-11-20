@@ -108,12 +108,15 @@ export default function ProfileScreen({
   onGoToLabResults,
   onGoToBloodPressure,
   onGoToMedication,
+  onGoToExerciseSafety,
   onLogout,
 }: {
   onGoToHome?: (origin: ScreenPoint) => void;
   onGoToLabResults?: (origin: ScreenPoint) => void;
   onGoToBloodPressure?: (origin: ScreenPoint) => void;
   onGoToMedication?: (origin: ScreenPoint) => void;
+  /** Only passed when EXERCISE_SAFETY_CHECK_ENABLED is true (disabled until clinical/privacy approval). */
+  onGoToExerciseSafety?: (origin: ScreenPoint) => void;
   onLogout?: () => void;
 }) {
   const user = getCurrentUser();
@@ -425,6 +428,20 @@ export default function ProfileScreen({
                   <Ionicons name={i18n.language === "ar" ? "chevron-back" : "chevron-forward"} size={18} color={COLORS.grayLight} />
                 </TouchableOpacity>
               ))}
+              {onGoToExerciseSafety && (
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  style={[styles.menuRow, styles.menuRowLast]}
+                  accessibilityRole="button"
+                  onPress={(e) => onGoToExerciseSafety({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+                >
+                  <View style={styles.infoIconBadge}>
+                    <Ionicons name="shield-checkmark-outline" size={16} color={COLORS.teal} />
+                  </View>
+                  <Text style={styles.menuLabel}>{translate("screens.ExerciseSafety.healthRecordsRow")}</Text>
+                  <Ionicons name={i18n.language === "ar" ? "chevron-back" : "chevron-forward"} size={18} color={COLORS.grayLight} />
+                </TouchableOpacity>
+              )}
             </View>
 
             {/* Settings */}

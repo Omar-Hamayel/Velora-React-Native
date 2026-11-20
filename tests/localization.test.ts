@@ -90,8 +90,11 @@ describe("language persistence and synchronization", () => {
   });
 });
 it("configures web/emulator/physical hosts centrally and validates release URLs", () => {
-  expect(resolveApiBaseUrl(undefined,"android",true)).toBe("http://10.0.2.2:18081");
-  expect(resolveApiBaseUrl(undefined,"web",true)).toBe("http://127.0.0.1:18081");
+  // No implicit default in any build: the backend must always be named explicitly.
+  expect(() => resolveApiBaseUrl(undefined,"android",true)).toThrow(/EXPO_PUBLIC_API_BASE_URL is required/);
+  expect(() => resolveApiBaseUrl("  ","web",true)).toThrow(/EXPO_PUBLIC_API_BASE_URL is required/);
+  expect(resolveApiBaseUrl("http://10.0.2.2:18091","android",true)).toBe("http://10.0.2.2:18091");
+  expect(resolveApiBaseUrl("http://127.0.0.1:18091/","web",true)).toBe("http://127.0.0.1:18091");
   expect(resolveApiBaseUrl("https://backend.example/","ios",false)).toBe("https://backend.example");
   expect(() => resolveApiBaseUrl("http://backend.example","web",false)).toThrow();
   expect(() => resolveApiBaseUrl("https://user:pass@backend.example","web",true)).toThrow();

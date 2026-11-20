@@ -15,7 +15,10 @@ import ProfileScreen from "./src/screens/ProfileScreen";
 import LabResultsScreen from "./src/screens/LabResultsScreen";
 import BloodPressureScreen from "./src/screens/BloodPressureScreen";
 import MedicationScreen from "./src/screens/MedicationScreen";
+import ExerciseSafetyScreen from "./src/screens/ExerciseSafetyScreen";
+import { EXERCISE_SAFETY_CHECK_ENABLED } from "./src/config/featureFlags";
 import { loadPersistedSession, mapNextStepToUiStep } from "./src/api/authApi";
+import { ScreenVisibleContext } from "./src/analytics/ScreenVisibility";
 
 const FADE_DURATION = 500;
 const BUBBLE_BASE_SIZE = 36;
@@ -52,7 +55,8 @@ type Screen =
   | "profile"
   | "labResults"
   | "bloodPressure"
-  | "medication";
+  | "medication"
+  | "exerciseSafety";
 
 // The flow branches from "welcome" (to either "signup" or "healthInfo"), so
 // "previous screen" is a lookup rather than a simple linear order. Onboarding
@@ -106,11 +110,14 @@ function AppContent() {
   const [recordsOrigin, setRecordsOrigin] = useState<"home" | "profile">("home");
   const recordsOriginRef = useRef(recordsOrigin);
   recordsOriginRef.current = recordsOrigin;
+  // Exercise Safety Check entry (gated by EXERCISE_SAFETY_CHECK_ENABLED; disabled until approval).
+  const [exerciseSafetyEntry, setExerciseSafetyEntry] = useState<"postOnboarding" | "records">("records");
 
   function getPreviousScreen(current: Screen): Screen | null {
     if (current === "labResults" || current === "bloodPressure" || current === "medication") {
       return recordsOriginRef.current;
     }
+    if (current === "exerciseSafety") return exerciseSafetyEntry === "postOnboarding" ? "home" : recordsOriginRef.current;
     return PREVIOUS_SCREEN[current] ?? null;
   }
 
@@ -172,7 +179,12 @@ function AppContent() {
   // SignUpScreen's "Next" also lands back on the login page for now, until
   // there's a real account-creation step to send it to instead.
   const handleSignUpNext = transitionTo("welcome");
-  const handleHealthInfoNext = transitionTo("home");
+  // With the Exercise Safety Check disabled (default) this is exactly the previous behaviour: go Home.
+  const handleHealthInfoNext = (origin: ScreenPoint) => {
+    if (!EXERCISE_SAFETY_CHECK_ENABLED) return transitionTo("home")(origin);
+    setExerciseSafetyEntry("postOnboarding");
+    return transitionTo("exerciseSafety")(origin);
+  };
   const handleGoToProfile = transitionTo("profile");
   const handleGoToHome = transitionTo("home");
   // Logout has no press-origin of its own to grow the bubble from — centers
@@ -193,6 +205,11 @@ function AppContent() {
   const handleGoToBloodPressure = goToRecordsScreen("bloodPressure");
   const handleGoToMedication = goToRecordsScreen("medication");
   const handleRecordsBack = (origin: ScreenPoint) => transitionTo(recordsOriginRef.current)(origin);
+  const handleGoToExerciseSafety = (origin: ScreenPoint) => {
+    setRecordsOrigin(screenRef.current === "profile" ? "profile" : "home");
+    setExerciseSafetyEntry("records");
+    transitionTo("exerciseSafety")(origin);
+  };
 
   // Login branches: a profile that's already complete skips straight to
   // Home, otherwise onboarding resumes at whatever step the backend says
@@ -241,6 +258,8 @@ function AppContent() {
   if (!initialized) return <View style={styles.container} />;
   return (
     <LocalizedView testID="app-layout" style={styles.container} {...panResponder.panHandlers}>
+      {/* Impressions only count once the splash and transition overlays are gone. */}
+      <ScreenVisibleContext.Provider value={!splashMounted && !bubbleVisible}>
       <Animated.View style={[styles.layer, { opacity: contentOpacity }]}>
         {screen === "onboarding" && <OnboardingScreen onGetStarted={handleGetStarted} />}
         {screen === "welcome" && (
@@ -271,6 +290,7 @@ function AppContent() {
             onGoToLabResults={handleGoToLabResults}
             onGoToBloodPressure={handleGoToBloodPressure}
             onGoToMedication={handleGoToMedication}
+            onGoToExerciseSafety={EXERCISE_SAFETY_CHECK_ENABLED ? handleGoToExerciseSafety : undefined}
             onLogout={handleLogout}
           />
         )}
@@ -295,7 +315,18 @@ function AppContent() {
             }
           />
         )}
+        {screen === "exerciseSafety" && EXERCISE_SAFETY_CHECK_ENABLED && (
+          <ExerciseSafetyScreen
+            entry={exerciseSafetyEntry}
+            onBack={() =>
+              exerciseSafetyEntry === "postOnboarding"
+                ? transitionTo("home")({ x: contentLeft + 30, y: 60 })
+                : handleRecordsBack({ x: contentLeft + 30, y: 60 })
+            }
+          />
+        )}
       </Animated.View>
+      </ScreenVisibleContext.Provider>
 
       {splashMounted && (
         <Animated.View

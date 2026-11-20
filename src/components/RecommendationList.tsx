@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, View, TouchableOpacity, StyleSheet } from "react-native";
+import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, AppState, Dimensions, Platform, View, TouchableOpacity, StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Text } from "./LocalizedText";
 import ErrorBanner from "./ErrorBanner";
@@ -8,6 +8,35 @@ import { getTodayPlan, getRecommendationHistory, ensureDailyPlan, recommendation
 import { translate, recommendationText, localizedReasons } from "../localization/core";
 import { Ionicons } from "@expo/vector-icons";
 import LocalizedView from "./LocalizedView";
+import { DwellTimer, IMPRESSION_RULE, impressions, visibleFraction } from "../analytics/impressions";
+import { ScreenVisibleContext } from "../analytics/ScreenVisibility";
+
+function inForeground(): boolean {
+  if (AppState.currentState !== "active") return false;
+  return Platform.OS !== "web" || typeof document === "undefined" || document.visibilityState === "visible";
+}
+
+/** Reports an impression once the card meets the impression definition (src/analytics/impressions.ts). */
+function TrackedCard({ id, position, listSize, active, children }: { id: number; position: number; listSize: number; active: boolean; children: React.ReactNode }) {
+  const ref = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (!active || impressions.has(id)) return;
+    const dwell = new DwellTimer();
+    let done = false;
+    const timer = setInterval(() => {
+      const node = ref.current;
+      if (done || !node) return;
+      if (!inForeground()) { dwell.sample(false, Date.now()); return; }
+      node.measureInWindow((x: number, y: number, width: number, height: number) => {
+        if (done) return;
+        const visible = visibleFraction({ x, y, width, height }, Dimensions.get("window")) >= IMPRESSION_RULE.minVisibleFraction;
+        if (dwell.sample(visible, Date.now())) { done = true; clearInterval(timer); impressions.report({ recommendationId: id, position, listSize }); }
+      });
+    }, IMPRESSION_RULE.sampleMs);
+    return () => { done = true; clearInterval(timer); };
+  }, [active, id, position, listSize]);
+  return <View ref={ref} collapsable={false} testID={`impression-area-${id}`}>{children}</View>;
+}
 
 type Tab = "today" | "completed" | "history";
 function timestamp(value?: string | null) {
@@ -18,6 +47,7 @@ function timestamp(value?: string | null) {
 
 export default function RecommendationList() {
   useTranslation();
+  const screenVisible = useContext(ScreenVisibleContext);
   const [plan, setPlan] = useState<RecommendationPlan | null>(null);
   const [tab, setTab] = useState<Tab>("today");
   const [history, setHistory] = useState<RecommendationRecord[]>([]);
@@ -155,9 +185,10 @@ export default function RecommendationList() {
       </TouchableOpacity>}
     </View>}
     {!loading && !historyLoading && !error && rows.length === 0 && (tab !== "today" || !plan?.isStale) && <Text>{translate(tab === "history" ? "recommendationUi.noHistory" : tab === "completed" ? "recommendationUi.noCompleted" : completed.length > 0 ? "recommendationUi.allDone" : "recommendationUi.empty")}</Text>}
-    {!loading && !historyLoading && !error && rows.map(item => {
+    {!loading && !historyLoading && !error && rows.map((item, index) => {
       const explanation = localizedReasons(item);
-      return <View key={item.id} testID={`recommendation-${item.id}`} style={styles.card}>
+      const tracked = tab === "today" && screenVisible && !!plan && !plan.isStale && rows.length <= 50;
+      return <TrackedCard key={item.id} id={item.id} position={index + 1} listSize={rows.length} active={tracked}><View testID={`recommendation-${item.id}`} style={styles.card}>
         <Text style={styles.category}>{translate(`categories.${item.category}`, {defaultValue: item.category ?? ""})}</Text>
         <Text style={styles.title}>{recommendationText(item, "title")}</Text>
         <Text style={styles.bodyText}>{recommendationText(item, "description")}</Text>
@@ -179,7 +210,7 @@ export default function RecommendationList() {
           {tab === "completed" && <TouchableOpacity accessibilityRole="button" disabled={saving !== null} style={styles.button} onPress={() => void feedback(item,item.feedback,false)}><Text>{translate("recommendationUi.undo")}</Text></TouchableOpacity>}
           {tab === "history" && item.feedback === "disliked" && <TouchableOpacity accessibilityRole="button" disabled={saving !== null} style={styles.button} onPress={() => void feedback(item,null,item.isCompleted)}><Text>{translate("recommendationUi.undoDislike")}</Text></TouchableOpacity>}
         </View>
-      </View>;
+      </View></TrackedCard>;
     })}
     {tab === "history" && hasMore && <TouchableOpacity accessibilityRole="button" disabled={historyLoading} style={styles.button} onPress={() => void loadHistory(true)}><Text>{translate("recommendationUi.more")}</Text></TouchableOpacity>}
     <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:details}} onPress={() => setDetails(value => !value)}><Text style={styles.detailLink}>{translate("recommendationUi.planDetails")}</Text></TouchableOpacity>

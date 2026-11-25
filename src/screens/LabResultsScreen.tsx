@@ -5,6 +5,8 @@ import {
 import { Text } from "../components/LocalizedText";
 import { Ionicons } from "@expo/vector-icons";
 import ErrorBanner from "../components/ErrorBanner";
+import MeasurementNotice from "../components/MeasurementNotice";
+import type { MeasurementAlert } from "../api/authApi";
 import LabeledInput from "../components/LabeledInput";
 import DateInput, {
   ddmmyyyyToIso,
@@ -117,6 +119,7 @@ export default function LabResultsScreen({
   const [records, setRecords] = useState<LabResultRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [measurementAlerts, setMeasurementAlerts] = useState<MeasurementAlert[]>([]);
 
   const [editingId, setEditingId] = useState<number | "new" | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
@@ -163,9 +166,11 @@ export default function LabResultsScreen({
     try {
       const payload = formToPayload(form);
       if (editingId === "new") {
-        await submitLabResult(payload);
+        const saved = await submitLabResult(payload);
+        setMeasurementAlerts(saved.alerts ?? []);
       } else {
-        await updateLabResult(editingId, payload);
+        const saved = await updateLabResult(editingId, payload);
+        setMeasurementAlerts(saved.alerts ?? []);
       }
       setEditingId(null);
       loadRecords();
@@ -222,6 +227,7 @@ export default function LabResultsScreen({
           contentContainerStyle={styles.scrollContent}
         >
           <ErrorBanner message={errorMessage} onDismiss={() => setErrorMessage(null)} />
+          <MeasurementNotice alerts={measurementAlerts} onDismiss={() => setMeasurementAlerts([])} />
 
           {editingId !== null && (
             <View style={styles.card}>

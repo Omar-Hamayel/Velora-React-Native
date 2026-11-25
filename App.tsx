@@ -16,6 +16,7 @@ import LabResultsScreen from "./src/screens/LabResultsScreen";
 import BloodPressureScreen from "./src/screens/BloodPressureScreen";
 import MedicationScreen from "./src/screens/MedicationScreen";
 import ExerciseSafetyScreen from "./src/screens/ExerciseSafetyScreen";
+import RemindersScreen from "./src/screens/RemindersScreen";
 import { EXERCISE_SAFETY_CHECK_ENABLED } from "./src/config/featureFlags";
 import { loadPersistedSession, mapNextStepToUiStep } from "./src/api/authApi";
 import { ScreenVisibleContext } from "./src/analytics/ScreenVisibility";
@@ -56,7 +57,7 @@ type Screen =
   | "labResults"
   | "bloodPressure"
   | "medication"
-  | "exerciseSafety";
+  | "exerciseSafety" | "reminders";
 
 // The flow branches from "welcome" (to either "signup" or "healthInfo"), so
 // "previous screen" is a lookup rather than a simple linear order. Onboarding
@@ -84,6 +85,10 @@ function AppContent() {
   const contentOpacity = useRef(new Animated.Value(0)).current;
 
   const [screen, setScreen] = useState<Screen>("onboarding");
+  useEffect(()=>{
+    // Install presentation without asking permission or depending on API availability.
+    void import("./src/reminders/device").then(m=>m.initializeReminderPresentation()).catch(()=>undefined);
+  },[]);
   const screenRef = useRef(screen);
   screenRef.current = screen;
 
@@ -112,8 +117,12 @@ function AppContent() {
   recordsOriginRef.current = recordsOrigin;
   // Exercise Safety Check entry (gated by EXERCISE_SAFETY_CHECK_ENABLED; disabled until approval).
   const [exerciseSafetyEntry, setExerciseSafetyEntry] = useState<"postOnboarding" | "records">("records");
+  const [reminderMedicationId,setReminderMedicationId]=useState<number|undefined>();
+  const [reminderOrigin,setReminderOrigin]=useState<Screen>("home");
+  const [afterOnboardingReminders,setAfterOnboardingReminders]=useState(false);
 
   function getPreviousScreen(current: Screen): Screen | null {
+    if(current==="reminders")return reminderOrigin;
     if (current === "labResults" || current === "bloodPressure" || current === "medication") {
       return recordsOriginRef.current;
     }
@@ -181,9 +190,15 @@ function AppContent() {
   const handleSignUpNext = transitionTo("welcome");
   // With the Exercise Safety Check disabled (default) this is exactly the previous behaviour: go Home.
   const handleHealthInfoNext = (origin: ScreenPoint) => {
-    if (!EXERCISE_SAFETY_CHECK_ENABLED) return transitionTo("home")(origin);
-    setExerciseSafetyEntry("postOnboarding");
-    return transitionTo("exerciseSafety")(origin);
+    setAfterOnboardingReminders(true);setReminderOrigin("home");setReminderMedicationId(undefined);
+    return transitionTo("reminders")(origin);
+  };
+  const handleGoToReminders=(origin:ScreenPoint,medicationId?:number)=>{
+    setAfterOnboardingReminders(false);setReminderOrigin(screenRef.current);setReminderMedicationId(medicationId);transitionTo("reminders")(origin);
+  };
+  const handleRemindersBack=()=>{
+    if(afterOnboardingReminders && EXERCISE_SAFETY_CHECK_ENABLED){setExerciseSafetyEntry("postOnboarding");transitionTo("exerciseSafety")({x:30,y:60});}
+    else transitionTo(reminderOrigin)({x:30,y:60});
   };
   const handleGoToProfile = transitionTo("profile");
   const handleGoToHome = transitionTo("home");
@@ -282,6 +297,8 @@ function AppContent() {
             onGoToLabResults={handleGoToLabResults}
             onGoToBloodPressure={handleGoToBloodPressure}
             onGoToMedication={handleGoToMedication}
+            onGoToReminders={handleGoToReminders}
+            onGoToExerciseSafety={EXERCISE_SAFETY_CHECK_ENABLED ? handleGoToExerciseSafety : undefined}
           />
         )}
         {screen === "profile" && (
@@ -290,6 +307,7 @@ function AppContent() {
             onGoToLabResults={handleGoToLabResults}
             onGoToBloodPressure={handleGoToBloodPressure}
             onGoToMedication={handleGoToMedication}
+            onGoToReminders={handleGoToReminders}
             onGoToExerciseSafety={EXERCISE_SAFETY_CHECK_ENABLED ? handleGoToExerciseSafety : undefined}
             onLogout={handleLogout}
           />
@@ -310,6 +328,7 @@ function AppContent() {
         )}
         {screen === "medication" && (
           <MedicationScreen
+            onConfigureReminder={id=>handleGoToReminders({x:30,y:60},id)}
             onBack={() =>
               handleRecordsBack({ x: contentLeft + 30, y: 60 })
             }
@@ -325,6 +344,7 @@ function AppContent() {
             }
           />
         )}
+        {screen === "reminders" && <RemindersScreen medicationId={reminderMedicationId} onBack={handleRemindersBack}/>}
       </Animated.View>
       </ScreenVisibleContext.Provider>
 
@@ -339,6 +359,7 @@ function AppContent() {
 
       {bubbleVisible && (
         <Animated.View
+          testID="navigation-transition"
           pointerEvents="none"
           style={[
             styles.bubble,

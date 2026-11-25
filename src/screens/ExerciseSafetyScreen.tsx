@@ -1,6 +1,5 @@
 // Exercise Safety Check (ExerciseSafetyScreeningV1). Reachable ONLY when EXERCISE_SAFETY_CHECK_ENABLED is true
-// (disabled until clinical wording, consent and privacy approval). Drafts are in memory only. Submitting never
-// enables or shows exercise recommendations, and nothing here says the user is "cleared" or "safe".
+// via the opt-in local launcher. Drafts are in memory only; the Agent evaluates eligibility after submission.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo, ActivityIndicator, Alert, Platform, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View,
@@ -8,12 +7,13 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { Text, TextInput } from "../components/LocalizedText";
 import ErrorBanner from "../components/ErrorBanner";
+import LocalizedView from "../components/LocalizedView";
 import { translate, i18n, medicalNumber } from "../localization/core";
 import {
-  ApiError, getCurrentExerciseScreening, getCurrentUser, getExerciseScreeningStatus, submitExerciseScreening,
+  ApiError, getCurrentExerciseScreening, getCurrentUser, getExerciseScreeningStatus, getUserDiseases, submitExerciseScreening,
 } from "../api/authApi";
 import {
-  buildSubmitRequest, emptyDraft, hasConcerningSymptom, HISTORY_KEYS, makeIdempotencyKey, MOBILITY_SITES, sectionsFor,
+  buildSubmitRequest, emptyDraft, draftForConditions, hasConcerningSymptom, HISTORY_KEYS, makeIdempotencyKey, MOBILITY_SITES, sectionsFor,
   SYMPTOM_KEYS, unanswered, type AccountGender, type Draft, type ExerciseScreeningStatus, type Intensity,
   type SelfReportedClearanceStatus, type Section, type TriAnswer,
 } from "../screening/exerciseScreening";
@@ -78,6 +78,7 @@ export default function ExerciseSafetyScreen({ entry, onBack }: Props) {
   const sections = useMemo(() => (gender ? sectionsFor(gender) : []), [gender]);
   const [mode, setMode] = useState<Mode>("loading");
   const [status, setStatus] = useState<ExerciseScreeningStatus | null>(null);
+  const [recordedDiabetes,setRecordedDiabetes]=useState(false);
   const [basedOn, setBasedOn] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [index, setIndex] = useState(0);
@@ -91,7 +92,8 @@ export default function ExerciseSafetyScreen({ entry, onBack }: Props) {
   async function load() {
     setMode("loading"); setError(null);
     try {
-      const [s, current] = await Promise.all([getExerciseScreeningStatus(), getCurrentExerciseScreening()]);
+      const [s, current,conditions] = await Promise.all([getExerciseScreeningStatus(), getCurrentExerciseScreening(),getUserDiseases()]);
+      setRecordedDiabetes(conditions.some(d=>d.isDiagnosed && d.conditionCode==="type_2_diabetes"));
       setStatus(s); setBasedOn(current?.screeningId ?? null); setMode("landing");
     } catch (e) {
       setError(e instanceof ApiError ? e.message : translate("errors.network")); setMode("landing");
@@ -141,9 +143,20 @@ export default function ExerciseSafetyScreen({ entry, onBack }: Props) {
             onChange={v => set({ symptoms: { ...draft.symptoms, [k]: v } })} />
           {draft.symptoms[k] === "yes" && <Text style={styles.inlineWarning}>{translate(K + "warningSymptom")}</Text>}
         </View>));
-      case "history": return HISTORY_KEYS.map(k => (
-        <Choice key={k} label={translate(K + "history." + k)} value={draft.history[k]} options={TRI} optionLabel={tri}
-          onChange={v => set({ history: { ...draft.history, [k]: v } })} />));
+      case "history": return <>
+        {HISTORY_KEYS.map(k => k==="knownMetabolicDisease" && recordedDiabetes ?
+          <View key={k} testID="recorded-diabetes" style={styles.question}>
+            <Text style={styles.questionText}>{translate(K+"history."+k)} · {tri("yes")}</Text>
+            <Text style={styles.note}>{translate(K+"recordedDiabetes")}</Text>
+          </View> : <Choice key={k} label={translate(K + "history." + k)} value={draft.history[k]} options={TRI} optionLabel={tri}
+            onChange={v => set({ history: { ...draft.history, [k]: v },
+              ...(k==="knownMetabolicDisease" ? {insulinOrInsulinSecretagogue:null}: {}) })} />)}
+        {draft.history.knownMetabolicDisease==="yes" && <>
+          <Choice label={translate(K+"insulinQuestion")} value={draft.insulinOrInsulinSecretagogue} options={TRI} optionLabel={tri}
+            onChange={v=>set({insulinOrInsulinSecretagogue:v})}/>
+          <Text style={styles.note}>{translate(K+"insulinHint")}</Text>
+        </>}
+      </>;
       case "pregnancy": return (
         <Choice label={translate(K + "pregnancyQuestion")} value={draft.pregnancyStatus} options={TRI} optionLabel={tri}
           onChange={v => set({ pregnancyStatus: v })} />);
@@ -189,30 +202,32 @@ export default function ExerciseSafetyScreen({ entry, onBack }: Props) {
         <Text style={styles.note}>{translate(K + "clearance.notVerified")}</Text>
       </>);
       case "review": return sections.filter(x => x !== "review").map(x => (
-        <TouchableOpacity key={x} style={styles.reviewRow} onPress={() => setIndex(sections.indexOf(x))} accessibilityRole="button">
-          <Text style={styles.questionText}>{translate(K + "sections." + x)}</Text>
+        <TouchableOpacity key={x} onPress={() => setIndex(sections.indexOf(x))} accessibilityRole="button">
+          <LocalizedView layoutDirection="ltr" style={styles.reviewRow}>
           <Ionicons name={i18n.language === "ar" ? "chevron-back" : "chevron-forward"} size={18} color={COLORS.gray} />
+          <Text style={[styles.questionText,{flex:1}]}>{translate(K + "sections." + x)}</Text>
+          </LocalizedView>
         </TouchableOpacity>));
     }
   }
 
   const warning = concerning && (
-    <View style={styles.warning} accessibilityLiveRegion="polite" accessibilityRole="alert">
+    <LocalizedView layoutDirection="ltr" style={styles.warning} accessibilityLiveRegion="polite" accessibilityRole="alert">
       <Ionicons name="warning-outline" size={18} color={COLORS.warning} />
       <View style={{ flex: 1 }}>
         <Text style={styles.warningText}>{translate(K + "warningSymptom")}</Text>
         {EXERCISE_SAFETY_URGENT_CARE_LINE_ENABLED && <Text style={styles.warningText}>{translate(K + "urgentCare")}</Text>}
       </View>
-    </View>);
+    </LocalizedView>);
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.header}>
+    <LocalizedView testID="exercise-screen" style={styles.screen}>
+      <LocalizedView layoutDirection="ltr" testID="exercise-header" style={styles.header}>
         <TouchableOpacity onPress={leave} accessibilityRole="button" accessibilityLabel={translate(K + "back")}>
           <Ionicons name={i18n.language === "ar" ? "arrow-forward" : "arrow-back"} size={20} color={COLORS.black} />
         </TouchableOpacity>
-        <Text style={styles.title} accessibilityRole="header">{translate(K + "title")}</Text>
-      </View>
+        <Text style={[styles.title,{flex:1}]} accessibilityRole="header">{translate(K + "title")}</Text>
+      </LocalizedView>
       <ScrollView contentContainerStyle={styles.content}>
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
         <Text style={styles.note}>{translate(K + "draftNotice")}</Text>
@@ -227,7 +242,7 @@ export default function ExerciseSafetyScreen({ entry, onBack }: Props) {
           {status?.concerningSymptomsReported && <Text style={styles.inlineWarning}>{translate(K + "warningSymptom")}</Text>}
           <Text style={styles.note}>{translate(K + "notAvailable")}</Text>
           <View style={styles.actions}>
-            <TouchableOpacity style={styles.primary} accessibilityRole="button" onPress={() => { setDraft(emptyDraft()); setIndex(0); setMode("form"); }}>
+            <TouchableOpacity style={styles.primary} accessibilityRole="button" onPress={() => { setDraft(draftForConditions(recordedDiabetes ? ["type_2_diabetes"] : [])); setIndex(0); setMode("form"); }}>
               <Text style={styles.primaryText}>{translate(K + (entry === "postOnboarding" ? "startNow" : "continue"))}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.secondary} accessibilityRole="button" onPress={onBack}>
@@ -269,7 +284,7 @@ export default function ExerciseSafetyScreen({ entry, onBack }: Props) {
           </TouchableOpacity>
         </>)}
       </ScrollView>
-    </View>
+    </LocalizedView>
   );
 }
 
@@ -293,7 +308,7 @@ const styles = StyleSheet.create({
   inlineWarning: { fontSize: 13, color: COLORS.warning, marginTop: 6 },
   warning: { flexDirection: "row", gap: 8, padding: 12, borderRadius: 12, backgroundColor: COLORS.warningTint },
   warningText: { fontSize: 14, color: COLORS.warning, lineHeight: 20 },
-  reviewRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 48, padding: 14,
+  reviewRow: { flexDirection: "row", alignItems: "center", gap:12, minHeight: 48, padding: 14,
     backgroundColor: COLORS.white, borderRadius: 12, borderWidth: 1, borderColor: COLORS.border },
   actions: { flexDirection: "row", gap: 12, marginTop: 8 },
   primary: { flex: 1, minHeight: 48, borderRadius: 24, backgroundColor: COLORS.teal, alignItems: "center", justifyContent: "center" },

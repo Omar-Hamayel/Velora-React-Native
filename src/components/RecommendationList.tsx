@@ -1,19 +1,23 @@
 import React, { useCallback, useContext, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, Dimensions, Platform, View, TouchableOpacity, StyleSheet } from "react-native";
+import { ActivityIndicator, AppState, Dimensions, Linking, Platform, View, TouchableOpacity, StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Text } from "./LocalizedText";
 import ErrorBanner from "./ErrorBanner";
 import { getTodayPlan, getRecommendationHistory, ensureDailyPlan, recommendationTimeZone, retryGeneration, updateRecommendationFeedback, ApiError,
   type RecommendationRecord, type RecommendationPlan } from "../api/authApi";
+import { getWeatherConsent, setWeatherConsent, type WeatherState } from "../api/authApi";
+import { shareWeatherLocation, rememberedWeatherConsent, rememberWeatherConsent, WeatherLocationError } from "../context/weather";
 import { translate, recommendationText, localizedReasons } from "../localization/core";
 import { Ionicons } from "@expo/vector-icons";
 import LocalizedView from "./LocalizedView";
+import {exerciseMessageKey} from "../screening/exerciseMessage";
 import { DwellTimer, IMPRESSION_RULE, impressions, visibleFraction } from "../analytics/impressions";
 import { ScreenVisibleContext } from "../analytics/ScreenVisibility";
 
 function inForeground(): boolean {
+  if (Platform.OS === "web") return typeof document !== "undefined" && document.visibilityState === "visible";
   if (AppState.currentState !== "active") return false;
-  return Platform.OS !== "web" || typeof document === "undefined" || document.visibilityState === "visible";
+  return true;
 }
 
 /** Reports an impression once the card meets the impression definition (src/analytics/impressions.ts). */
@@ -57,11 +61,19 @@ export default function RecommendationList() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [noticeTone, setNoticeTone] = useState<"success"|"warning">("success");
   const [retryAfter, setRetryAfter] = useState(0);
   const [details, setDetails] = useState(false);
   const [expanded, setExpanded] = useState<number[]>([]);
+  const [weatherConsent, setWeatherEnabled] = useState(false);
+  const [weatherState,setWeatherState]=useState<WeatherState|null>(null),[manageWeather,setManageWeather]=useState(false);
+  const [weatherSupported, setWeatherSupported] = useState(false);
+  const [weatherBusy, setWeatherBusy] = useState(false);
+  const [weatherSettings, setWeatherSettings] = useState<"permission"|"services"|null>(null);
   const mounted = useRef(true), version = useRef(0);
   const busy = useRef(false);
+  const contextBusy = useRef(false);
+  const lastLocationRefresh = useRef(0);
   const load = useCallback(async () => {
     const request = ++version.current;
     setLoading(true); setError(null);
@@ -76,10 +88,25 @@ export default function RecommendationList() {
   }, []);
   const openPlan = useCallback(async () => {
     const current = await load();
-    // Open/day-rollover is an explicit idempotent command. Refresh remains read-only.
-    if (current?.isProfileComplete && ((current.isStale && !current.status) || current.timeZoneId !== recommendationTimeZone())) {
-      try { await ensureDailyPlan(); await load(); }
+    // The server hashes qualitative weather and time buckets, coalescing unchanged contexts.
+    if (current?.isProfileComplete && !contextBusy.current) {
+      contextBusy.current = true;
+      try {
+        const context = await getWeatherConsent().catch(() => null);
+        if (mounted.current && typeof context?.weatherConsent === "boolean") {
+          setWeatherSupported(true); setWeatherEnabled(context.weatherConsent);setWeatherState(context);
+          if(context.weatherConsent)await rememberWeatherConsent(true);
+          if ((context.weatherConsent || await rememberedWeatherConsent()) && Date.now() - lastLocationRefresh.current >= 15 * 60 * 1000) {
+            lastLocationRefresh.current = Date.now();
+            setWeatherBusy(true);
+            const updated=await shareWeatherLocation(undefined, false).catch(() => null);
+            if(updated && mounted.current){setWeatherState(updated);setWeatherEnabled(updated.weatherConsent);}
+          }
+        }
+        if (current.status !== "Failed") { await ensureDailyPlan(); await load(); }
+      }
       catch (e) { if (mounted.current) setError(e instanceof ApiError ? e.message : translate("errors.server")); }
+      finally { contextBusy.current = false; if (mounted.current) setWeatherBusy(false); }
     }
   }, [load]);
   useEffect(() => {
@@ -87,6 +114,41 @@ export default function RecommendationList() {
     const subscription = AppState.addEventListener("change", state => { if (state === "active") void openPlan(); });
     return () => { mounted.current = false; version.current++; subscription.remove(); };
   }, [openPlan]);
+  useEffect(() => {
+    const timer = setInterval(() => { if (inForeground()) void openPlan(); }, 15 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, [openPlan]);
+  useEffect(() => {
+    if (details) void getWeatherConsent().then(result => {
+      if(mounted.current && typeof result.weatherConsent === "boolean") {setWeatherSupported(true);setWeatherEnabled(result.weatherConsent);setWeatherState(result);}
+    }).catch(() => {if(mounted.current) setWeatherSupported(false);});
+  }, [details]);
+  async function toggleWeather() {
+    if (weatherBusy || contextBusy.current) return;
+    contextBusy.current = true;
+    setWeatherBusy(true);
+    setNotice(null);
+    try {
+      const result = weatherConsent ? await setWeatherConsent(false) : await shareWeatherLocation();
+      await rememberWeatherConsent(result.weatherConsent);
+      setWeatherState(result);setManageWeather(false);
+      setWeatherSettings(null);
+      if (result.weatherConsent) lastLocationRefresh.current = Date.now();
+      if (mounted.current) {setWeatherEnabled(result.weatherConsent);setNoticeTone("success");setNotice(translate(result.weatherConsent ? "recommendationUi.weatherOn" : "recommendationUi.weatherOff"));}
+      // Consent is already saved. A generation failure must not undo or mislabel it.
+      let refreshFailure:string|null=null;
+      await ensureDailyPlan().catch(e=>{refreshFailure=e instanceof ApiError ? e.message : translate("errors.server");});
+      const current=await load();
+      if(mounted.current && refreshFailure && current?.status!=="Failed") setError(refreshFailure);
+    } catch (error) {
+      if (mounted.current) {
+        setNoticeTone("warning");
+        setWeatherSettings(error instanceof WeatherLocationError && (error.code==="permission" || error.code==="services") ? error.code : null);
+        setNotice(error instanceof WeatherLocationError ? translate(`recommendationUi.weatherErrors.${error.code}`) :
+          error instanceof ApiError ? error.message : translate("recommendationUi.weatherUnavailable"));
+      }
+    } finally {contextBusy.current = false; if (mounted.current) setWeatherBusy(false);}
+  }
   useEffect(() => {
     if (!plan?.isStale || !plan.isProfileComplete || plan.status === "Failed") return;
     let attempts = 0;
@@ -152,18 +214,52 @@ export default function RecommendationList() {
   const completed = Array.from(new Map([...(plan?.recommendations ?? []).filter(item => item.isCompleted), ...(plan?.completedToday ?? [])].map(item => [item.id, item])).values());
   const pending = plan?.isStale ? [] : (plan?.recommendations ?? []).filter(item => !item.isCompleted && item.feedback !== "disliked");
   const rows = tab === "history" ? history : tab === "completed" ? completed : pending;
+  const weatherIcon=weatherState?.weatherAvailable ? weatherState.weatherCondition==="rainy" ? "rainy-outline" : weatherState.weatherCondition==="cloudy" ? "cloudy-outline" : weatherState.isDaytime===false || weatherState.timeOfDay==="night" ? "moon-outline" : "sunny-outline" : "cloud-offline-outline";
+  const weatherLabel=weatherState?.weatherCondition==="sunny" && weatherState.isDaytime===false ? "clear" : weatherState?.weatherCondition;
   return <View testID="daily-recommendations" style={styles.list}>
     <View style={styles.header}>
       <View style={styles.headerCopy}>
         <Text style={styles.heading}>{translate("home.todayRecommendations")}</Text>
         {plan && <Text style={styles.meta}>{plan.planDate}</Text>}
       </View>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("common.refresh")} onPress={() => tab === "history" ? void loadHistory() : void load()} disabled={loading || historyLoading || saving !== null} style={styles.refresh}>
+      <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("common.refresh")} onPress={() => tab === "history" ? void loadHistory() : void openPlan()} disabled={loading || historyLoading || saving !== null} style={styles.refresh}>
         {loading || historyLoading ? <ActivityIndicator color="#14919B" size="small" /> : <Ionicons name="refresh-outline" size={21} color="#14919B" />}
       </TouchableOpacity>
     </View>
     <ErrorBanner message={error} onDismiss={() => setError(null)} />
-    <ErrorBanner message={notice} tone="success" onDismiss={() => setNotice(null)} />
+    <ErrorBanner message={notice} tone={noticeTone} onDismiss={() => setNotice(null)} />
+    {plan?.exerciseDecision && !plan.exerciseDecision.eligible && <Text style={styles.meta}>
+      {translate(exerciseMessageKey(plan.exerciseDecision.holdCodes))}
+    </Text>}
+    {plan?.exerciseDecision?.eligible && plan.exerciseDecision.activityScope==="light_daily_activity" && <View testID="light-activity-notice" style={styles.stateCard}>
+      <Text style={styles.title}>{translate("recommendationUi.lightActivityTitle")}</Text>
+      <Text style={styles.bodyText}>{translate("recommendationUi.lightActivityBody")}</Text>
+    </View>}
+    {weatherSupported && <View testID="weather-card" style={styles.card}>
+      <LocalizedView layoutDirection="ltr" style={styles.stateRow}>
+        <Ionicons name={weatherConsent ? weatherIcon : "partly-sunny-outline"} size={24} color="#14919B" />
+        <View style={styles.stateCopy}>
+          <Text style={styles.title}>{translate("recommendationUi.weatherTitle")}</Text>
+      {weatherConsent ? <>
+        {weatherState?.weatherAvailable ? <Text>{translate(`recommendationUi.weatherConditions.${weatherLabel}`)} · <Text contentDirection="ltr">{weatherState.temperatureC} °C</Text></Text> : <Text>{translate("recommendationUi.weatherWaiting")}</Text>}
+        <Text>{translate(typeof weatherState?.isDaytime==="boolean" ? `recommendationUi.daylight.${weatherState.isDaytime ? "day":"night"}` : `recommendationUi.times.${weatherState?.timeOfDay ?? "unknown"}`)}{weatherState?.localTime ? ` · ${weatherState.localTime}` : ""}</Text>
+      </> : <Text style={styles.meta}>{translate("recommendationUi.weatherPrivacy")}</Text>}
+        </View>
+      </LocalizedView>
+      {(!weatherConsent || manageWeather) && <TouchableOpacity accessibilityRole="button" disabled={weatherBusy} style={[styles.button,styles.weatherButton]} onPress={() => void toggleWeather()}>
+        {weatherBusy && <ActivityIndicator color="#14919B" size="small" />}
+        <Text>{translate(weatherBusy ? "common.loading" : weatherConsent ? "recommendationUi.disableWeather" : "recommendationUi.enableWeather")}</Text>
+      </TouchableOpacity>}
+      {weatherConsent && <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("recommendationUi.manageWeather")} onPress={()=>setManageWeather(v=>!v)}>
+        <Text style={styles.detailLink}>{translate("recommendationUi.manageWeather")}</Text>
+      </TouchableOpacity>}
+      {weatherConsent && manageWeather && <Text style={styles.meta}>{translate("recommendationUi.weatherPrivacy")}</Text>}
+      {weatherSettings && Platform.OS!=="web" && <TouchableOpacity accessibilityRole="button" style={[styles.button,styles.weatherButton]}
+        onPress={()=>void (weatherSettings==="services" && Platform.OS==="android" ? Linking.sendIntent("android.settings.LOCATION_SOURCE_SETTINGS") : Linking.openSettings())
+          .catch(()=>setNotice(translate("recommendationUi.weatherErrors."+weatherSettings)))}>
+        <Text>{translate("recommendationUi.weatherSettings")}</Text>
+      </TouchableOpacity>}
+    </View>}
     <View style={styles.tabs} accessibilityRole="tablist">
       {(["today", "completed", "history"] as Tab[]).map(key => <TouchableOpacity key={key} accessibilityRole="tab" accessibilityState={{selected: tab === key}} aria-selected={tab === key}
         onPress={() => { setTab(key); setError(null); if (key === "history") void loadHistory(); }} style={[styles.button, styles.tab, tab === key && styles.selected]}>
@@ -215,8 +311,12 @@ export default function RecommendationList() {
     {tab === "history" && hasMore && <TouchableOpacity accessibilityRole="button" disabled={historyLoading} style={styles.button} onPress={() => void loadHistory(true)}><Text>{translate("recommendationUi.more")}</Text></TouchableOpacity>}
     <TouchableOpacity accessibilityRole="button" accessibilityState={{expanded:details}} onPress={() => setDetails(value => !value)}><Text style={styles.detailLink}>{translate("recommendationUi.planDetails")}</Text></TouchableOpacity>
     {details && <View style={styles.details}>
+      {plan?.recommendations.some(item => item.isExperimentalRanking) && <Text style={styles.meta}>{translate("recommendationUi.experimentalModel")}</Text>}
       <Text style={styles.meta}>{translate("recommendationUi.refreshHint")}</Text>
       {plan?.generatedAt && <Text style={styles.meta}>{translate("recommendationUi.lastUpdated", {date:timestamp(plan.generatedAt)})}</Text>}
+      {plan?.recommendations[0]?.modelVersion && <Text contentDirection="ltr" style={styles.meta}>
+        {translate("recommendationUi.modelVersion", {version:plan.recommendations[0].modelVersion})}
+      </Text>}
       {plan && <Text style={styles.meta}>{translate("recommendationUi.planDate", {date:plan.planDate,zone:plan.timeZoneId})}</Text>}
       {plan?.generationId && plan.status === "Failed" && <Text contentDirection="ltr" style={styles.meta}>{translate("recommendationUi.reference", {id:plan.generationId})}</Text>}
     </View>}
@@ -233,6 +333,7 @@ const styles = StyleSheet.create({
   card:{padding:18,gap:10,backgroundColor:"#FFFFFF",borderRadius:20,borderWidth:1,borderColor:"#E4E7E7"},
   stateCard:{padding:18,gap:16,backgroundColor:"#FFFFFF",borderRadius:18,borderWidth:1,borderColor:"#E4E7E7"},
   stateRow:{flexDirection:"row",gap:12,alignItems:"flex-start"},stateCopy:{flex:1,gap:8},
+  weatherButton:{alignSelf:"stretch",alignItems:"center",gap:8},
   category:{color:"#14919B",fontWeight:"600",fontSize:12},title:{fontSize:16,fontWeight:"700",lineHeight:25},
   bodyText:{fontSize:14,color:"#4B5563",lineHeight:23},reasons:{fontSize:13,color:"#6B7280",lineHeight:23},caution:{color:"#805500",lineHeight:23},
   actions:{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:4},

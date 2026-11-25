@@ -2,6 +2,7 @@ import { translate, i18n } from "../localization/core";
 import { useTranslation } from "react-i18next";
 import LocalizedView from "../components/LocalizedView";
 import RecommendationList from "../components/RecommendationList";
+import MeasurementReminders from "../components/MeasurementReminders";
 import React, { useState } from "react";
 import {
   Platform, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from "react-native";
@@ -74,11 +75,15 @@ export default function HomeScreen({
   onGoToLabResults,
   onGoToBloodPressure,
   onGoToMedication,
+  onGoToExerciseSafety,
+  onGoToReminders,
 }: {
   onGoToProfile?: (origin: ScreenPoint) => void;
   onGoToLabResults?: (origin: ScreenPoint) => void;
   onGoToBloodPressure?: (origin: ScreenPoint) => void;
   onGoToMedication?: (origin: ScreenPoint) => void;
+  onGoToExerciseSafety?: (origin: ScreenPoint) => void;
+  onGoToReminders?: (origin: ScreenPoint) => void;
 }) {
   useTranslation();
   const rtl = i18n.language === "ar";
@@ -99,23 +104,25 @@ export default function HomeScreen({
             style={styles.header}
           >
             <LocalizedView layoutDirection={rtl ? "ltr" : undefined} style={[styles.headerRow, rtl && styles.arabicHeaderRow]}>
-              <LocalizedView layoutDirection={rtl ? "ltr" : undefined} style={styles.headerLeft}>
-                <View style={styles.avatar}>
+              <LocalizedView layoutDirection="ltr" style={[styles.headerLeft,rtl && styles.arabicHeaderRow]}>
+                <View testID="home-avatar" style={styles.avatar}>
                   <Ionicons name="person" size={22} color={COLORS.teal} />
                 </View>
-                <View>
+                <View testID="home-greeting" style={styles.headerCopy}>
                   <Text style={styles.greeting}>{translate("screens.Home.welcomeBack")}</Text>
                   <Text style={styles.userName}>{userName}</Text>
                 </View>
               </LocalizedView>
 
-              <View style={styles.notificationButton}>
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("reminders.title")} style={styles.notificationButton}
+                onPress={e=>onGoToReminders?.({x:e.nativeEvent.pageX,y:e.nativeEvent.pageY})}>
                 <Ionicons name="notifications-outline" size={20} color={COLORS.white} />
-              </View>
+              </TouchableOpacity>
             </LocalizedView>
           </LinearGradient>
 
           <View style={styles.body}>
+            <MeasurementReminders onOpen={kind=>kind==="blood_pressure" ? onGoToBloodPressure?.({x:30,y:60}) : onGoToLabResults?.({x:30,y:60})}/>
             <RecommendationList />
 
             {/* Health Records */}
@@ -129,7 +136,7 @@ export default function HomeScreen({
                   style={[
                     styles.recordRow,
                     Platform.OS !== "web" && {direction:"ltr"},
-                    index === RECORD_TILES.length - 1 && styles.recordRowLast,
+                    index === RECORD_TILES.length - 1 && !onGoToReminders && !onGoToExerciseSafety && styles.recordRowLast,
                   ]}
                   onPress={(e) => {
                     const origin = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
@@ -146,6 +153,28 @@ export default function HomeScreen({
                   {!rtl && <Ionicons name="chevron-forward" size={18} color={COLORS.grayLight} />}
                 </TouchableOpacity>
               ))}
+              {onGoToReminders && <TouchableOpacity testID="health-records-reminders" accessibilityRole="button" accessibilityLabel={translate("reminders.appointments")}
+                {...(Platform.OS === "web" ? {dir:"ltr" as const} : {})}
+                style={[styles.recordRow,!onGoToExerciseSafety && styles.recordRowLast,Platform.OS !== "web" && {direction:"ltr"}]}
+                onPress={event=>onGoToReminders({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY})}>
+                <View style={[styles.recordIconBadge,{backgroundColor:COLORS.greenTint}]}>
+                  <Ionicons name="alarm-outline" size={18} color={COLORS.teal}/>
+                </View>
+                {rtl && <Ionicons name="chevron-back" size={18} color={COLORS.grayLight}/>}
+                <Text style={styles.recordLabel}>{translate("reminders.appointments")}</Text>
+                {!rtl && <Ionicons name="chevron-forward" size={18} color={COLORS.grayLight}/>}
+              </TouchableOpacity>}
+              {onGoToExerciseSafety && <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("screens.ExerciseSafety.healthRecordsRow")}
+                {...(Platform.OS === "web" ? {dir:"ltr" as const} : {})}
+                style={[styles.recordRow,styles.recordRowLast,Platform.OS !== "web" && {direction:"ltr"}]}
+                onPress={event=>onGoToExerciseSafety({x:event.nativeEvent.pageX,y:event.nativeEvent.pageY})}>
+                <View style={[styles.recordIconBadge,{backgroundColor:COLORS.tealTint}]}>
+                  <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.teal}/>
+                </View>
+                {rtl && <Ionicons name="chevron-back" size={18} color={COLORS.grayLight}/>}
+                <Text style={styles.recordLabel}>{translate("screens.ExerciseSafety.healthRecordsRow")}</Text>
+                {!rtl && <Ionicons name="chevron-forward" size={18} color={COLORS.grayLight}/>}
+              </TouchableOpacity>}
             </View>
 
           </View>
@@ -190,10 +219,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   headerLeft: {
+    flexShrink: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
   },
+  headerCopy: {flexShrink:1},
   avatar: {
     width: 46,
     height: 46,

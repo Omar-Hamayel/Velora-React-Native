@@ -1,5 +1,52 @@
 {
+  "reminders": {
+    "serverNotReady": "Reminders are not enabled on this server yet. Its administrator needs to finish the update.",
+    "title": "Reminders",
+    "intro": "Choose when you normally take measurements and prescribed medicines. You can skip or change a reminder at any time.",
+    "chooseSchedule": "Choose the schedule",
+    "frequency": "How often?",
+    "intervalDays": "Every … days (1–365)",
+    "time": "Time (24-hour HH:mm)",
+    "startDate": "First reminder date",
+    "zone": "Time zone: {{zone}}",
+    "every1": "Daily",
+    "every2": "Every 2 days",
+    "every3": "Every 3 days",
+    "every7": "Weekly",
+    "configure": "Set measurement reminder",
+    "medicationSchedule": "Set medication reminder",
+    "summary": "Every {{days}} days at {{time}}",
+    "edit": "Edit schedule",
+    "remove": "Remove reminder",
+    "saved": "Reminder schedule saved.",
+    "unavailable": "Reminders could not be loaded or scheduled. Your saved health data is unchanged. Try again.",
+    "permissionOn": "Notifications are allowed on this device.",
+    "permissionOff": "Device notifications are off. Your reminders still appear inside VeLora.",
+    "enableNotifications": "Enable device notifications",
+    "web": "Device reminders are available in Expo Go or the installed mobile app. You can manage schedules here.",
+    "notificationTitle": "VeLora reminder",
+    "medicationBody": "It is time for a scheduled medicine. Open VeLora for details.",
+    "measurementBody": "Remember your scheduled measurement. Open VeLora to record it.",
+    "due": "Today's {{kind}} is not recorded. Tap to enter a reading.",
+    "refreshNote": "Device reminders are refreshed when you open VeLora. Reopen the app regularly and after changing your device time zone. Delivery may be delayed by device settings.",
+    "kinds": {
+      "glucose": "Blood glucose reading",
+      "blood_pressure": "Blood pressure reading",
+      "lab": "Lab test"
+    },
+    "questions": {
+      "glucose": "How often do you check your blood glucose?",
+      "blood_pressure": "How often do you check your blood pressure?",
+      "lab": "When would you like to be reminded about your next lab test?"
+    },
+    "appointments": "Scheduled reminders",
+    "quickAccess": "Blood pressure, glucose, lab and medication reminders — even without a saved medication.",
+    "disableNotifications": "Turn off notifications on this device",
+    "deviceOff": "VeLora notifications are off on this device. Your reminder schedules are saved.",
+    "deliveryInfo": "Reminders appear in your phone notification centre and as a banner, subject to phone settings. When VeLora is open, a banner is also requested."
+  },
   "common": {
+    "close": "Dismiss message",
     "save": "Save",
     "cancel": "Cancel",
     "next": "Next",
@@ -199,6 +246,9 @@
     }
   },
   "reasonCodes": {
+    "LIGHT_DAILY_ACTIVITY_ONLY": "Limited to a selected light daily activity after the current screening.",
+    "SCREENED_EXERCISE_BASELINE": "Activity selected by screening, weather and time rules.",
+    "COLD_START_MODEL_RANKING": "A preliminary model helped rank this suggestion using profile and catalog compatibility.",
     "AFTERNOON_ACTIVITY_MATCH": "Matches afternoon activity, hydration or meal balance.",
     "BLOOD_SUGAR_FRIENDLY": "Prioritized for blood-sugar-related lifestyle goals.",
     "BP_SUPPORTIVE_HABIT": "Prioritizes a lifestyle habit relevant to blood pressure goals.",
@@ -524,15 +574,18 @@
       "enterAValidDateDdMmYyyy": "Enter a valid date (DD/MM/YYYY)."
     },
     "ExerciseSafety": {
+      "recordedDiabetes": "Type 2 diabetes is saved in your health profile and will be used in this new check. Correct your health profile if this information is inaccurate.",
+      "insulinQuestion": "Do you use insulin or medicines that can cause low glucose, such as sulfonylureas or meglitinides?",
+      "insulinHint": "Choose Not sure if you do not know the medicine type. This does not change medicines; it helps identify the need for a glucose-monitoring plan with activity.",
       "title": "Exercise safety check",
-      "draftNotice": "Draft wording pending clinical review.",
-      "intro": "These questions help decide whether exercise suggestions may be appropriate for you. This is not a medical assessment and does not replace your doctor. Exercise suggestions are not available yet.",
+      "draftNotice": "Local exercise suggestions use an experimental screening policy. Update your answers if your condition changes.",
+      "intro": "Answer about your current symptoms, health history and usual activity. Your answers, recorded measurements, weather and time guide which activities can be shown.",
       "continue": "Continue",
       "notNow": "Not now",
       "later": "Later",
       "startNow": "Start now",
       "postOnboardingTitle": "Exercise safety check (optional)",
-      "postOnboardingBody": "About 2 minutes. You can also do it later from Health Records.",
+      "postOnboardingBody": "About 2 minutes. Repeat on the day you want exercise suggestions or when your symptoms change.",
       "healthRecordsRow": "Exercise safety check",
       "statusNotCompleted": "Not completed",
       "statusCompletedOn": "Completed on {{date}}",
@@ -613,8 +666,8 @@
       "warningSymptom": "Based on your answers, please talk to a doctor before starting or increasing exercise.",
       "urgentCare": "If you have chest pain, severe shortness of breath or fainting right now, seek emergency care.",
       "confirmTitle": "Thank you",
-      "confirmBody": "Your answers were saved on {{date}}.",
-      "notAvailable": "Exercise suggestions are not available yet.",
+      "confirmBody": "Your answers were saved on {{date}}. Return to recommendations while the plan is updated.",
+      "notAvailable": "Complete the check with your current answers. Eligible activities can appear after the plan refreshes. Symptoms or missing information can keep activities unavailable.",
       "staleConflict": "Your exercise safety answers were updated elsewhere. Please review the latest answers.",
       "genderUnavailable": "Your profile gender is needed for this check. Please complete your profile first.",
       "discardTitle": "Discard your answers?",
@@ -639,6 +692,43 @@
     "conditionUnavailable": "This condition has no unambiguous supported catalog code. Contact support."
   },
   "recommendationUi": {
+    "lightActivityBody": "These suggestions are limited to gentle daily activity. This is not clearance for a structured or higher-intensity exercise programme. Follow your diabetes care plan and stop if symptoms occur.",
+    "lightActivityTitle": "Light daily activity options",
+    "exerciseReview": "Other recommendations remain available. Current symptoms, measurements or clearance requirements need review before exercise suggestions. Check Exercise safety check.",
+    "exerciseCheckNeeded": "Complete the Exercise safety check with today’s answers to see eligible activities.",
+
+    "modelVersion": "Recommendation version: {{version}}",
+    "experimentalModel": "These recommendations use a preliminary model of profile and catalog compatibility.",
+    "weatherPrivacy": "Allow location to adapt recommendations to local weather and time. Approximate coordinates reach the weather provider and remain in server memory for up to 24 hours. Context refreshes every 15 minutes while using the app, with no background tracking.",
+    "enableWeather": "Use my location for weather",
+    "disableWeather": "Stop weather sharing",
+    "weatherOn": "Weather sharing enabled. Your plan will refresh when ready.",
+    "weatherOff": "Weather sharing stopped.",
+    "weatherUnavailable": "Your location could not be obtained. Enable location services and try again. Recommendations remain available without weather.",
+    "weatherTitle": "Local weather",
+    "manageWeather":"Weather settings",
+    "daylight":{"day":"Daytime","night":"Night"},
+    "weatherWaiting":"Current weather is unavailable. Indoor alternatives remain available.",
+    "weatherConditions":{"sunny":"Sunny","clear":"Clear","cloudy":"Cloudy","rainy":"Rainy","hot":"Hot","cold":"Cold"},
+    "times":{"morning":"Morning · daytime","afternoon":"Afternoon · daytime","evening":"Evening","night":"Night","unknown":"Local time"},
+    "exerciseHolds":{
+      "glucose":"Your recorded glucose needs review before exercise suggestions can be shown.",
+      "pressure":"Your recorded blood pressure needs review before exercise suggestions can be shown.",
+      "symptoms":"You reported a symptom such as unusual fatigue. Exercise suggestions are paused; review this with a healthcare professional.",
+      "stale":"Update today's exercise safety check. Earlier answers do not describe your current symptoms.",
+      "incomplete":"Complete the unanswered safety questions. Missing answers are not treated as 'No'.",
+      "conflict":"Some safety answers conflict with your saved profile. Review the check and profile together.",
+      "clearance":"The current screening rule recommends medical review before starting exercise with your reported disease/activity history. Saving the form alone does not satisfy that review.",
+      "restriction":"Your reported medical history, pregnancy, mobility limitation or clinician restriction needs individual review before exercise is offered."
+    },
+    "weatherSettings": "Open location settings",
+    "weatherErrors": {
+      "permission": "Allow location access for Expo Go or this site in device settings, then try again.",
+      "services": "Turn on your device's location services, then try again.",
+      "timeout": "Location took too long. Move near a window or outdoors and try again.",
+      "unavailable": "Location is unavailable on this device. Check location services and try again.",
+      "insecure": "The browser needs HTTPS or localhost for location access. On your phone, open the app in Expo Go."
+    },
     "pending": "Recommendations are being prepared.",
     "unavailable": "Your recommendations are not ready. You can try again.",
     "empty": "No eligible tasks in this plan. Check completed tasks or history.",
@@ -649,7 +739,7 @@
     "tab_history": "History",
     "planDate": "Plan: {{date}} · {{zone}}",
     "lastUpdated": "Last updated: {{date}}",
-    "refreshHint": "Refresh checks your saved plan. A new plan is prepared the next day or when your health data changes.",
+    "refreshHint": "Time and weather are checked when opening the app and every 15 minutes during use. A meaningful context or health-profile change refreshes the plan.",
     "stale": "Your previous plan is out of date. It is hidden until the updated plan is ready.",
     "incomplete": "Complete your supported health profile before preparing a plan.",
     "undo": "Undo completion",
@@ -743,5 +833,13 @@
   },
   "validation": {
     "range": "Enter a value between {{min}} and {{max}} {{unit}}."
+  },
+  "measurementAlerts": {
+    "GLUCOSE_LOW": "Fasting glucose recorded on {{date}} was {{value}} {{unit}}, below 70. Follow your clinician-provided low-glucose plan. Seek emergency help for confusion or loss of consciousness. This refers to the recorded measurement.",
+    "GLUCOSE_ABOVE_REFERENCE": "Fasting glucose recorded on {{date}} was {{value}} {{unit}}, above the general reference range. Compare it with your individual target with your clinician. One reading alone does not establish a diagnosis.",
+    "HBA1C_ABOVE_REFERENCE": "HbA1c recorded on {{date}} was {{value}} {{unit}}, above the general reference range. It reflects several months. Your clinician sets your individual treatment target.",
+    "BP_LOW": "Blood pressure recorded on {{date}} was {{value}} {{unit}}; at least one value is below 90/60. Seek medical assessment for dizziness or fainting. One reading alone does not establish a diagnosis.",
+    "BP_ABOVE_REFERENCE": "Blood pressure recorded on {{date}} was {{value}} {{unit}}, above the general reference range. Recheck using correct technique and discuss repeated readings with your clinician.",
+    "BP_VERY_HIGH": "Blood pressure recorded on {{date}} was {{value}} {{unit}}. If this is your current reading, repeat after one minute and contact a clinician immediately if it remains high. Seek emergency help immediately for chest pain, breathlessness, sudden weakness or vision changes."
   }
 }

@@ -5,6 +5,7 @@ import {
 import { Text } from "../components/LocalizedText";
 import { Ionicons } from "@expo/vector-icons";
 import ErrorBanner from "../components/ErrorBanner";
+import LocalizedView from "../components/LocalizedView";
 import LabeledInput from "../components/LabeledInput";
 import DateInput, {
   ddmmyyyyToIso,
@@ -84,8 +85,10 @@ function formToPayload(form: FormState): MedicationRequest {
 
 export default function MedicationScreen({
   onBack,
+  onConfigureReminder,
 }: {
   onBack?: (origin: ScreenPoint) => void;
+  onConfigureReminder?: (medicationId?:number)=>void;
 }) {
   const [records, setRecords] = useState<MedicationRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -139,7 +142,8 @@ export default function MedicationScreen({
     try {
       const payload = formToPayload(form);
       if (editingId === "new") {
-        await submitMedication(payload);
+        const saved=await submitMedication(payload);
+        onConfigureReminder?.(saved.id);
       } else {
         await updateMedication(editingId, payload);
       }
@@ -199,6 +203,14 @@ export default function MedicationScreen({
         >
           <ErrorBanner message={errorMessage} onDismiss={() => setErrorMessage(null)} />
 
+          {onConfigureReminder && <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("reminders.appointments")} style={styles.reminderButton} onPress={()=>onConfigureReminder()}>
+            <LocalizedView layoutDirection="ltr" style={styles.reminderButtonRow}>
+              <Ionicons name="alarm-outline" size={21} color={COLORS.teal}/>
+              <View style={{flex:1}}><Text style={styles.reminderButtonTitle}>{translate("reminders.appointments")}</Text>
+                <Text style={styles.reminderButtonHint}>{translate("reminders.quickAccess")}</Text></View>
+            </LocalizedView>
+          </TouchableOpacity>}
+
           {editingId !== null && (
             <View style={styles.card}>
               <Text style={styles.cardTitle}>{editingId === "new" ? translate("screens.Medication.addMedication") : translate("screens.Medication.editMedication")}</Text>
@@ -206,6 +218,12 @@ export default function MedicationScreen({
               <LabeledInput label={translate("screens.Medication.dose")} value={form.dose} onChangeText={(v) => setForm((f) => ({ ...f, dose: v }))} placeholder={translate("screens.Medication.eG500mg")} />
               <LabeledInput label={translate("screens.Medication.frequency")} value={form.frequency} onChangeText={(v) => setForm((f) => ({ ...f, frequency: v }))} placeholder={translate("screens.Medication.eGTwiceDaily")} />
               <LabeledInput label={translate("screens.Medication.relatedCondition")} value={form.relatedDisease} onChangeText={(v) => setForm((f) => ({ ...f, relatedDisease: v }))} placeholder={translate("screens.Medication.eGDiabetes")} />
+              {typeof editingId==="number" && <TouchableOpacity accessibilityRole="button" style={styles.reminderButton} onPress={()=>onConfigureReminder?.(editingId)}>
+                <LocalizedView layoutDirection="ltr" style={styles.reminderButtonRow}>
+                  <Ionicons name="alarm-outline" size={21} color={COLORS.teal}/>
+                  <Text style={[styles.reminderButtonTitle,{flex:1}]}>{translate("reminders.medicationSchedule")}</Text>
+                </LocalizedView>
+              </TouchableOpacity>}
               <DateInput
                 label={translate("screens.Medication.startDate")}
                 value={form.startDate}
@@ -311,6 +329,10 @@ export default function MedicationScreen({
 }
 
 const styles = StyleSheet.create({
+  reminderButton:{backgroundColor:COLORS.tealTint,borderColor:COLORS.teal,borderWidth:1,borderRadius:14,padding:14,marginBottom:12},
+  reminderButtonRow:{flexDirection:"row",alignItems:"center",gap:12},
+  reminderButtonTitle:{color:COLORS.tealDark,fontWeight:"700",fontSize:14},
+  reminderButtonHint:{color:COLORS.gray,fontSize:12,lineHeight:19,marginTop:3},
   outer: { flex: 1, backgroundColor: COLORS.background },
   safeArea: { flex: 1, width: "100%", maxWidth: MAX_CONTENT_WIDTH, alignSelf: "center" },
   keyboardAvoider: { flex: 1 },

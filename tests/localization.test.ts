@@ -30,7 +30,8 @@ describe("presentation resources", () => {
   });
   it("localizes current and historical reason codes without exposing unknown codes", async () => {
     const codes = Object.keys(resources.en.translation.reasonCodes);
-    expect(codes).toHaveLength(31);
+    expect(codes).toHaveLength(34);
+    expect(codes).toContain("LIGHT_DAILY_ACTIVITY_ONLY");
     expect(Object.keys(resources.ar.translation.reasonCodes).sort()).toEqual(codes.sort());
     await i18n.changeLanguage("ar");
     for (const code of codes) expect(reasonText(code)).toMatch(/[\u0600-\u06ff]/);

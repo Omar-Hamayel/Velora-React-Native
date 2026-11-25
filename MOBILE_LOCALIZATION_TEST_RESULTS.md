@@ -1,5 +1,32 @@
 # Mobile localization test results
 
+## T2D light activity and actual medication answers — 23 November 2026
+
+TypeScript passed; 126 unit/API tests passed; four focused bilingual browser cases passed in 59.5 seconds with `--grep 'local exercise check|light activity scope'` against the local launcher. VELORA_PRESENTATION_URL=http://127.0.0.1:8081 and VELORA_EXERCISE_UI_TEST=true. Covers recorded diagnosed T2D as a visible history fact in a new reviewed submission, unselected medication yes/no/unknown, wire preservation, full screening save and return to the activity card, and limited-scope explanation/RTL. The first browser attempt failed with connection refused after Metro stopped; restarting it resolved the environment failure. Shared SQL connectivity was verified read-only after the owner reopened the tunnel; Backend Swagger and updated iOS bundle both returned 200. No health answers were changed directly. See the Agent docs/ml/stage22/EXERCISE_PERSONALIZATION.md for the medical-source interpretation, 770 Python / 442 isolated Backend evidence, remaining limits and exact earlier commands.
+
+
+## Home, automatic weather and reminder usability — 22 November 2026
+
+Status: **Tested** (automated/browser); native device delivery/GPS remains pending.
+
+Arabic Home now places its avatar physically right of the greeting/name. Added Scheduled reminders directly below Medication on Home and Profile and retained row separators through the safety check. Medication has a styled schedule entry even with an empty medication list. Glucose/BP/lab reminders do not require a medication or diagnosed-condition record; diagnosed conditions prioritize display order only. Medicine reminder actions retain owner-scoped server APIs.
+
+Weather keeps only an account-scoped consent flag in AsyncStorage; no coordinates are persisted. Existing foreground open/resume/15-minute flow silently reacquires coarse location only after prior app consent and granted OS permission, including recovery after server context loss. Explicit revocation persists false. No automatic permission prompt or background tracking was added.
+
+Native notification UI reads OS permission plus a persistent owner/device switch. Enabled state offers Disable; disabling cancels only VeLora notifications and preserves server schedules. Automatic sync/saving cannot override this choice. Explicit Enable resumes scheduling. OS settings changes are reread on return. The foreground banner/list handler initializes independently of API availability without requesting permission. Device OS settings remain authoritative.
+
+Verified commands from D:/Velora-React-Native-main:
+
+- `npm run typecheck`: exit 0.
+- `npm test -- --reporter=dot`: exit 0, 122 passed. New tests cover account-scoped consent, granted permission reuse, notification disable/re-enable and foreground presentation. The first new handler assertion exposed a test-fixture issue: clearMocks erased singleton registration calls; retaining the installed handler in the fixture corrected it. Final full run passes.
+- `VELORA_PRESENTATION_URL=http://127.0.0.1:8081`, `VELORA_EXERCISE_UI_TEST=true`, `npx playwright test --config playwright.sdk-upgrade.config.ts --reporter=line --grep 'Home greeting|saved weather consent|weather permission|measurement reminders|saving medication'`: exit 0, 9 passed, 1.8 minutes. All API calls are synthetic fixtures, not patient/SQL writes.
+- Final focused `--grep 'Home greeting'`: exit 0, 2 passed, 31.5 seconds, after Profile entry/divider refinements. Waits were corrected to observe splash removal after asynchronous session initialization before screenshots; final Arabic Home and reminder screenshots were inspected.
+- iOS launch asset fetched from the current local Expo manifest: HTTP 200.
+- `git diff --check`: exit 0. Existing line-ending warnings do not indicate content errors.
+
+Backend/Agent schemas, DB and model weights were unchanged in this follow-up. Main local listeners remain Agent 8000, Backend 5218, Metro 8081. Phone notification delivery/background scheduling, native GPS and native layout still require physical-device verification. No server deployment, Git commit or push.
+
+
 ## Daily recommendations — 3 November 2026
 
 Implemented Remaining today / Completed today / History tabs, persisted completion and undo, dislike hiding/clearing, last-update metadata, daily-plan ensure/poll, read-only Refresh, retry cooldown and incomplete/stale handling. Missing daily-plan endpoints show an explicit backend-update message instead of presenting old advice as current. History uses the existing owned `/my` route with bounded pages. Device time zone is validated/persisted by the backend; native AppState and next-day scheduling use the same explicit ensure flow.

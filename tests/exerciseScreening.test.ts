@@ -8,7 +8,7 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
 import * as api from "../src/api/authApi";
 import { i18n, resources } from "../src/localization/core";
 import {
-  buildSubmitRequest, canSubmit, emptyDraft, hasConcerningSymptom, makeIdempotencyKey, sectionsFor, SYMPTOM_KEYS, unanswered, type Draft,
+  buildSubmitRequest, canSubmit, emptyDraft, draftForConditions, hasConcerningSymptom, makeIdempotencyKey, sectionsFor, SYMPTOM_KEYS, unanswered, type Draft,
 } from "../src/screening/exerciseScreening";
 import { EXERCISE_SAFETY_CHECK_ENABLED, EXERCISE_SAFETY_URGENT_CARE_LINE_ENABLED } from "../src/config/featureFlags";
 
@@ -32,6 +32,20 @@ describe("release gates", () => {
 });
 
 describe("draft model", () => {
+  it("uses only a recorded canonical diabetes fact and never preselects symptoms or medicines",()=>{
+    const d=draftForConditions(["type_2_diabetes"]);
+    expect(d.history.knownMetabolicDisease).toBe("yes");
+    expect(d.insulinOrInsulinSecretagogue).toBeNull();
+    expect(Object.values(d.symptoms).every(x=>x===null)).toBe(true);
+    expect(draftForConditions(["diabetes","hypertension"]).history.knownMetabolicDisease).toBeNull();
+  });
+  it.each(["yes","no","unknown"] as const)("requires an explicit diabetes medication answer and preserves %s",answer=>{
+    const d=complete({history:{knownCardiovascularDisease:"no",knownRenalDisease:"no",knownMetabolicDisease:"yes"}});
+    expect(canSubmit(d,"male")).toBe(false);
+    expect(unanswered(d,"history")).toContain("insulinOrInsulinSecretagogue");
+    d.insulinOrInsulinSecretagogue=answer;
+    expect(buildSubmitRequest(d,"male",null).insulinOrInsulinSecretagogue).toBe(answer);
+  });
   it("pre-selects nothing and never treats a blank as 'no'", () => {
     const d = emptyDraft();
     expect(Object.values(d.symptoms).every(v => v === null)).toBe(true);

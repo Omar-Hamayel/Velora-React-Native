@@ -20,6 +20,8 @@
       "bundler": "metro"
     },
     "plugins": [
+      "expo-notifications",
+      ["expo-location", {"locationWhenInUsePermission":"VeLora uses approximate location for optional local weather. يستخدم VeLora موقعك التقريبي للطقس بعد موافقتك."}],
       "expo-video",
       [
         "expo-localization",

@@ -1,5 +1,6 @@
 // ExerciseSafetyScreeningV1: pure, UI-independent model for the Exercise Safety Check.
-// Rules: nothing is pre-selected; an unanswered item (null) is NEVER sent as "no"; "Not sure" is the explicit
+// New symptom/medication answers are never pre-selected. An existing canonical diagnosed T2D entry may
+// populate the visible history fact for a NEW reviewed submission. A blank is NEVER sent as "no"; "Not sure" is
 // "unknown". Drafts live in memory only (no AsyncStorage: health answers are not persisted on the device).
 
 export type TriAnswer = "yes" | "no" | "unknown";
@@ -24,6 +25,7 @@ export type Section = "symptoms" | "history" | "pregnancy" | "exercise" | "limit
 export type Draft = {
   symptoms: Record<SymptomKey, TriAnswer | null>;
   history: Record<HistoryKey, TriAnswer | null>;
+  insulinOrInsulinSecretagogue: TriAnswer | null;
   pregnancyStatus: TriAnswer | null;
   currentlyExercising: TriAnswer | null;
   exerciseDaysPerWeek: number | "unknown" | null;
@@ -43,6 +45,7 @@ export type SubmitExerciseScreening = {
   knownCardiovascularDisease: TriAnswer;
   knownRenalDisease: TriAnswer;
   knownMetabolicDisease: TriAnswer;
+  insulinOrInsulinSecretagogue?: TriAnswer;
   pregnancyStatus: TriAnswer | "not_asked";
   currentlyExercising: TriAnswer;
   exerciseDaysPerWeek: number | null;
@@ -83,10 +86,17 @@ export function emptyDraft(): Draft {
   return {
     symptoms: Object.fromEntries(SYMPTOM_KEYS.map(k => [k, null])) as Record<SymptomKey, null>,
     history: Object.fromEntries(HISTORY_KEYS.map(k => [k, null])) as Record<HistoryKey, null>,
+    insulinOrInsulinSecretagogue:null,
     pregnancyStatus: null, currentlyExercising: null, exerciseDaysPerWeek: null, exerciseMinutesPerSession: null,
     usualExerciseIntensity: null, regularForAtLeast3Months: null, jointOrMobilityLimitations: null,
     mobilityLimitationSites: [], exerciseRestrictionsReported: null, selfReportedClearance: null,
   };
+}
+
+export function draftForConditions(conditions:readonly string[]):Draft {
+  const draft=emptyDraft();
+  if(conditions.includes("type_2_diabetes"))draft.history.knownMetabolicDisease="yes";
+  return draft;
 }
 
 /** Sections shown to this user. The pregnancy section is shown only for female accounts. */
@@ -99,7 +109,8 @@ export function sectionsFor(gender: AccountGender): Section[] {
 export function unanswered(draft: Draft, section: Section): string[] {
   switch (section) {
     case "symptoms": return SYMPTOM_KEYS.filter(k => draft.symptoms[k] === null);
-    case "history": return HISTORY_KEYS.filter(k => draft.history[k] === null);
+    case "history": return [...HISTORY_KEYS.filter(k => draft.history[k] === null),
+      ...(draft.history.knownMetabolicDisease==="yes" && draft.insulinOrInsulinSecretagogue===null ? ["insulinOrInsulinSecretagogue"] : [])];
     case "pregnancy": return draft.pregnancyStatus === null ? ["pregnancyStatus"] : [];
     case "exercise": {
       if (draft.currentlyExercising === null) return ["currentlyExercising"];
@@ -151,6 +162,8 @@ export function buildSubmitRequest(draft: Draft, gender: AccountGender, basedOnS
     knownCardiovascularDisease: draft.history.knownCardiovascularDisease!,
     knownRenalDisease: draft.history.knownRenalDisease!,
     knownMetabolicDisease: draft.history.knownMetabolicDisease!,
+    ...(draft.history.knownMetabolicDisease==="yes" && draft.insulinOrInsulinSecretagogue!==null ?
+      {insulinOrInsulinSecretagogue:draft.insulinOrInsulinSecretagogue} : {}),
     pregnancyStatus: gender === "female" ? draft.pregnancyStatus! : "not_asked",
     currentlyExercising: draft.currentlyExercising!,
     exerciseDaysPerWeek: exercising ? inRange(draft.exerciseDaysPerWeek, 7) : null,

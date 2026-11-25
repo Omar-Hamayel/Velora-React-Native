@@ -4,7 +4,11 @@ import { resolveApiBaseUrl } from "./config";
 import { translate, type Language } from "../localization/core";
 import type { ExerciseScreening, ExerciseScreeningStatus, SubmitExerciseScreening } from "../screening/exerciseScreening";
 
-const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL, Platform.OS, __DEV__, process.env.EXPO_PUBLIC_ALLOW_LOCAL_HTTP === "true");
+const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL, Platform.OS, __DEV__,
+  process.env.EXPO_PUBLIC_ALLOW_LOCAL_HTTP === "true", {
+    pageOrigin: Platform.OS === "web" && typeof window !== "undefined" ? window.location?.origin : undefined,
+    localApi: process.env.EXPO_PUBLIC_LOCAL_WEB_API_BASE_URL,
+  });
 
 export class ApiError extends Error {
   status: number;
@@ -75,6 +79,7 @@ export async function loadPersistedSession(): Promise<boolean> {
 export async function clearSession(): Promise<void> {
   authToken = null;
   currentUser = null;
+  await import("../reminders/device").then(m=>m.clearDeviceReminders()).catch(()=>undefined);
   rememberSession = false;
   try {
     await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
@@ -115,7 +120,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     if (!response.ok) {
       if (response.status === 401) await clearSession();
       const unconfirmed = path.endsWith("/login") && typeof (data as any)?.message === "string" && (data as any).message.includes("confirm your email");
+      if(path.startsWith("/api/User/Reminder") && (data as any)?.code==="reminder_schema_unavailable")throw new ApiError(translate("reminders.serverNotReady"),503);
       throw new ApiError(translate(unconfirmed ? "auth.confirmEmail" : errorKey(response.status)), response.status);
+    }
+    if(options.method && options.method!=="GET" && /^\/api\/User\/(LabResult|BloodPressureReading|Medication)(\/|$)/.test(path)) {
+      void import("../reminders/sync").then(m=>m.refreshDeviceReminders()).catch(()=>undefined);
     }
     return data as T;
   } catch (error) {
@@ -179,6 +188,8 @@ export function forgotPassword(email: string): Promise<unknown> {
 export type LoginRequest = { email: string; password: string };
 
 export type LoginResponse = {
+  gender?: Gender;
+  dateOfBirth?: string;
   token: string;
   userId: string;
   fullName: string;
@@ -201,6 +212,8 @@ export async function login(payload: LoginRequest, options: { rememberMe?: boole
   const previous = currentUser?.email === result.email ? currentUser : null;
   setCurrentUser({
     ...previous,
+    gender: result.gender ?? previous?.gender,
+    dateOfBirth: result.dateOfBirth ?? previous?.dateOfBirth,
     userId: result.userId,
     fullName: result.fullName,
     email: result.email,
@@ -385,8 +398,24 @@ export type RecommendationRecord = {
   reasonCodes: string[]; explanation: string | null; safetyStatus: string | null; score: number | null;
   feedback: "liked" | "disliked" | null; isCompleted: boolean; generationId: string;
   generatedAt?: string; completedAt?: string | null; recurrence?: "daily" | "weekly";
+  modelVersion?: string | null; rankingStrategy?: "agent_score_desc_v1" | "cold_start_weak_v1";
+  rankingModelVersion?: string | null; isExperimentalRanking?: boolean;
 };
+export type WeatherState = {weatherConsent:boolean;weatherAvailable?:boolean;weatherCondition?:string|null;temperatureC?:number|null;isDaytime?:boolean|null;timeOfDay?:string;localTime?:string;timeZoneId?:string};
+export function getWeatherConsent(): Promise<WeatherState> {
+  return request("/api/AI/recommendations/context");
+}
+export function setWeatherConsent(useWeather: boolean, coordinates?: {latitude: number; longitude: number}): Promise<WeatherState> {
+  return request("/api/AI/recommendations/context", {method:"POST",body:JSON.stringify({useWeather,...(useWeather ? coordinates : {})})});
+}
+export type ReminderKind = "glucose"|"blood_pressure"|"lab"|"medication";
+export type ReminderRequest = {kind:ReminderKind;medicationId?:number|null;intervalDays:number;startDate:string;localTime:string;timeZoneId:string;enabled:boolean};
+export type ReminderRecord = ReminderRequest & {id:number};
+export function getReminders():Promise<ReminderRecord[]> {return request("/api/User/Reminder");}
+export function saveReminder(value:ReminderRequest):Promise<ReminderRecord> {return request("/api/User/Reminder",{method:"POST",body:JSON.stringify(value)});}
+export function deleteReminder(id:number):Promise<void> {return request(`/api/User/Reminder/${id}`,{method:"DELETE"});}
 export type RecommendationPlan = {
+  exerciseDecision?: {policy:string;screeningId:string|null;eligible:boolean;holdCodes:string[];activityScope?:"light_daily_activity"|"screened_activity"|null}|null;
   planDate: string; timeZoneId: string; isStale: boolean; isProfileComplete: boolean;
   status: "Pending" | "Generated" | "Failed" | null; generatedAt: string | null; nextRefreshAt: string;
   failureCode?: string | null; generationId?: string | null;
@@ -439,7 +468,9 @@ export type LabResultRequest = {
   testDate?: string; // ISO "YYYY-MM-DD"
 };
 
+export type MeasurementAlert = {code:string;measurement:string;value:number;secondValue:number|null;unit:string;measuredAt:string;sourceUrl:string};
 export type LabResultRecord = LabResultRequest & {
+  alerts?: MeasurementAlert[];
   id: number;
   homair: number | null;
   createdAt: string;
@@ -480,6 +511,7 @@ export type BloodPressureReadingRequest = {
 };
 
 export type BloodPressureReadingRecord = BloodPressureReadingRequest & {
+  alerts?: MeasurementAlert[];
   id: number;
   createdAt: string;
   updatedAt: string | null;

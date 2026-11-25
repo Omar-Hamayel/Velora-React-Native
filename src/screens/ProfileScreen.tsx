@@ -109,6 +109,7 @@ export default function ProfileScreen({
   onGoToBloodPressure,
   onGoToMedication,
   onGoToExerciseSafety,
+  onGoToReminders,
   onLogout,
 }: {
   onGoToHome?: (origin: ScreenPoint) => void;
@@ -117,6 +118,7 @@ export default function ProfileScreen({
   onGoToMedication?: (origin: ScreenPoint) => void;
   /** Only passed when EXERCISE_SAFETY_CHECK_ENABLED is true (disabled until clinical/privacy approval). */
   onGoToExerciseSafety?: (origin: ScreenPoint) => void;
+  onGoToReminders?: (origin: ScreenPoint) => void;
   onLogout?: () => void;
 }) {
   const user = getCurrentUser();
@@ -413,7 +415,8 @@ export default function ProfileScreen({
                 <TouchableOpacity
                   key={tile.key}
                   activeOpacity={0.7}
-                  style={[styles.menuRow, index === RECORD_TILES.length - 1 && styles.menuRowLast]}
+                  {...(Platform.OS==="web" ? {dir:"ltr" as const}: {})}
+                  style={[styles.menuRow,Platform.OS!=="web" && {direction:"ltr"}, index === RECORD_TILES.length - 1 && !onGoToReminders && !onGoToExerciseSafety && styles.menuRowLast]}
                   onPress={(e) => {
                     const origin = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
                     if (tile.key === "labResults") onGoToLabResults?.(origin);
@@ -428,10 +431,19 @@ export default function ProfileScreen({
                   <Ionicons name={i18n.language === "ar" ? "chevron-back" : "chevron-forward"} size={18} color={COLORS.grayLight} />
                 </TouchableOpacity>
               ))}
+              {onGoToReminders && <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("reminders.appointments")}
+                {...(Platform.OS==="web" ? {dir:"ltr" as const}: {})}
+                style={[styles.menuRow,Platform.OS!=="web" && {direction:"ltr"},!onGoToExerciseSafety && styles.menuRowLast]}
+                onPress={e=>onGoToReminders({x:e.nativeEvent.pageX,y:e.nativeEvent.pageY})}>
+                <View style={styles.infoIconBadge}><Ionicons name="alarm-outline" size={16} color={COLORS.teal}/></View>
+                <Text style={styles.menuLabel}>{translate("reminders.appointments")}</Text>
+                <Ionicons name={i18n.language === "ar" ? "chevron-back" : "chevron-forward"} size={18} color={COLORS.grayLight}/>
+              </TouchableOpacity>}
               {onGoToExerciseSafety && (
                 <TouchableOpacity
                   activeOpacity={0.7}
-                  style={[styles.menuRow, styles.menuRowLast]}
+                  {...(Platform.OS==="web" ? {dir:"ltr" as const}: {})}
+                  style={[styles.menuRow,Platform.OS!=="web" && {direction:"ltr"}, styles.menuRowLast]}
                   accessibilityRole="button"
                   onPress={(e) => onGoToExerciseSafety({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
                 >
@@ -451,17 +463,23 @@ export default function ProfileScreen({
               {SETTINGS_MENU.map((row, index) => (
                 <TouchableOpacity
                   key={row.label}
+                  accessibilityRole={row.label==="screens.Profile.notifications" ? "button" : undefined}
+                  accessibilityLabel={translate(row.label)}
+                  onPress={e=>{if(row.label==="screens.Profile.notifications")onGoToReminders?.({x:e.nativeEvent.pageX,y:e.nativeEvent.pageY});}}
+                  {...(Platform.OS==="web" ? {dir:"ltr" as const}: {})}
                   activeOpacity={0.7}
                   style={[
                     styles.menuRow,
+                    Platform.OS!=="web" && {direction:"ltr"},
                     index === SETTINGS_MENU.length - 1 && styles.menuRowLast,
                   ]}
                 >
                   <View style={styles.infoIconBadge}>
                     <Ionicons name={row.icon} size={16} color={COLORS.teal} />
                   </View>
+                  {i18n.language==="ar" && <Ionicons name="chevron-back" size={18} color={COLORS.grayLight}/>}
                   <Text style={styles.menuLabel}>{translate(row.label)}</Text>
-                  <Ionicons name={i18n.language === "ar" ? "chevron-back" : "chevron-forward"} size={18} color={COLORS.grayLight} />
+                  {i18n.language!=="ar" && <Ionicons name="chevron-forward" size={18} color={COLORS.grayLight}/>}
                 </TouchableOpacity>
               ))}
             </View>

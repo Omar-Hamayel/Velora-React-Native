@@ -1,7 +1,9 @@
 import React from "react";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { StyleSheet, TouchableOpacity } from "react-native";
 import { Text } from "./LocalizedText";
 import { Ionicons } from "@expo/vector-icons";
+import LocalizedView from "./LocalizedView";
+import { translate } from "../localization/core";
 
 const COLORS = {
   background: "#FDECEC",
@@ -17,20 +19,20 @@ export default function ErrorBanner({
 }: {
   message: string | null;
   onDismiss?: () => void;
-  tone?: "error" | "success";
+  tone?: "error" | "success" | "warning";
 }) {
   if (!message) return null;
 
   return (
-    <View accessibilityRole="alert" style={[styles.banner, tone === "success" && styles.successBanner]}>
-      <Ionicons name={tone === "success" ? "checkmark-circle" : "alert-circle"} size={18} color={tone === "success" ? "#1E7A52" : COLORS.icon} />
-      <Text style={[styles.text, tone === "success" && styles.successText]}>{message}</Text>
+    <LocalizedView layoutDirection="ltr" accessibilityRole="alert" style={[styles.banner, tone === "success" && styles.successBanner, tone === "warning" && styles.warningBanner]}>
+      <Ionicons name={tone === "success" ? "checkmark-circle" : "alert-circle"} size={18} color={tone === "success" ? "#1E7A52" : tone === "warning" ? "#8A4B00" : COLORS.icon} />
+      <Text style={[styles.text, tone === "success" && styles.successText, tone === "warning" && styles.warningText]}>{message}</Text>
       {onDismiss && (
-        <TouchableOpacity onPress={onDismiss} hitSlop={8} activeOpacity={0.7}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("common.close")} onPress={onDismiss} hitSlop={8} activeOpacity={0.7}>
           <Ionicons name="close" size={16} color={COLORS.icon} />
         </TouchableOpacity>
       )}
-    </View>
+    </LocalizedView>
   );
 }
 
@@ -58,6 +60,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#EAF7F0",
     borderColor: "#B6DECA",
   },
+  warningBanner: { backgroundColor: "#FFF7E5", borderColor: "#E6C46A" },
+  warningText: {color:"#8A4B00"},
   successText: {
     color: "#1E7A52",
   },

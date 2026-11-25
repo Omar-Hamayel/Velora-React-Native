@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { assertIsolatedBackend, backend, evidence, link } from "./isolation";
 test.skip(!evidence,"Requires the isolated local mail/backend/database fixture.");
-function mails() { return JSON.parse(fs.readFileSync(path.join(evidence!,"synthetic-mail.json"),"utf8")) as {to:string;html:string}[]; }
+function mails() { return JSON.parse(fs.readFileSync(path.join(evidence!,"synthetic-mail.json"),"utf8")) as {to:string;html:string;text:string}[]; }
 // Refuses to write unless VELORA_E2E_BACKEND is set and serves the isolated Velora_Mobile_* LocalDB.
 const ensureFixture=(request:APIRequestContext)=>assertIsolatedBackend(request);
 for(const language of ["en","ar"] as const) test(`forgot-password ${language}: visible confirmation and a real usable reset link`,async({page,request,context})=>{
@@ -15,6 +15,8 @@ for(const language of ["en","ar"] as const) test(`forgot-password ${language}: v
   const mail=mails().findLast(m=>m.to.includes(email))!;
   const confirmLink=mail.html.match(link("confirm-email.html"))!;
   const confirm=new URL(confirmLink[1].replace(/&amp;/g,"&"));
+  expect(confirm.origin === new URL(backend).origin).toBe(true);
+  expect(mail.text.split(/\r?\n/).includes(confirm.href)).toBe(true);
   expect((await request.get(backend+"/api/Identity/Auth/confirm-email",{params:{UserId:confirm.searchParams.get("userId")!,Token:confirm.searchParams.get("token")!}})).status()).toBe(200);
   await page.goto("/");await expect(page.locator("video")).toHaveCount(0,{timeout:45000});
   await page.getByText("Get Started",{exact:true}).click();await page.waitForTimeout(1500);
@@ -33,6 +35,8 @@ for(const language of ["en","ar"] as const) test(`forgot-password ${language}: v
   const resetMail=mails().findLast(m=>m.to.includes(email)&&m.html.includes("/reset-password.html?"))!;expect(resetMail).toBeTruthy();
   const resetLink=resetMail.html.match(link("reset-password.html"))!;
   const resetUrl=resetLink[1].replace(/&amp;/g,"&");
+  expect(new URL(resetUrl).origin === new URL(backend).origin).toBe(true);
+  expect(resetMail.text.split(/\r?\n/).includes(resetUrl)).toBe(true);
   const resetPage=await context.newPage();await resetPage.goto(resetUrl);
   await expect(resetPage.getByText("Reset your password",{exact:true})).toBeVisible();
   await resetPage.getByLabel("New password",{exact:true}).fill(newPassword);

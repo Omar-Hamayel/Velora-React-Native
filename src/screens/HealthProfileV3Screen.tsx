@@ -1,0 +1,121 @@
+// STEP 5E: the extra health information the personalised engine needs and the app did not store before:
+// medication classes and whether the list is complete, assessed complications, medical clearance, limitations,
+// allergies, dietary and exercise preferences, equipment, time, and activity measurements (steps, heart rate).
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, ScrollView, View } from "react-native";
+import { Text, TextInput } from "../components/LocalizedText";
+import LocalizedView from "../components/LocalizedView";
+import ErrorBanner from "../components/ErrorBanner";
+import { translate } from "../localization/core";
+import { addComplicationV3, addMeasurementV3, getHealthProfileV3, removeComplicationV3, setMedicationClassV3, updateHealthProfileV3,
+  type HealthProfileV3 } from "../api/v3Api";
+import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
+
+const splitList = (t: string) => t.split(/[,،]/).map(x => x.trim()).filter(Boolean);
+
+export default function HealthProfileV3Screen({ onBack }: { onBack: () => void }) {
+  const [p, setP] = useState<HealthProfileV3 | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [allergies, setAllergies] = useState("");
+  const [limitations, setLimitations] = useState("");
+  const [equipment, setEquipment] = useState("");
+  const [prefs, setPrefs] = useState("");
+  const [minutes, setMinutes] = useState("");
+  const [steps, setSteps] = useState("");
+  const [hr, setHr] = useState("");
+
+  const load = async () => {
+    try {
+      const d = await getHealthProfileV3(); setP(d);
+      setAllergies(d.allergies.join(", ")); setLimitations(d.physical_limitations.join(", "));
+      setEquipment(d.available_equipment.join(", ")); setPrefs(d.exercise_preferences.join(", "));
+      setMinutes(d.available_minutes_per_day ? String(d.available_minutes_per_day) : "");
+    } catch (e) { setError((e as Error).message); }
+  };
+  useEffect(() => { void load(); }, []);
+  const act = async (fn: () => Promise<unknown>) => { setError(null); setNotice(null);
+    try { await fn(); await load(); setNotice(translate("v3.profile.saved")); } catch (e) { setError((e as Error).message); } };
+
+  if (!p) return <LocalizedView style={s.screen}><Header title={translate("v3.profile.title")} onBack={onBack} />
+    {error ? <ErrorBanner message={error} /> : <ActivityIndicator color={COLORS.teal} />}</LocalizedView>;
+  const update = (patch: Record<string, unknown>) => act(() => updateHealthProfileV3(patch));
+  return (
+    <LocalizedView style={s.screen}>
+      <Header title={translate("v3.profile.title")} onBack={onBack} />
+      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        {error && <ErrorBanner message={error} />}
+        {notice && <ErrorBanner message={notice} tone="success" />}
+        <Card>
+          <Text style={s.h2}>{translate("v3.profile.medications")}</Text>
+          <Text style={s.muted}>{translate("v3.profile.medicationsHint")}</Text>
+          {p.medications.filter(m => m.active).map(m => (
+            <View key={m.id} style={{ gap: 4 }}>
+              <Text style={s.text}>{m.name}{m.dose ? ` · ${m.dose}` : ""}</Text>
+              <View style={s.row}>{p.vocabulary.medication_classes.map(c => (
+                <Chip key={c} label={translate(`v3.medClass.${c}`, { defaultValue: c })} active={m.medication_class === c}
+                  onPress={() => void act(() => setMedicationClassV3(m.id, m.medication_class === c ? null : c))} />))}</View>
+            </View>))}
+          <Text style={s.label}>{translate("v3.profile.listComplete")}</Text>
+          <View style={s.row}>{(["complete", "incomplete", "unknown"] as const).map(v => (
+            <Chip key={v} label={translate(`v3.profile.status.${v}`)} active={p.medication_list_status === v} onPress={() => void update({ medicationListStatus: v })} />))}</View>
+        </Card>
+        <Card>
+          <Text style={s.h2}>{translate("v3.profile.complications")}</Text>
+          <View style={s.row}>{p.vocabulary.complications.map(c => {
+            const rec = p.complications.find(x => x.code === c);
+            return <Chip key={c} label={translate(`v3.complication.${c}`, { defaultValue: c })} active={!!rec}
+              onPress={() => void act(() => rec ? removeComplicationV3(rec.id) : addComplicationV3(c))} />; })}</View>
+          <Text style={s.label}>{translate("v3.profile.assessed")}</Text>
+          <View style={s.row}>{(["assessed", "not_assessed", "unknown"] as const).map(v => (
+            <Chip key={v} label={translate(`v3.profile.status.${v}`)} active={p.complication_status === v} onPress={() => void update({ complicationStatus: v })} />))}</View>
+          <Text style={s.label}>{translate("v3.profile.clearance")}</Text>
+          <View style={s.row}>{(["obtained", "not_obtained", "unknown"] as const).map(v => (
+            <Chip key={v} label={translate(`v3.profile.status.${v}`)} active={p.medical_clearance_status === v} onPress={() => void update({ medicalClearanceStatus: v })} />))}</View>
+        </Card>
+        <Card>
+          <Text style={s.h2}>{translate("v3.profile.foodTitle")}</Text>
+          <Text style={s.label}>{translate("v3.profile.allergies")}</Text>
+          <TextInput style={s.input} value={allergies} onChangeText={setAllergies} placeholder={translate("v3.profile.listPlaceholder")} />
+          <Text style={s.label}>{translate("v3.profile.diet")}</Text>
+          <View style={s.row}>{["regular", "vegetarian", "lacto_vegetarian", "vegan", "pescetarian"].map(v => (
+            <Chip key={v} label={translate(`v3.diet.${v}`)} active={p.dietary_pattern === v} onPress={() => void update({ dietaryPattern: v })} />))}</View>
+          <Button label={translate("common.save", { defaultValue: "Save" })} onPress={() => void update({ allergies: splitList(allergies) })} />
+        </Card>
+        <Card>
+          <Text style={s.h2}>{translate("v3.profile.exerciseTitle")}</Text>
+          <Text style={s.label}>{translate("v3.profile.fitness")}</Text>
+          <View style={s.row}>{["low", "moderate", "high", "unknown"].map(v => (
+            <Chip key={v} label={translate(`v3.profile.fitnessLevel.${v}`)} active={p.fitness_level === v} onPress={() => void update({ fitnessLevel: v })} />))}</View>
+          <Text style={s.label}>{translate("v3.profile.setting")}</Text>
+          <View style={s.row}>{["indoor", "outdoor", "either"].map(v => (
+            <Chip key={v} label={translate(`v3.profile.settingValue.${v}`)} active={p.indoor_outdoor_preference === v} onPress={() => void update({ indoorOutdoorPreference: v })} />))}</View>
+          <Text style={s.label}>{translate("v3.profile.limitations")}</Text>
+          <TextInput style={s.input} value={limitations} onChangeText={setLimitations} placeholder={translate("v3.profile.listPlaceholder")} />
+          <Text style={s.label}>{translate("v3.profile.equipment")}</Text>
+          <TextInput style={s.input} value={equipment} onChangeText={setEquipment} placeholder={translate("v3.profile.listPlaceholder")} />
+          <Text style={s.label}>{translate("v3.profile.preferences")}</Text>
+          <TextInput style={s.input} value={prefs} onChangeText={setPrefs} placeholder={translate("v3.profile.listPlaceholder")} />
+          <Text style={s.label}>{translate("v3.profile.minutes")}</Text>
+          <TextInput style={s.input} keyboardType="number-pad" value={minutes} onChangeText={setMinutes} />
+          <Button label={translate("common.save", { defaultValue: "Save" })} onPress={() => void update({
+            physicalLimitations: splitList(limitations), availableEquipment: splitList(equipment), exercisePreferences: splitList(prefs),
+            availableMinutesPerDay: minutes ? Number(minutes) : null })} />
+        </Card>
+        <Card>
+          <Text style={s.h2}>{translate("v3.profile.activityTitle")}</Text>
+          <Text style={s.label}>{translate("v3.measurement.daily_steps")}</Text>
+          <TextInput style={s.input} keyboardType="number-pad" value={steps} onChangeText={setSteps} />
+          <Text style={s.label}>{translate("v3.measurement.resting_heart_rate")}</Text>
+          <TextInput style={s.input} keyboardType="number-pad" value={hr} onChangeText={setHr} />
+          <Button label={translate("common.save", { defaultValue: "Save" })} onPress={() => void act(async () => {
+            const now = new Date().toISOString();
+            if (steps) await addMeasurementV3("daily_steps", Number(steps), now);
+            if (hr) await addMeasurementV3("resting_heart_rate", Number(hr), now);
+            setSteps(""); setHr(""); })} />
+          {p.measurements.map(m => <Text key={m.name} style={s.muted}>{translate(`v3.measurement.${m.name}`, { defaultValue: m.name })}: {m.value} {m.unit} · {m.measured_at.slice(0, 10)}</Text>)}
+        </Card>
+      </ScrollView>
+    </LocalizedView>
+  );
+}

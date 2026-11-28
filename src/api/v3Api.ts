@@ -1,0 +1,134 @@
+// STEP 5E: client for the Backend /api/v3 endpoints (direct recommendation engine, food camera, meals,
+// recommendation health profile). The app never calls the Python services directly.
+import { ApiError, apiBaseUrl, apiRequest, getAuthToken } from "./authApi";
+import { translate, errorKeyFallback } from "./v3Errors";
+
+export type Category = "food" | "exercise" | "daily_habits" | "wellness";
+export const CATEGORIES: Category[] = ["food", "exercise", "daily_habits", "wellness"];
+
+export type Bilingual = { en?: string | null; ar?: string | null };
+export type Restriction = { code?: string; text_en?: string; text_ar?: string };
+export type FittField = { value: unknown; status?: string; bound?: string | null; origin?: unknown };
+
+export type RecommendationItem = {
+  id: string; candidate_id: string; category: Category;
+  name_en: string; name_ar?: string | null; description_en?: string | null; description_ar?: string | null;
+  eligibility_status: string; rank: number; ranking_score: number; ranking_score_meaning: string;
+  review_status: string; test_only: boolean;
+  restrictions?: Restriction[] | null; missing_information?: string[] | null;
+  personal_reasons?: Bilingual[]; status_note?: Bilingual[]; rule_explanations?: Bilingual[];
+  measurement_explanations?: Bilingual[]; evidence?: Bilingual[]; nutrient_explanations?: Bilingual[];
+  energy_cost?: Bilingual[];
+  fitt_vp?: Record<string, FittField> | null; met?: { range?: number[] | null } | null;
+  contraindications?: { rule_id: string; restrictions?: Restriction[] }[] | null;
+  medical_clearance?: { user_status?: string; required_by_rule?: string[] } | null;
+  food?: { unknown_nutrients?: string[] | null; variant_choice_required?: boolean | null;
+           alternatives?: { candidate_id: string; name_en: string }[] | null } | null;
+};
+
+export type CategoryResult = {
+  status: "recommendations_available" | "information_required" | "medical_review_required" | "no_approved_recommendation"
+    | "withheld_test_only" | string;
+  reason?: string | null; data_requests?: { item: string }[]; items: RecommendationItem[];
+};
+
+export type RecommendationsResponse = {
+  run_id: string; requested_at: string; cached: boolean; mode: string; test_only: boolean; withheld: boolean;
+  clinical_rule_version: string; approved_rule_count: number; context_warnings: string[];
+  categories: Partial<Record<Category, CategoryResult>>; disclaimer: string;
+};
+
+export function getRecommendationsV3(categories: Category[] = CATEGORIES, refresh = false): Promise<RecommendationsResponse> {
+  const q = new URLSearchParams({ categories: categories.join(","), ...(refresh ? { refresh: "true" } : {}) });
+  return apiRequest(`/api/v3/recommendations?${q.toString()}`);
+}
+
+export type FeedbackAction = "accepted" | "declined" | "completed" | "rated";
+export function sendRecommendationFeedback(itemId: string, action: FeedbackAction, rating?: number, comment?: string) {
+  return apiRequest<{ item_id: string; action: string; note: string }>(`/api/v3/recommendations/items/${encodeURIComponent(itemId)}/feedback`,
+    { method: "POST", body: JSON.stringify({ action, rating, comment }) });
+}
+
+// ---------------------------------------------------------------- health profile (v3)
+export type HealthProfileV3 = {
+  medication_list_status: "complete" | "incomplete" | "unknown"; complication_status: "assessed" | "not_assessed" | "unknown";
+  medical_clearance_status: string; fitness_level: string; allergies: string[]; physical_limitations: string[];
+  dietary_pattern?: string | null; dietary_restrictions: string[]; food_preferences: string[]; exercise_preferences: string[];
+  dislikes: string[]; available_equipment: string[]; available_minutes_per_day?: number | null; indoor_outdoor_preference?: string | null;
+  complications: { id: number; code: string; diagnosed_at?: string | null }[];
+  medications: { id: number; name: string; dose?: string | null; medication_class?: string | null; active: boolean }[];
+  measurements: { name: string; value: number; unit: string; measured_at: string; source: string; value_status: string }[];
+  vocabulary: { medication_classes: string[]; complications: string[]; measurements: string[] };
+};
+export const getHealthProfileV3 = () => apiRequest<HealthProfileV3>("/api/v3/health-profile");
+export const updateHealthProfileV3 = (patch: Record<string, unknown>) =>
+  apiRequest<HealthProfileV3>("/api/v3/health-profile", { method: "PUT", body: JSON.stringify(patch) });
+export const addComplicationV3 = (code: string) =>
+  apiRequest("/api/v3/health-profile/complications", { method: "POST", body: JSON.stringify({ code }) });
+export const removeComplicationV3 = (id: number) =>
+  apiRequest(`/api/v3/health-profile/complications/${id}`, { method: "DELETE" });
+export const setMedicationClassV3 = (id: number, medicationClass: string | null) =>
+  apiRequest(`/api/v3/health-profile/medications/${id}/class`, { method: "PUT", body: JSON.stringify({ medicationClass }) });
+export const MEASUREMENT_UNITS: Record<string, string> = {
+  daily_steps: "steps/day", resting_heart_rate: "bpm", exercise_heart_rate: "bpm", weekly_activity_minutes: "min/week",
+  sedentary_minutes: "min/day", sleep_duration: "h/night", waist_circumference: "cm", weight: "kg" };
+export const addMeasurementV3 = (name: string, value: number, measuredAt: string, source = "user_entry") =>
+  apiRequest("/api/v3/health-profile/measurements", { method: "POST",
+    body: JSON.stringify({ name, value, unit: MEASUREMENT_UNITS[name], measuredAt, source, valueStatus: source === "device" ? "observed" : "user_reported" }) });
+
+// ---------------------------------------------------------------- food camera and meals
+export type FoodCandidate = { rank: number; label: string; display_name: string; name_ar?: string | null; kb_food_id?: string | null;
+  confidence: number; mapping_status?: string | null; origin: "model_estimate" };
+export type FoodAnalysis = { analysis_id: string; expires_at: string; abstained: boolean; abstention_reason?: string | null;
+  candidates: FoodCandidate[]; portion_suggestion?: { plate?: { mass_g?: number | null } } | null; image_retained: false; note: string };
+
+/** Sends a photo through the authenticated Backend. The photo is not stored anywhere (owner decision D5). */
+export async function analyzeFoodPhoto(photo: { uri: string; mimeType?: string | null; file?: Blob | null }, suggestPortion = false): Promise<FoodAnalysis> {
+  const form = new FormData();
+  if (photo.file) form.append("image", photo.file as Blob, "meal.jpg");
+  else form.append("image", { uri: photo.uri, name: "meal.jpg", type: photo.mimeType ?? "image/jpeg" } as unknown as Blob);
+  const token = getAuthToken();
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}/api/v3/food/analyze?topK=5&suggestPortion=${suggestPortion}`, {
+      method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch { throw new ApiError(translate("errors.network"), 0); }
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!response.ok) throw new ApiError(data?.message ?? translate(errorKeyFallback(response.status)), response.status);
+  return data as FoodAnalysis;
+}
+
+export type FoodSearchResult = {
+  regional: { food_id: string; name_en: string; name_ar?: string | null; variant_choice_required: boolean;
+              variants: { fdc_id: number; description: string }[]; has_nutrients: boolean;
+              portions: { description: string; gram_weight: number }[] }[];
+  usda: { fdc_id: number; description: string; data_type: string }[]; note?: string | null;
+};
+export const searchFoods = (q: string, locale: "en" | "ar") =>
+  apiRequest<FoodSearchResult>(`/api/v3/food/search?${new URLSearchParams({ q, locale }).toString()}`);
+export const foodPortions = (fdcId: number) =>
+  apiRequest<{ portions: { description: string; gram_weight: number }[] }>(`/api/v3/food/${fdcId}/portions`);
+
+export type MealItemInput = {
+  confirmedFoodId?: string | null; fdcId?: number | null; variantFdcId?: number | null; identityConfirmed: boolean;
+  grams?: number | null; gramsConfirmed: boolean; portionDescription?: string | null; portionQuantity?: number | null;
+  portionConfirmed?: boolean; portionSuggestionG?: number | null; recognitionConfidence?: number | null;
+  allergenCheckConfirmedByUser?: boolean; displayName?: string; identityOrigin: "user_confirmed_candidate" | "user_search" | "manual";
+};
+export type Nutrients = Record<string, number | null>;
+export type ConfirmResponse = { status: "complete" | "incomplete"; items: { status: string; reasons: string[]; nutrients?: Nutrients | null;
+  unknown_nutrients?: string[] | null; variant_options?: { fdc_id: number; description: string }[] }[]; totals?: Nutrients | null };
+export const confirmMeal = (items: MealItemInput[]) =>
+  apiRequest<ConfirmResponse>("/api/v3/food/confirm", { method: "POST", body: JSON.stringify({ items }) });
+
+export type Assessment = { state: string; test_only: boolean; totals?: Nutrients | null; reasons?: string[] | null;
+  restrictions?: Restriction[] | null; alternatives?: { candidate_id: string; name_en: string }[] | null;
+  explanations?: { kind: string; en: string; ar: string }[]; unknown_nutrients?: string[] | null };
+export const assessMeal = (items: MealItemInput[]) =>
+  apiRequest<Assessment>("/api/v3/food/assess", { method: "POST", body: JSON.stringify({ items }) });
+export const saveMeal = (items: MealItemInput[], eatenAt: string, mealType: string, analysisId?: string, idempotencyKey?: string) =>
+  apiRequest<{ meal_id: string; assessment: Assessment; status: string }>("/api/v3/food/meals",
+    { method: "POST", body: JSON.stringify({ items, eatenAt, mealType, analysisId, idempotencyKey }) });
+export const listMeals = () => apiRequest<{ meals: { meal_id: string; eaten_at: string; meal_type: string; status: string;
+  items: { display_name: string; grams?: number | null; energy_kcal?: number | null }[] }[] }>("/api/v3/food/meals");

@@ -107,6 +107,11 @@ export function errorKey(status: number): string {
   return "errors.server";
 }
 
+/** Shared authenticated JSON client for feature modules (STEP 5E v3 API). */
+export function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> { return request<T>(path, options); }
+/** Base URL of the backend (for multipart uploads that cannot use the JSON client). */
+export function apiBaseUrl(): string { return API_BASE_URL; }
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);

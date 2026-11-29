@@ -1,6 +1,8 @@
 // STEP 5E: the extra health information the personalised engine needs and the app did not store before:
 // medication classes and whether the list is complete, assessed complications, medical clearance, limitations,
-// allergies, dietary and exercise preferences, equipment, time, and activity measurements (steps, heart rate).
+// allergies, dietary and exercise preferences, equipment, time, and activity measurements (steps, weekly activity
+// minutes, resting heart rate, sleep) plus a non-fasting glucose reading. Only values the user types are saved, with the
+// time of entry; an empty field saves nothing (missing stays missing).
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 import { Text, TextInput } from "../components/LocalizedText";
@@ -10,6 +12,7 @@ import { translate } from "../localization/core";
 import { addComplicationV3, addMeasurementV3, getHealthProfileV3, removeComplicationV3, setMedicationClassV3, updateHealthProfileV3,
   type HealthProfileV3 } from "../api/v3Api";
 import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
+import { parseMeasurement } from "../v3/display";
 
 const splitList = (t: string) => t.split(/[,،]/).map(x => x.trim()).filter(Boolean);
 
@@ -24,6 +27,9 @@ export default function HealthProfileV3Screen({ onBack }: { onBack: () => void }
   const [minutes, setMinutes] = useState("");
   const [steps, setSteps] = useState("");
   const [hr, setHr] = useState("");
+  const [weekly, setWeekly] = useState("");
+  const [sleep, setSleep] = useState("");
+  const [glucose, setGlucose] = useState("");
 
   const load = async () => {
     try {
@@ -108,11 +114,24 @@ export default function HealthProfileV3Screen({ onBack }: { onBack: () => void }
           <TextInput style={s.input} keyboardType="number-pad" value={steps} onChangeText={setSteps} />
           <Text style={s.label}>{translate("v3.measurement.resting_heart_rate")}</Text>
           <TextInput style={s.input} keyboardType="number-pad" value={hr} onChangeText={setHr} />
+          <Text style={s.label}>{translate("v3.measurement.weekly_activity_minutes")}</Text>
+          <TextInput style={s.input} keyboardType="number-pad" value={weekly} onChangeText={setWeekly} />
+          <Text style={s.label}>{translate("v3.measurement.sleep_duration")}</Text>
+          <TextInput style={s.input} keyboardType="decimal-pad" value={sleep} onChangeText={setSleep} />
+          <Text style={s.label}>{translate("v3.measurement.random_glucose")} (mg/dL)</Text>
+          <TextInput style={s.input} keyboardType="number-pad" value={glucose} onChangeText={setGlucose} />
           <Button label={translate("common.save", { defaultValue: "Save" })} onPress={() => void act(async () => {
             const now = new Date().toISOString();
-            if (steps) await addMeasurementV3("daily_steps", Number(steps), now);
-            if (hr) await addMeasurementV3("resting_heart_rate", Number(hr), now);
-            setSteps(""); setHr(""); })} />
+            const num = parseMeasurement;
+            const entries: [string, string][] = [["daily_steps", steps], ["resting_heart_rate", hr],
+              ["weekly_activity_minutes", weekly], ["sleep_duration", sleep], ["random_glucose", glucose]];
+            for (const [name, text] of entries) {
+              if (!text.trim()) continue;
+              const v = num(text);
+              if (v === null) throw new Error(translate("v3.profile.invalidNumber", { defaultValue: "Enter a number such as 30 or 6.5." }));
+              await addMeasurementV3(name, v, now);
+            }
+            setSteps(""); setHr(""); setWeekly(""); setSleep(""); setGlucose(""); })} />
           {p.measurements.map(m => <Text key={m.name} style={s.muted}>{translate(`v3.measurement.${m.name}`, { defaultValue: m.name })}: {m.value} {m.unit} · {m.measured_at.slice(0, 10)}</Text>)}
         </Card>
       </ScrollView>

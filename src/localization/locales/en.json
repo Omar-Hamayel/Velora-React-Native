@@ -843,6 +843,40 @@
     "BP_VERY_HIGH": "Blood pressure recorded on {{date}} was {{value}} {{unit}}. If this is your current reading, repeat after one minute and contact a clinician immediately if it remains high. Seek emergency help immediately for chest pain, breathlessness, sudden weakness or vision changes."
   },
   "v3": {
+    "education": {
+      "title": "General education",
+      "intro": "Guideline statements that concern your recorded conditions. They are general information for the population named, not a personal prescription.",
+      "population": "Applies to: {{population}}",
+      "source": "Source: {{source}}",
+      "limitations": "Limits: {{text}}",
+      "safety": "Safety information",
+      "englishOnly": "",
+      "missing": "Before any individual advice here, your record needs:",
+      "none": "No verified general information matches your record in this category.",
+      "unavailable": "General education is not available."
+    },
+    "plan": {
+      "title": "Lifestyle plan",
+      "withheld": "Your personal lifestyle plan is not shown yet: plan generation needs clinical rules approved by specialists, and none are approved.",
+      "withheldTest": "A test plan exists, but test plans are shown to developer accounts only.",
+      "testBanner": "RESEARCH TEST PLAN - generated with fictional test rules and draft values. Not for patient use.",
+      "version": "Plan version {{v}}",
+      "changed": "Updated parts: {{parts}}",
+      "unchanged": "Reused: nothing relevant changed since the last version.",
+      "today": "Today",
+      "meals": "Meals",
+      "exercise": "Exercise",
+      "habits": "Daily routine",
+      "wellness": "Wellness week",
+      "dailyTotals": "Day totals",
+      "unknownNutrients": "Unknown (not in the food data): {{list}}",
+      "alternatives": "Alternative day plans",
+      "pending": "pending specialist review",
+      "notGenerated": "Not generated: {{reason}}",
+      "refresh": "Regenerate plan",
+      "minutes": "{{n}} min",
+      "status": "Status: {{status}}"
+    },
     "title": "Personalised recommendations",
     "testOnly": "Development output from fictional test rules - not medical advice.",
     "why": "Why this suits you",
@@ -869,7 +903,8 @@
       "food": "Food",
       "exercise": "Exercise",
       "daily_habits": "Daily habits",
-      "wellness": "Wellness"
+      "wellness": "Wellness",
+      "plan": "Plan"
     },
     "status": {
       "unavailable": "Personalised recommendations are not available yet.",
@@ -900,6 +935,7 @@
       "resting_heart_rate": "Resting heart rate (bpm)",
       "exercise_heart_rate": "Exercise heart rate (bpm)",
       "weekly_activity_minutes": "Weekly activity (minutes)",
+      "random_glucose": "Blood glucose (not fasting)",
       "sedentary_minutes": "Sitting time (minutes/day)",
       "sleep_duration": "Sleep (hours/night)",
       "waist_circumference": "Waist (cm)",
@@ -923,6 +959,7 @@
       "amountTitle": "How much {{name}}?",
       "variant": "Which kind?",
       "gramsPlaceholder": "Amount in grams",
+      "askPortion": "Also estimate the portion from the photo (calorie-lens, a rough suggestion you confirm)",
       "suggestion": "Photo estimate: about {{g}} g (please check)",
       "allergenConfirm": "I checked the ingredients for my allergies",
       "check": "Check this meal",
@@ -936,6 +973,8 @@
     },
     "nutrients": {
       "energy_kcal": "Energy",
+      "total_fat_g": "Total fat",
+      "potassium_mg": "Potassium",
       "carbohydrate_g": "Carbohydrate",
       "total_sugars_g": "Total sugars",
       "added_sugars_g": "Added sugars",
@@ -953,6 +992,7 @@
       "withheld_test_only": "Meal assessment is still being tested"
     },
     "profile": {
+      "invalidNumber": "Enter a number such as 30 or 6.5.",
       "title": "My health information",
       "saved": "Saved.",
       "medications": "Medicines",

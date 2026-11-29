@@ -91,3 +91,12 @@ export function parseGrams(text: string): number | null {
   const g = Number(western);
   return g > 0 && g <= 3000 ? g : null;
 }
+
+/** Parses a typed measurement (Arabic-Indic digits allowed). 0 is a real value (e.g. 0 activity minutes); anything that
+ * is not a plain non-negative number -> null (never guessed). Plausibility ranges are checked by the Backend. */
+export function parseMeasurement(text: string): number | null {
+  const western = text.replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace("٫", ".").trim();
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(western)) return null;
+  return Number(western);
+}

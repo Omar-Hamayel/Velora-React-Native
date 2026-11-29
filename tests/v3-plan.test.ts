@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("react-native", () => ({ Platform: { OS: "web" } }));
+vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem: vi.fn(async () => null), setItem: vi.fn(), removeItem: vi.fn() } }));
+import * as api from "../src/api/authApi";
+import * as v3 from "../src/api/v3Api";
+import { parseMeasurement } from "../src/v3/display";
+import { educationText, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, planStatusKind, todayRows, wellnessRows } from "../src/v3/plan";
+import { resources } from "../src/localization/core";
+
+const fetchMock = vi.fn();
+const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+beforeEach(() => { vi.stubGlobal("fetch", fetchMock); fetchMock.mockReset(); api.setAuthToken("synthetic-token"); });
+
+// Shape of an Agent fixture-mode plan (fictional values; the app only displays what it receives).
+const plan = {
+  food: { status: "generated", reason: null, plans: [
+    { meals: [{ meal_id: "M1", meal_type: "breakfast", name_en: "Oats + yogurt", name_ar: "شوفان + لبن",
+      ingredients: [{ name_en: "Oats", name_ar: "شوفان", grams: 40, portion: "1/2 cup" }], nutrients: { energy_kcal: 300 } }],
+      daily_nutrients: { energy_kcal: 1600, protein_g: 60, added_sugars_g: null }, missing_nutrients: ["added_sugars_g"] },
+    { meals: [] }, { meals: [] }] },
+  exercise: { status: "generated", plans: [{ status: "generated", explanations: [{ en: "5 sessions of 30 minutes", ar: "5 جلسات" }],
+    week: [{ day: "Mon", day_ar: "الاثنين", sessions: [
+      { name_en: "Walking", name_ar: "المشي", type: "aerobic", duration_min: 30, intensity: "moderate (source)" },
+      { name_en: "Bands", type: "resistance", duration_min: "not_specified_pending_specialist_review",
+        intensity: "not_specified_pending_specialist_review" }] }] }] },
+  daily_habits: { daily_schedule: [{ slot: "morning", time: null, action_en: "Monitor glucose as your plan says.", action_ar: "راقب السكر." }] },
+  wellness: { week: [{ day: "Mon", focus: { title_en: "Seven hours", action_en: "Aim for 7 h.", title_ar: "سبع ساعات", action_ar: "نم 7 ساعات." } },
+                     { day: "Tue" }] },
+  integrated: { daily_plan: { timeline: [{ slot: "breakfast", kind: "meal", title_en: "Oats + yogurt" }] } },
+};
+const response = (over: Partial<v3.PlanResponse>): v3.PlanResponse => ({ run_id: "r", requested_at: "", cached: false, mode: "production",
+  test_only: false, approved_rule_count: 0, status: "withheld_pending_rule_approval", plan: null, ...over });
+
+describe("plan display", () => {
+  it("never shows a plan unless it is a test-only generated plan", () => {
+    expect(planStatusKind(response({}))).toBe("withheld");
+    expect(planStatusKind(response({ status: "withheld_test_only", test_only: true }))).toBe("withheld_test");
+    expect(planStatusKind(response({ status: "generated_test_only", test_only: true, plan }))).toBe("generated_test");
+    expect(planStatusKind(response({ status: "generated_test_only", test_only: false, plan }))).toBe("other");
+  });
+  it("shows meals, grams and nutrients as received and keeps unknown nutrients unknown", () => {
+    const m = mealRows(plan, "ar");
+    expect(m[0].name).toBe("شوفان + لبن");
+    expect(m[0].ingredients[0]).toBe("شوفان · 40 g (1/2 cup)");
+    const day = foodDay(plan);
+    expect(day.alternatives).toBe(2);
+    expect(day.unknown).toEqual(["added_sugars_g"]);
+    const rows = nutrientRows(day.totals);
+    expect(rows.find(r => r.key === "added_sugars_g")!.value).toBeNull();
+    expect(rows.find(r => r.key === "potassium_mg")!.value).toBeNull();
+    expect(rows.find(r => r.key === "energy_kcal")!.value).toBe(1600);
+  });
+  it("does not turn pending exercise values into numbers", () => {
+    const w = exerciseWeek(plan, "en");
+    expect(w.sessions[0]).toEqual({ day: "Mon", name: "Walking", type: "aerobic", minutes: 30, intensity: "moderate (source)" });
+    expect(w.sessions[1].minutes).toBeNull();
+    expect(w.sessions[1].intensity).toBeNull();
+    expect(w.explanations).toEqual(["5 sessions of 30 minutes"]);
+  });
+  it("lists routine, wellness and today's timeline", () => {
+    expect(habitRows(plan, "ar")[0].text).toBe("راقب السكر.");
+    expect(wellnessRows(plan, "en")).toEqual([{ day: "Mon", title: "Seven hours", text: "Aim for 7 h." }]);
+    expect(todayRows(plan, "en")[0]).toEqual({ slot: "breakfast", kind: "meal", title: "Oats + yogurt" });
+  });
+});
+
+describe("general education and measurements", () => {
+  const item = { education_id: "EDU-X", category: "exercise", recommendation_type: "general_education", individualized: false,
+    statement_en: "Adults should do 150 minutes a week.", conditions: [], relevance_reasons: [], verification_status: "verified",
+    source: { source_id: "SRC" }, presentation: { en: "General education", ar: "تثقيف عام" } } as v3.EducationItem;
+  it("shows verified English wording to Arabic users with a note instead of a machine translation", () => {
+    expect(educationText(item, "ar")).toEqual({ text: "Adults should do 150 minutes a week.", englishOnly: true });
+    expect(educationText(item, "en").englishOnly).toBe(false);
+  });
+  it("keeps 0 as a real measurement and rejects text", () => {
+    expect(parseMeasurement("0")).toBe(0);
+    expect(parseMeasurement("١٢٠٠٠")).toBe(12000);
+    expect(parseMeasurement("6.5")).toBe(6.5);
+    expect(parseMeasurement("abc")).toBeNull();
+    expect(parseMeasurement("")).toBeNull();
+  });
+  it("calls the Backend education and plan routes with the JWT", async () => {
+    fetchMock.mockResolvedValueOnce(ok({ categories: {}, individualized: false, note: "" }));
+    await v3.getEducationV3();
+    expect(String(fetchMock.mock.calls[0][0])).toContain("/api/v3/education?categories=food%2Cexercise%2Cdaily_habits%2Cwellness");
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer synthetic-token");
+    fetchMock.mockResolvedValueOnce(ok(response({})));
+    await v3.getPlanV3(true);
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/v3/plans?refresh=true");
+  });
+  it("has the new strings in English and Arabic", () => {
+    const en = (resources.en.translation as any).v3, ar = (resources.ar.translation as any).v3;
+    for (const k of Object.keys(en.plan)) expect(ar.plan[k]).toBeDefined();
+    for (const k of Object.keys(en.education)) expect(ar.education[k]).toBeDefined();
+    expect(ar.measurement.random_glucose).toBeTruthy();
+    expect(ar.nutrients.potassium_mg).toBeTruthy();
+  });
+});

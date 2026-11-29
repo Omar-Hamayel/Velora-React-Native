@@ -71,7 +71,7 @@ export const setMedicationClassV3 = (id: number, medicationClass: string | null)
   apiRequest(`/api/v3/health-profile/medications/${id}/class`, { method: "PUT", body: JSON.stringify({ medicationClass }) });
 export const MEASUREMENT_UNITS: Record<string, string> = {
   daily_steps: "steps/day", resting_heart_rate: "bpm", exercise_heart_rate: "bpm", weekly_activity_minutes: "min/week",
-  sedentary_minutes: "min/day", sleep_duration: "h/night", waist_circumference: "cm", weight: "kg" };
+  sedentary_minutes: "min/day", sleep_duration: "h/night", waist_circumference: "cm", weight: "kg", random_glucose: "mg/dL" };
 export const addMeasurementV3 = (name: string, value: number, measuredAt: string, source = "user_entry") =>
   apiRequest("/api/v3/health-profile/measurements", { method: "POST",
     body: JSON.stringify({ name, value, unit: MEASUREMENT_UNITS[name], measuredAt, source, valueStatus: source === "device" ? "observed" : "user_reported" }) });
@@ -132,3 +132,28 @@ export const saveMeal = (items: MealItemInput[], eatenAt: string, mealType: stri
     { method: "POST", body: JSON.stringify({ items, eatenAt, mealType, analysisId, idempotencyKey }) });
 export const listMeals = () => apiRequest<{ meals: { meal_id: string; eaten_at: string; meal_type: string; status: string;
   items: { display_name: string; grams?: number | null; energy_kcal?: number | null }[] }[] }>("/api/v3/food/meals");
+
+// ---------------------------------------------------------------- general education (owner decision D8)
+export type EducationItem = {
+  education_id: string; category: Category; recommendation_type: "general_education" | "safety_information";
+  individualized: false; statement_en: string; statement_ar?: string | null; applicable_population?: string | null;
+  limitations?: string | null; conditions: string[]; relevance_reasons: string[]; verification_status: string;
+  source: { source_id: string; document?: string | null; url?: string | null; section?: string | null; edition?: string | null };
+  presentation: { en: string; ar: string };
+};
+export type EducationCategory = { items: EducationItem[]; available: number; missing_clinical_information: string[];
+  evidence_gaps: { evidence_id: string; statement: string }[] };
+export type EducationResponse = { categories: Partial<Record<Category, EducationCategory>>; individualized: false; note: string;
+  knowledge_base_version?: string };
+/** Verified guideline statements for the recorded conditions: general information, never an individual prescription. */
+export const getEducationV3 = (categories: Category[] = CATEGORIES) =>
+  apiRequest<EducationResponse>(`/api/v3/education?${new URLSearchParams({ categories: categories.join(",") }).toString()}`);
+
+// ---------------------------------------------------------------- generated lifestyle plan
+export type PlanResponse = {
+  run_id: string; requested_at: string; cached: boolean; mode: string; test_only: boolean; approved_rule_count: number;
+  status: "withheld_pending_rule_approval" | "withheld_test_only" | "generated_test_only" | string; reason?: string | null;
+  plan_version?: number | null; changed_components?: string[] | null; plan?: Record<string, any> | null; warnings?: string[];
+};
+/** The Backend rebuilds the context and regenerates only the affected components when the stored record changed. */
+export const getPlanV3 = (refresh = false) => apiRequest<PlanResponse>(`/api/v3/plans${refresh ? "?refresh=true" : ""}`);

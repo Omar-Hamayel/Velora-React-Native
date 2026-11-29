@@ -17,8 +17,8 @@ import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
 type Choice = { foodId?: string; fdcId?: number; name: string; origin: MealItemInput["identityOrigin"]; confidence?: number;
   variants?: { fdc_id: number; description: string }[]; portions?: { description: string; gram_weight: number }[] };
 
-const NUTRIENTS: [string, string][] = [["energy_kcal", "kcal"], ["carbohydrate_g", "g"], ["total_sugars_g", "g"], ["added_sugars_g", "g"],
-  ["fiber_g", "g"], ["sodium_mg", "mg"], ["saturated_fat_g", "g"], ["protein_g", "g"]];
+const NUTRIENTS: [string, string][] = [["energy_kcal", "kcal"], ["protein_g", "g"], ["carbohydrate_g", "g"], ["total_fat_g", "g"],
+  ["saturated_fat_g", "g"], ["fiber_g", "g"], ["total_sugars_g", "g"], ["added_sugars_g", "g"], ["sodium_mg", "mg"], ["potassium_mg", "mg"]];
 
 export default function FoodCameraScreen({ onBack }: { onBack: () => void }) {
   const { i18n } = useTranslation();
@@ -36,6 +36,7 @@ export default function FoodCameraScreen({ onBack }: { onBack: () => void }) {
   const [preview, setPreview] = useState<ConfirmResponse | null>(null);
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [saved, setSaved] = useState(false);
+  const [suggestPortion, setSuggestPortion] = useState(false);
 
   const run = async (fn: () => Promise<void>) => { setBusy(true); setError(null); try { await fn(); } catch (e) { setError((e as Error).message); } finally { setBusy(false); } };
 
@@ -47,7 +48,7 @@ export default function FoodCameraScreen({ onBack }: { onBack: () => void }) {
     if (res.canceled || !res.assets?.length) return;
     const asset = res.assets[0];
     const file = Platform.OS === "web" ? (asset.file ?? (await (await fetch(asset.uri)).blob())) : null;
-    setAnalysis(await analyzeFoodPhoto({ uri: asset.uri, mimeType: asset.mimeType, file }));
+    setAnalysis(await analyzeFoodPhoto({ uri: asset.uri, mimeType: asset.mimeType, file }, suggestPortion));
     setChoice(null); setPreview(null); setAssessment(null); setSaved(false);
   });
 
@@ -86,6 +87,7 @@ export default function FoodCameraScreen({ onBack }: { onBack: () => void }) {
         <Card>
           <Text style={s.text}>{translate("v3.food.intro")}</Text>
           <View style={s.row}>
+            <Chip label={translate("v3.food.askPortion")} active={suggestPortion} onPress={() => setSuggestPortion(!suggestPortion)} />
             <Button label={translate("v3.food.takePhoto")} onPress={() => void pickPhoto(true)} />
             <Button kind="ghost" label={translate("v3.food.choosePhoto")} onPress={() => void pickPhoto(false)} />
           </View>

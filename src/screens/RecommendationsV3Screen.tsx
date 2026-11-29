@@ -1,6 +1,8 @@
 // STEP 5E: personalised recommendations in four categories from the direct recommendation engine (v3).
 // Everything shown comes from the Backend: names, descriptions, reasons, restrictions, FITT-VP values set by approved
 // rules, precautions and missing information. Nothing clinical is computed on the device.
+// Under each category the verified general education for the recorded conditions is shown (never in place of the
+// clinical status), and the Plan tab shows the generated lifestyle plan or why it is withheld.
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, TouchableOpacity, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -10,8 +12,10 @@ import LocalizedView from "../components/LocalizedView";
 import ErrorBanner from "../components/ErrorBanner";
 import { translate } from "../localization/core";
 import { ApiError } from "../api/authApi";
-import { CATEGORIES, getRecommendationsV3, sendRecommendationFeedback, type Category, type FeedbackAction,
-  type RecommendationItem, type RecommendationsResponse } from "../api/v3Api";
+import { CATEGORIES, getEducationV3, getPlanV3, getRecommendationsV3, sendRecommendationFeedback, type Category,
+  type EducationResponse, type FeedbackAction, type PlanResponse, type RecommendationItem, type RecommendationsResponse } from "../api/v3Api";
+import EducationSection from "../v3/EducationSection";
+import PlanView from "../v3/PlanView";
 import { categoryMessageKey, dataRequestLabel, fittRows, itemDescription, itemName, precautions, reasons, type Lang } from "../v3/display";
 import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
 
@@ -54,20 +58,32 @@ function ItemCard({ item, lang, onFeedback }: { item: RecommendationItem; lang: 
 export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onBack: () => void; onOpenProfile: () => void }) {
   const { i18n } = useTranslation();
   const lang: Lang = i18n.language === "ar" ? "ar" : "en";
-  const [category, setCategory] = useState<Category>("exercise");
+  const [category, setCategory] = useState<Category | "plan">("exercise");
   const [data, setData] = useState<RecommendationsResponse | null>(null);
+  const [education, setEducation] = useState<EducationResponse | null>(null);
+  const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async (refresh = false) => {
     setLoading(true); setError(null);
+    // Education is independent of the clinical status: a failure or a disabled flag (404) never hides recommendations.
+    void getEducationV3().then(setEducation).catch(() => setEducation(null));
     try { setData(await getRecommendationsV3(CATEGORIES, refresh)); }
     catch (e) { setError(e instanceof ApiError && e.status === 404 ? translate("v3.status.unavailable") : (e as Error).message); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const current = data?.categories[category];
+  const loadPlan = useCallback(async (refresh = false) => {
+    setLoading(true); setError(null);
+    try { setPlan(await getPlanV3(refresh)); }
+    catch (e) { setError(e instanceof ApiError && e.status === 404 ? translate("v3.status.unavailable") : (e as Error).message); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { if (category === "plan" && !plan) void loadPlan(); }, [category, plan, loadPlan]);
+
+  const current = category === "plan" ? undefined : data?.categories[category];
   const message = categoryMessageKey(current);
   return (
     <LocalizedView style={s.screen}>
@@ -75,10 +91,12 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
       <ScrollView contentContainerStyle={s.body}>
         <View style={s.row}>
           {CATEGORIES.map(c => <Chip key={c} label={translate(`v3.categories.${c}`)} active={c === category} onPress={() => setCategory(c)} />)}
+          <Chip label={translate("v3.categories.plan")} active={category === "plan"} onPress={() => setCategory("plan")} />
         </View>
         {loading && <ActivityIndicator color={COLORS.teal} />}
         {error && <ErrorBanner message={error} />}
-        {!loading && message && (
+        {!loading && category === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} />}
+        {!loading && category !== "plan" && message && (
           <Card tone="notice">
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
               <Ionicons name={ICON[category]} size={18} color={COLORS.amber} />
@@ -90,12 +108,13 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
             })}
             {current?.status === "information_required" && <Button kind="ghost" label={translate("v3.updateProfile")} onPress={onOpenProfile} />}
           </Card>)}
-        {!loading && current?.items.map(item => (
+        {!loading && category !== "plan" && current?.items.map(item => (
           <ItemCard key={item.id} item={item} lang={lang}
             onFeedback={async (a, rating) => { try { await sendRecommendationFeedback(item.id, a, rating); } catch (e) { setError((e as Error).message); } }} />))}
+        {!loading && category !== "plan" && <EducationSection data={education?.categories[category]} lang={lang} />}
         {!!data && <Text style={s.muted}>{translate("v3.disclaimer")}</Text>}
         {!!data && <Text style={[s.muted, { fontSize: 11 }]}>{translate("v3.versions", { rules: data.clinical_rule_version, approved: data.approved_rule_count })}</Text>}
-        <Button kind="ghost" label={translate("v3.refresh")} onPress={() => void load(true)} />
+        {category !== "plan" && <Button kind="ghost" label={translate("v3.refresh")} onPress={() => void load(true)} />}
       </ScrollView>
     </LocalizedView>
   );

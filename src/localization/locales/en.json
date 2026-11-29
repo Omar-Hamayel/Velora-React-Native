@@ -1007,6 +1007,35 @@
       "weight": "Weight (kg)"
     },
     "food": {
+      "uploadNetwork": "The photo did not reach the server (no response). Check that the phone is on the same Wi-Fi as the computer and try again.",
+      "tooLarge": "This photo is larger than 20 MB. Take a new photo or choose a smaller one.",
+      "unsupportedFormat": "This image format is not supported. Use a JPEG, PNG or WebP photo (on iPhone: Settings > Camera > Formats > Most Compatible).",
+      "byIngredients": "Describe by ingredients",
+      "ingredientsHint": "Each version of a dish is different. Confirm the ingredients you ate and the grams of each; nothing is filled in for you.",
+      "chooseUsda": "choose a USDA food",
+      "correct": "Change",
+      "remove": "Remove",
+      "correctTitle": "Choose the USDA food for this ingredient",
+      "addIngredient": "Add an ingredient",
+      "ingredientSearch": "e.g. rice cooked, chicken roasted, eggplant",
+      "ingredientGrams": "Enter the grams for every ingredient, or remove the ones you did not eat.",
+      "estimateTitle": "Photo estimate (calorie-lens, not validated)",
+      "estimateNote": "An image-based estimate for the whole plate, trained on cafeteria plates. It is not a measurement and is not saved as your meal's composition.",
+      "missingHelp": "Unknown values are not counted as zero. Describe the dish by its ingredients, or choose a USDA food.",
+      "status": {
+        "ingredientsNeeded": "This dish has no reviewed nutrient profile. Describe it by its ingredients and the grams of each.",
+        "ingredientNoUsda": "An ingredient has no USDA record. Change it to a USDA food or remove it.",
+        "incomplete": "The nutrients could not be completed for this item.",
+        "portionNeeded": "Enter the amount in grams or choose a portion.",
+        "identityNeeded": "Confirm which food this is.",
+        "allergenUnknown": "You have a recorded allergy and the ingredients are not confirmed; missing allergen information is not proof of absence.",
+        "variantNeeded": "Choose which kind of this food it is."
+      },
+      "origin": {
+        "usda": "Composition: USDA FoodData Central (documented)",
+        "ingredients": "Composition: calculated from your confirmed ingredients (USDA)",
+        "unknown": "Composition source unknown"
+      },
       "title": "Food camera",
       "intro": "Take or choose a photo of your meal, or search for the food yourself.",
       "takePhoto": "Take photo",

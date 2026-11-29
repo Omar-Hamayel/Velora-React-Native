@@ -83,21 +83,39 @@ export const addMeasurementV3 = (name: string, value: number, measuredAt: string
 export type FoodCandidate = { rank: number; label: string; display_name: string; name_ar?: string | null; kb_food_id?: string | null;
   confidence: number; mapping_status?: string | null; origin: "model_estimate" };
 export type FoodAnalysis = { analysis_id: string; expires_at: string; abstained: boolean; abstention_reason?: string | null;
-  candidates: FoodCandidate[]; portion_suggestion?: { plate?: { mass_g?: number | null } } | null; image_retained: false; note: string };
+  candidates: FoodCandidate[]; image_retained: false; note: string;
+  portion_suggestion?: { source?: string; status?: string; plate?: { mass_g?: number | null; kcal?: number | null; carb_g?: number | null;
+    protein_g?: number | null; fat_g?: number | null } } | null };
 
 /** Sends a photo through the authenticated Backend. The photo is not stored anywhere (owner decision D5). */
-export async function analyzeFoodPhoto(photo: { uri: string; mimeType?: string | null; file?: Blob | null }, suggestPortion = false): Promise<FoodAnalysis> {
+export async function analyzeFoodPhoto(photo: { uri: string; mimeType?: string | null; file?: Blob | null; name?: string },
+  suggestPortion = false): Promise<FoodAnalysis> {
   const form = new FormData();
-  if (photo.file) form.append("image", photo.file as Blob, "meal.jpg");
-  else form.append("image", { uri: photo.uri, name: "meal.jpg", type: photo.mimeType ?? "image/jpeg" } as unknown as Blob);
+  const name = photo.name ?? "meal.jpg";
+  if (photo.file) form.append("image", photo.file as Blob, name);
+  else form.append("image", { uri: photo.uri, name, type: photo.mimeType ?? "image/jpeg" } as unknown as Blob);
   const token = getAuthToken();
+  // The first photo after a service restart can take a while (model warm-up); a silent hang becomes a timeout message.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 150000);
   let response: Response;
   try {
     response = await fetch(`${apiBaseUrl()}/api/v3/food/analyze?topK=5&suggestPortion=${suggestPortion}`, {
-      method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  } catch { throw new ApiError(describeFailure(0, null, "POST", "/api/v3/food/analyze", debugErrors, "food"), 0); }
+      method: "POST", body: form, signal: controller.signal, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  } catch {
+    const timedOut = controller.signal.aborted;
+    throw new ApiError(timedOut ? describeFailure(504, { code: "ai_timeout" }, "POST", "/api/v3/food/analyze", debugErrors, "food")
+      : translate("v3.food.uploadNetwork") + (debugErrors ? " [HTTP 0 · no response · POST /api/v3/food/analyze]" : ""), timedOut ? 504 : 0);
+  } finally { clearTimeout(timer); }
   const data = parseBody(await response.text()) as any;
-  if (!response.ok) throw new ApiError(describeFailure(response.status, data, "POST", "/api/v3/food/analyze", debugErrors, "food"), response.status);
+  if (!response.ok) {
+    if (response.status === 400 && typeof data?.message === "string" && /larger than|too large/i.test(data.message))
+      throw new ApiError(translate("v3.food.tooLarge"), 413);
+    if (response.status === 400 && typeof data?.message === "string" && /JPEG, PNG or WebP/i.test(data.message))
+      throw new ApiError(translate("v3.food.unsupportedFormat"), 415);
+    if (response.status === 413) throw new ApiError(translate("v3.food.tooLarge"), 413);
+    throw new ApiError(describeFailure(response.status, data, "POST", "/api/v3/food/analyze", debugErrors, "food"), response.status);
+  }
   return data as FoodAnalysis;
 }
 
@@ -117,10 +135,16 @@ export type MealItemInput = {
   grams?: number | null; gramsConfirmed: boolean; portionDescription?: string | null; portionQuantity?: number | null;
   portionConfirmed?: boolean; portionSuggestionG?: number | null; recognitionConfidence?: number | null;
   allergenCheckConfirmedByUser?: boolean; displayName?: string; identityOrigin: "user_confirmed_candidate" | "user_search" | "manual";
+  ingredientsConfirmed?: boolean; confirmedIngredients?: { component?: string | null; fdcId?: number | null; grams?: number | null }[] | null;
 };
+export type DishComponents = { food_id: string; documented: boolean; quantities_documented?: boolean; note?: string;
+  components: { component: string; fdc_id?: number | null; status?: string; search_hint?: string | null; note?: string | null }[] };
+/** Documented component list of a regional mixed dish (no quantities are documented; the user enters grams). */
+export const dishComponents = (foodId: string) => apiRequest<DishComponents>(`/api/v3/food/components/${encodeURIComponent(foodId)}`);
 export type Nutrients = Record<string, number | null>;
 export type ConfirmResponse = { status: "complete" | "incomplete"; items: { status: string; reasons: string[]; nutrients?: Nutrients | null;
-  unknown_nutrients?: string[] | null; variant_options?: { fdc_id: number; description: string }[] }[]; totals?: Nutrients | null };
+  unknown_nutrients?: string[] | null; variant_options?: { fdc_id: number; description: string }[]; nutrient_origin?: string | null;
+  grams?: number | null }[]; totals?: Nutrients | null };
 export const confirmMeal = (items: MealItemInput[]) =>
   apiRequest<ConfirmResponse>("/api/v3/food/confirm", { method: "POST", body: JSON.stringify({ items }) });
 

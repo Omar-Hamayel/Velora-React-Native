@@ -133,3 +133,33 @@ describe("Home today on Agent v3", () => {
     expect(t).toContain("18°C");
   });
 });
+
+describe("food photo checks and statuses", () => {
+  it("refuses HEIC and files over 8 MB before upload, and names JPEG/PNG uploads correctly", async () => {
+    const { checkPhoto, MAX_UPLOAD_BYTES } = await import("../src/v3/foodUpload");
+    expect(checkPhoto({ uri: "file:///x/IMG_1.HEIC", mimeType: "image/heic", fileSize: 2e6 })).toEqual({ ok: false, code: "format" });
+    expect(checkPhoto({ uri: "file:///x/a.jpg", mimeType: "image/jpeg", fileSize: MAX_UPLOAD_BYTES + 1 })).toEqual({ ok: false, code: "size" });
+    expect(checkPhoto({ uri: "file:///x/a.jpg", mimeType: "image/jpeg", fileSize: 2e6 })).toEqual({ ok: true, mimeType: "image/jpeg", name: "meal.jpg" });
+    expect(checkPhoto({ uri: "file:///x/a.png", mimeType: null })).toEqual({ ok: true, mimeType: "image/png", name: "meal.png" });
+    expect(checkPhoto({ uri: "file:///x/a.heif", mimeType: null }).ok).toBe(false);
+  });
+  it("explains incomplete items in the selected language, never with raw English reasons", async () => {
+    const { i18n } = await import("../src/localization/core");
+    const { itemStatusText, originLabel } = await import("../src/v3/foodUpload");
+    await i18n.changeLanguage("ar");
+    const t = itemStatusText("ingredients_not_confirmed", ["this dish has no reviewed nutrient profile: confirm each ingredient and its grams"]);
+    expect(t).not.toMatch(/[A-Za-z]{4,}/);
+    expect(itemStatusText("incomplete", ["ingredient without USDA data: jameed"])).toContain("USDA");
+    expect(originLabel("confirmed_ingredient_calculation")).toContain("USDA");
+    await i18n.changeLanguage("en");
+    expect(itemStatusText("portion_not_confirmed")).toMatch(/grams/);
+  });
+  it("sends the confirmed ingredients and grams to the Backend", async () => {
+    fetchMock.mockResolvedValueOnce(ok({ status: "complete", items: [], totals: {} }));
+    await v3.confirmMeal([{ confirmedFoodId: "FD-maqluba", identityConfirmed: true, grams: 210, gramsConfirmed: true, identityOrigin: "user_search",
+      ingredientsConfirmed: true, confirmedIngredients: [{ component: "rice", fdcId: 2710788, grams: 150 }, { component: "eggplant", fdcId: 2709930, grams: 60 }] }]);
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body.items[0].ingredientsConfirmed).toBe(true);
+    expect(body.items[0].confirmedIngredients[1]).toEqual({ component: "eggplant", fdcId: 2709930, grams: 60 });
+  });
+});

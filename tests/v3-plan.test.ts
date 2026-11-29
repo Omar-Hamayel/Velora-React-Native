@@ -96,3 +96,25 @@ describe("general education and measurements", () => {
     expect(ar.nutrients.potassium_mg).toBeTruthy();
   });
 });
+
+describe("developer research inspection client", () => {
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const jwt = (claims: object) => `x.${b64(claims)}.y`;
+  it("reads the role claim for display only", () => {
+    expect(v3.tokenHasRole("Developer", jwt({ "http://schemas.microsoft.com/ws/2008/06/identity/claims/role": ["User", "Developer"] }))).toBe(true);
+    expect(v3.tokenHasRole("Developer", jwt({ role: "User" }))).toBe(false);
+    expect(v3.tokenHasRole("Developer", "not-a-jwt")).toBe(false);
+    expect(v3.tokenHasRole("Developer", null)).toBe(false);
+  });
+  it("always sends the fictional-data confirmation and pages all candidates with topK=0", async () => {
+    fetchMock.mockResolvedValueOnce(ok({ categories: {}, research_only: true }));
+    await v3.getResearchInspection(["food"], null, 200);
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(url).toContain("/api/v3/research/inspect?");
+    expect(url).toContain("topK=0"); expect(url).toContain("offset=200"); expect(url).toContain("fictionalDataConfirmed=true");
+  });
+  it("has research strings in both languages", () => {
+    const en = (resources.en.translation as any).v3.research, ar = (resources.ar.translation as any).v3.research;
+    for (const k of Object.keys(en)) expect(ar[k]).toBeTruthy();
+  });
+});

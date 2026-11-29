@@ -157,3 +157,42 @@ export type PlanResponse = {
 };
 /** The Backend rebuilds the context and regenerates only the affected components when the stored record changed. */
 export const getPlanV3 = (refresh = false) => apiRequest<PlanResponse>(`/api/v3/plans${refresh ? "?refresh=true" : ""}`);
+
+// ---------------------------------------------------------------- developer research inspection (development only)
+export type ResearchCandidate = Record<string, any> & { candidate_id: string; rank: number; name_en?: string; name_ar?: string | null;
+  research_score?: number; ranking_score?: number; score_components?: Record<string, number>; clinical_eligibility_status: string;
+  production_output_status: string };
+export type ResearchCategory = { catalog_records: number; retrieved: number; after_nonclinical_feasibility: number; ranked_total: number;
+  offset: number; returned: number; next_offset: number | null; ranking: string; candidates: ResearchCandidate[];
+  exclusions: { retrieved: number; excluded: number; reasons: Record<string, number>; excluded_items?: { candidate_id: string; name_en?: string; reasons: string[] }[] } };
+export type ResearchInspection = { mode: string; research_only: true; not_for_patient_use: true; clinically_validated: false;
+  inspection_input: string; clinical_approval_status: string; categories: Partial<Record<Category, ResearchCategory>>;
+  production_comparison: { approved_rules: number; categories: Partial<Record<Category, { status: string; reason?: string | null }>> };
+  plan_alternatives?: Record<string, any>; health_assessment?: Record<string, any>; seconds: number };
+/** topK: 5 | 10 | 20 | 50 | 100, or null for every ranked candidate (100 per page from `offset`). Developer accounts only. */
+export function getResearchInspection(categories: Category[], topK: number | null, offset = 0, plans = false) {
+  const q = new URLSearchParams({ categories: categories.join(","), topK: String(topK ?? 0), offset: String(offset),
+    plans: String(plans), fictionalDataConfirmed: "true" });
+  return apiRequest<ResearchInspection>(`/api/v3/research/inspect?${q.toString()}`);
+}
+
+const ROLE_CLAIMS = ["role", "roles", "http://schemas.microsoft.com/ws/2008/06/identity/claims/role"];
+function base64UrlDecode(part: string): string {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const s = part.replace(/-/g, "+").replace(/_/g, "/");
+  let bits = 0, value = 0, out = "";
+  for (const ch of s) {
+    const i = chars.indexOf(ch); if (i < 0) continue;
+    value = (value << 6) | i; bits += 6;
+    if (bits >= 8) { bits -= 8; out += String.fromCharCode((value >> bits) & 0xff); }
+  }
+  try { return decodeURIComponent(escape(out)); } catch { return out; }
+}
+/** Display-only: whether the signed-in token carries the Developer role. The Backend enforces it (403 otherwise). */
+export function tokenHasRole(role: string, token: string | null = getAuthToken()): boolean {
+  if (!token) return false;
+  try {
+    const claims = JSON.parse(base64UrlDecode(token.split(".")[1] ?? ""));
+    return ROLE_CLAIMS.some(k => ([] as string[]).concat(claims[k] ?? []).includes(role));
+  } catch { return false; }
+}

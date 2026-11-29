@@ -12,10 +12,11 @@ import LocalizedView from "../components/LocalizedView";
 import ErrorBanner from "../components/ErrorBanner";
 import { translate } from "../localization/core";
 import { ApiError } from "../api/authApi";
-import { CATEGORIES, getEducationV3, getPlanV3, getRecommendationsV3, sendRecommendationFeedback, type Category,
+import { CATEGORIES, getEducationV3, getPlanV3, getRecommendationsV3, sendRecommendationFeedback, tokenHasRole, type Category,
   type EducationResponse, type FeedbackAction, type PlanResponse, type RecommendationItem, type RecommendationsResponse } from "../api/v3Api";
 import EducationSection from "../v3/EducationSection";
 import PlanView from "../v3/PlanView";
+import ResearchView from "../v3/ResearchView";
 import { categoryMessageKey, dataRequestLabel, fittRows, itemDescription, itemName, precautions, reasons, type Lang } from "../v3/display";
 import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
 
@@ -64,6 +65,8 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const developer = tokenHasRole("Developer");
+  const [research, setResearch] = useState(false);
 
   const load = useCallback(async (refresh = false) => {
     setLoading(true); setError(null);
@@ -92,9 +95,11 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
         <View style={s.row}>
           {CATEGORIES.map(c => <Chip key={c} label={translate(`v3.categories.${c}`)} active={c === category} onPress={() => setCategory(c)} />)}
           <Chip label={translate("v3.categories.plan")} active={category === "plan"} onPress={() => setCategory("plan")} />
+          {developer && <Chip label={translate("v3.research.toggle")} active={research} onPress={() => setResearch(!research)} />}
         </View>
         {loading && <ActivityIndicator color={COLORS.teal} />}
         {error && <ErrorBanner message={error} />}
+        {research && category !== "plan" && <ResearchView key={category} category={category} lang={lang} />}
         {!loading && category === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} />}
         {!loading && category !== "plan" && message && (
           <Card tone="notice">

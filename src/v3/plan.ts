@@ -3,6 +3,7 @@
 // is computed here: every name, gram amount, minute value and nutrient comes from the response; a value the response
 // marks as pending or unknown stays pending or unknown.
 import type { EducationItem, PlanResponse } from "../api/v3Api";
+import { translate } from "../localization/core";
 
 export type Lang = "en" | "ar";
 type AnyObj = Record<string, any>;
@@ -78,8 +79,25 @@ export function todayRows(plan: AnyObj | null | undefined, lang: Lang): { slot: 
     title: pick(t, lang, "title") }));
 }
 
-/** Verified wording is English; Arabic users see it with a note instead of an unreviewed machine translation. */
-export function educationText(item: EducationItem, lang: Lang): { text: string; englishOnly: boolean } {
-  if (lang === "ar" && item.statement_ar) return { text: item.statement_ar, englishOnly: false };
-  return { text: item.statement_en, englishOnly: lang === "ar" };
+/** The verified wording is English; Arabic users get the Arabic translation (marked pending clinical-language review)
+ * with the population and limits in Arabic, or the English wording with a note when no translation exists. */
+export function educationText(item: EducationItem, lang: Lang): { text: string; englishOnly: boolean; population: string | null;
+  limitations: string | null; translationPending: boolean } {
+  if (lang === "ar" && item.statement_ar)
+    return { text: item.statement_ar, englishOnly: false, population: item.applicable_population_ar ?? item.applicable_population ?? null,
+             limitations: item.limitations_ar ?? null, translationPending: !!item.translation_status };
+  return { text: item.statement_en, englishOnly: lang === "ar", population: item.applicable_population ?? null,
+           limitations: item.limitations ?? null, translationPending: false };
+}
+
+/** The local situation the v3 context actually carried (time period, consented weather, outdoor availability). */
+export function situationLine(sit: Record<string, unknown> | null | undefined): string | null {
+  if (!sit) return null;
+  const parts: string[] = [];
+  if (typeof sit.time_of_day === "string") parts.push(translate(`v3.today.time.${sit.time_of_day}`, { defaultValue: sit.time_of_day }));
+  if (typeof sit.weather === "string") parts.push(translate(`v3.today.weather.${sit.weather}`, { defaultValue: sit.weather }));
+  if (typeof sit.temperature_c === "number") parts.push(`${Math.round(sit.temperature_c)}°C`);
+  if (sit.outdoor_available === false) parts.push(translate("v3.today.outdoorNo"));
+  if (sit.outdoor_available === true) parts.push(translate("v3.today.outdoorYes"));
+  return parts.length ? parts.join(" · ") : null;
 }

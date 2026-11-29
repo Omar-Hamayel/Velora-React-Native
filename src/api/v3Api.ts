@@ -37,6 +37,8 @@ export type RecommendationsResponse = {
   run_id: string; requested_at: string; cached: boolean; mode: string; test_only: boolean; withheld: boolean;
   clinical_rule_version: string; approved_rule_count: number; context_warnings: string[];
   categories: Partial<Record<Category, CategoryResult>>; disclaimer: string;
+  /** Local facts the context carried: time period and, with consent, weather and outdoor availability. */
+  situation?: Record<string, unknown> | null;
 };
 
 export function getRecommendationsV3(categories: Category[] = CATEGORIES, refresh = false): Promise<RecommendationsResponse> {
@@ -138,6 +140,7 @@ export type EducationItem = {
   education_id: string; category: Category; recommendation_type: "general_education" | "safety_information";
   individualized: false; statement_en: string; statement_ar?: string | null; applicable_population?: string | null;
   limitations?: string | null; conditions: string[]; relevance_reasons: string[]; verification_status: string;
+  applicable_population_ar?: string | null; limitations_ar?: string | null; translation_status?: string | null;
   source: { source_id: string; document?: string | null; url?: string | null; section?: string | null; edition?: string | null };
   presentation: { en: string; ar: string };
 };

@@ -17,6 +17,7 @@ import { CATEGORIES, getEducationV3, getPlanV3, getRecommendationsV3, sendRecomm
 import EducationSection from "../v3/EducationSection";
 import PlanView from "../v3/PlanView";
 import ResearchView from "../v3/ResearchView";
+import { situationLine } from "../v3/plan";
 import { categoryMessageKey, dataRequestLabel, fittRows, itemDescription, itemName, precautions, reasons, type Lang } from "../v3/display";
 import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
 
@@ -97,6 +98,7 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
           <Chip label={translate("v3.categories.plan")} active={category === "plan"} onPress={() => setCategory("plan")} />
           {developer && <Chip label={translate("v3.research.toggle")} active={research} onPress={() => setResearch(!research)} />}
         </View>
+        {!!situationLine(data?.situation) && <Text style={s.muted}>{translate("v3.today.situation", { text: situationLine(data?.situation) })}</Text>}
         {loading && <ActivityIndicator color={COLORS.teal} />}
         {error && <ErrorBanner message={error} />}
         {research && category !== "plan" && <ResearchView key={category} category={category} lang={lang} />}

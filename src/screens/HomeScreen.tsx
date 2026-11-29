@@ -2,6 +2,10 @@ import { translate, i18n } from "../localization/core";
 import { useTranslation } from "react-i18next";
 import LocalizedView from "../components/LocalizedView";
 import RecommendationList from "../components/RecommendationList";
+import TodayV3 from "../v3/TodayV3";
+
+// Agent v3 is the Home engine; EXPO_PUBLIC_HOME_RECOMMENDATIONS=legacy restores the legacy daily list (rollback).
+const HOME_LEGACY = process.env.EXPO_PUBLIC_HOME_RECOMMENDATIONS === "legacy";
 import MeasurementReminders from "../components/MeasurementReminders";
 import React, { useState } from "react";
 import {
@@ -145,7 +149,7 @@ export default function HomeScreen({
                     {!rtl && <Ionicons name="chevron-forward" size={18} color={COLORS.grayLight} />}
                   </TouchableOpacity>))}
               </View>)}
-            <RecommendationList />
+            {HOME_LEGACY ? <RecommendationList /> : <TodayV3 onOpenDetails={() => onGoToRecommendationsV3?.({ x: 30, y: 60 })} />}
 
             {/* Health Records */}
             <Text style={styles.sectionTitleLeft}>{translate("screens.Home.healthRecords")}</Text>

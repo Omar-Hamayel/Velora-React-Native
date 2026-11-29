@@ -23,16 +23,16 @@ export default function EducationSection({ data, lang }: { data: EducationCatego
         </Card>)}
       {data.items.length === 0 && <Text style={s.muted}>{translate("v3.education.none")}</Text>}
       {data.items.map(item => {
-        const { text, englishOnly } = educationText(item, lang);
+        const { text, englishOnly, population, limitations, translationPending } = educationText(item, lang);
         const safety = item.recommendation_type === "safety_information";
         return (
           <Card key={item.education_id} tone={safety ? "notice" : "default"}>
             {safety && <Text style={[s.label, { color: COLORS.amber }]}>{translate("v3.education.safety")}</Text>}
             <Text style={s.text}>{text}</Text>
             {englishOnly && <Text style={[s.muted, { fontSize: 11 }]}>{translate("v3.education.englishOnly")}</Text>}
-            {!!item.applicable_population && (
-              <Text style={s.muted}>{translate("v3.education.population", { population: item.applicable_population })}</Text>)}
-            {!!item.limitations && <Text style={s.muted}>{translate("v3.education.limitations", { text: item.limitations })}</Text>}
+            {translationPending && <Text style={[s.muted, { fontSize: 11 }]}>{translate("v3.education.translationPending")}</Text>}
+            {!!population && <Text style={s.muted}>{translate("v3.education.population", { population })}</Text>}
+            {!!limitations && <Text style={s.muted}>{translate("v3.education.limitations", { text: limitations })}</Text>}
             <Text style={[s.muted, { fontSize: 11 }]}>
               {translate("v3.education.source", { source: item.source.document || item.source.source_id })}
             </Text>

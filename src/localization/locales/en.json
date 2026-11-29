@@ -861,6 +861,31 @@
     "BP_VERY_HIGH": "Blood pressure recorded on {{date}} was {{value}} {{unit}}. If this is your current reading, repeat after one minute and contact a clinician immediately if it remains high. Seek emergency help immediately for chest pain, breathlessness, sudden weakness or vision changes."
   },
   "v3": {
+    "today": {
+      "title": "Today's recommendations",
+      "situation": "Context used: {{text}}",
+      "outdoorNo": "outdoor not suitable now",
+      "outdoorYes": "outdoor possible",
+      "weatherOnChip": "Weather: on",
+      "weatherOffChip": "Use local weather",
+      "weatherShared": "Weather sharing on. Recommendations were refreshed.",
+      "inPlan": "{{n}} item(s) for today in your plan",
+      "details": "All recommendations and plan",
+      "engine": "Engine v3 · rules {{rules}} · approved rule groups: {{approved}}",
+      "time": {
+        "morning": "morning",
+        "afternoon": "afternoon",
+        "evening": "evening",
+        "night": "night"
+      },
+      "weather": {
+        "rain": "rain",
+        "sunny": "sunny",
+        "cloudy": "cloudy",
+        "hot": "hot",
+        "cold": "cold"
+      }
+    },
     "research": {
       "toggle": "Research (developer)",
       "banner": "RESEARCH CANDIDATES - before clinical approval gating, from fictional test values. Not medically validated; withheld from patients.",
@@ -883,6 +908,7 @@
       "constraints": "constraints met"
     },
     "education": {
+      "translationPending": "Arabic translation awaiting review by a bilingual clinician.",
       "title": "General education",
       "intro": "Guideline statements that concern your recorded conditions. They are general information for the population named, not a personal prescription.",
       "population": "Applies to: {{population}}",

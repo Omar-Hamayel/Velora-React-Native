@@ -69,8 +69,13 @@ describe("general education and measurements", () => {
     statement_en: "Adults should do 150 minutes a week.", conditions: [], relevance_reasons: [], verification_status: "verified",
     source: { source_id: "SRC" }, presentation: { en: "General education", ar: "تثقيف عام" } } as v3.EducationItem;
   it("shows verified English wording to Arabic users with a note instead of a machine translation", () => {
-    expect(educationText(item, "ar")).toEqual({ text: "Adults should do 150 minutes a week.", englishOnly: true });
+    expect(educationText(item, "ar")).toMatchObject({ text: "Adults should do 150 minutes a week.", englishOnly: true });
     expect(educationText(item, "en").englishOnly).toBe(false);
+    const ar = { ...item, statement_ar: "ينبغي للبالغين 150 دقيقة أسبوعيًا.", applicable_population_ar: "البالغون",
+      translation_status: "ai_translation_pending_clinical_language_review" } as v3.EducationItem;
+    expect(educationText(ar, "ar")).toMatchObject({ text: "ينبغي للبالغين 150 دقيقة أسبوعيًا.", englishOnly: false,
+      population: "البالغون", translationPending: true });
+    expect(educationText(ar, "en").text).toBe("Adults should do 150 minutes a week.");
   });
   it("keeps 0 as a real measurement and rejects text", () => {
     expect(parseMeasurement("0")).toBe(0);
@@ -116,5 +121,15 @@ describe("developer research inspection client", () => {
   it("has research strings in both languages", () => {
     const en = (resources.en.translation as any).v3.research, ar = (resources.ar.translation as any).v3.research;
     for (const k of Object.keys(en)) expect(ar[k]).toBeTruthy();
+  });
+});
+
+describe("Home today on Agent v3", () => {
+  it("describes the local situation that was actually used, and nothing when none was sent", async () => {
+    const { situationLine } = await import("../src/v3/plan");
+    expect(situationLine(null)).toBeNull();
+    expect(situationLine({})).toBeNull();
+    const t = situationLine({ time_of_day: "night", weather: "rain", temperature_c: 17.6, outdoor_available: false })!;
+    expect(t).toContain("18°C");
   });
 });

@@ -1020,6 +1020,11 @@
       "weight": "Weight (kg)"
     },
     "food": {
+      "stageUploading": "Uploading photo… {{pct}}%",
+      "stageRecognizing": "Recognising the food…",
+      "stageRecognizingPortion": "Recognising the food and estimating the portion…",
+      "retry": "Try the same photo again",
+      "notAnImage": "This file could not be read as a photo. Take a new photo or choose another image.",
       "uploadNetwork": "The photo did not reach the server (no response). Check that the phone is on the same Wi-Fi as the computer and try again.",
       "tooLarge": "This photo is larger than 20 MB. Take a new photo or choose a smaller one.",
       "unsupportedFormat": "This image format is not supported. Use a JPEG, PNG or WebP photo (on iPhone: Settings > Camera > Formats > Most Compatible).",

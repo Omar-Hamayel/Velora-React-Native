@@ -75,18 +75,40 @@ describe("v3 API client", () => {
     await v3.sendRecommendationFeedback("i", "rated", 4);
     expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ action: "rated", rating: 4 });
   });
-  it("uploads the photo as multipart through the Backend only", async () => {
-    fetchMock.mockResolvedValueOnce(ok({ analysis_id: "a", candidates: [], abstained: true, image_retained: false }));
-    const r = await v3.analyzeFoodPhoto({ uri: "blob:x", file: new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" }) });
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toContain("/api/v3/food/analyze");
-    expect(init.body).toBeInstanceOf(FormData);
-    expect(init.headers.Authorization).toBe("Bearer synthetic-token");
+  it("uploads the photo as multipart through the Backend with XMLHttpRequest (not expo/fetch)", async () => {
+    const sent: any[] = [];
+    class FakeXhr {
+      static last: FakeXhr; status = 0; responseText = ""; timeout = 0; headers: Record<string, string> = {}; url = "";
+      upload: any = {}; onload: any; onerror: any; ontimeout: any;
+      constructor() { FakeXhr.last = this; }
+      open(_m: string, url: string) { this.url = url; }
+      setRequestHeader(k: string, v: string) { this.headers[k] = v; }
+      send(body: any) { sent.push(body); this.upload.onload?.(); this.status = 200;
+        this.responseText = JSON.stringify({ analysis_id: "a", candidates: [], abstained: true, image_retained: false }); this.onload(); }
+    }
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const stages: string[] = [];
+    const r = await v3.analyzeFoodPhoto({ uri: "file:///var/x/photo.jpg", mimeType: "image/jpeg", name: "meal.jpg" }, false, st => stages.push(st));
+    expect(FakeXhr.last.url).toContain("/api/v3/food/analyze");
+    expect(sent[0]).toBeInstanceOf(FormData);
+    expect(FakeXhr.last.headers.Authorization).toBe("Bearer synthetic-token");
+    expect(Object.keys(FakeXhr.last.headers).map(k => k.toLowerCase())).not.toContain("content-type");   // boundary set by XHR
+    expect(stages).toEqual(["uploading", "recognizing"]);
     expect(r.image_retained).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
-  it("maps a rate limit to a localized message", async () => {
-    fetchMock.mockResolvedValueOnce(new Response("", { status: 429 }));
-    await expect(v3.analyzeFoodPhoto({ uri: "blob:x", file: new Blob([]) })).rejects.toMatchObject({ status: 429 });
+  it("maps a rate limit, a timeout and a dropped connection to specific messages", async () => {
+    const make = (outcome: "429" | "timeout" | "network") => class {
+      status = 0; responseText = ""; timeout = 0; upload: any = {}; onload: any; onerror: any; ontimeout: any;
+      open() {} setRequestHeader() {}
+      send() { if (outcome === "429") { this.status = 429; this.onload(); } else if (outcome === "timeout") this.ontimeout(); else this.onerror(); }
+    };
+    vi.stubGlobal("XMLHttpRequest", make("429"));
+    await expect(v3.analyzeFoodPhoto({ uri: "file:///x.jpg" })).rejects.toMatchObject({ status: 429 });
+    vi.stubGlobal("XMLHttpRequest", make("timeout"));
+    await expect(v3.analyzeFoodPhoto({ uri: "file:///x.jpg" })).rejects.toMatchObject({ status: 504 });
+    vi.stubGlobal("XMLHttpRequest", make("network"));
+    await expect(v3.analyzeFoodPhoto({ uri: "file:///x.jpg" })).rejects.toMatchObject({ status: 0 });
   });
   it("sends measurements in canonical units", async () => {
     fetchMock.mockResolvedValueOnce(ok({ id: 1 }));

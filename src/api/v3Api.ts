@@ -88,33 +88,57 @@ export type FoodAnalysis = { analysis_id: string; expires_at: string; abstained:
     protein_g?: number | null; fat_g?: number | null } } | null };
 
 /** Sends a photo through the authenticated Backend. The photo is not stored anywhere (owner decision D5). */
+export type UploadStage = "uploading" | "recognizing";
+
+/** Sends one XMLHttpRequest. React Native's XHR understands its own {uri, name, type} file parts; Expo SDK 58 replaces
+ * the global fetch with expo/fetch, which cannot send them ("Unsupported FormDataPart implementation") and fails on the
+ * phone before any byte leaves the device. That was the "HTTP 0" of the food camera. */
+export function xhrUpload(url: string, form: FormData, headers: Record<string, string>, timeoutMs: number,
+  onStage?: (stage: UploadStage, fraction?: number) => void, Xhr: typeof XMLHttpRequest = XMLHttpRequest)
+  : Promise<{ status: number; text: string; error?: "network" | "timeout" }> {
+  return new Promise(resolve => {
+    const xhr = new Xhr();
+    xhr.open("POST", url);
+    for (const [k, v] of Object.entries(headers)) xhr.setRequestHeader(k, v);   // never Content-Type: the boundary is set by XHR
+    xhr.timeout = timeoutMs;
+    if (xhr.upload) {
+      xhr.upload.onprogress = (e: ProgressEvent) => onStage?.("uploading", e.lengthComputable && e.total ? e.loaded / e.total : undefined);
+      xhr.upload.onload = () => onStage?.("recognizing");
+    }
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText ?? "" });
+    xhr.onerror = () => resolve({ status: 0, text: "", error: "network" });
+    xhr.ontimeout = () => resolve({ status: 0, text: "", error: "timeout" });
+    onStage?.("uploading", 0);
+    xhr.send(form);
+  });
+}
+
 export async function analyzeFoodPhoto(photo: { uri: string; mimeType?: string | null; file?: Blob | null; name?: string },
-  suggestPortion = false): Promise<FoodAnalysis> {
+  suggestPortion = false, onStage?: (stage: UploadStage, fraction?: number) => void): Promise<FoodAnalysis> {
   const form = new FormData();
   const name = photo.name ?? "meal.jpg";
   if (photo.file) form.append("image", photo.file as Blob, name);
   else form.append("image", { uri: photo.uri, name, type: photo.mimeType ?? "image/jpeg" } as unknown as Blob);
   const token = getAuthToken();
-  // The first photo after a service restart can take a while (model warm-up); a silent hang becomes a timeout message.
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 150000);
-  let response: Response;
-  try {
-    response = await fetch(`${apiBaseUrl()}/api/v3/food/analyze?topK=5&suggestPortion=${suggestPortion}`, {
-      method: "POST", body: form, signal: controller.signal, headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  } catch {
-    const timedOut = controller.signal.aborted;
-    throw new ApiError(timedOut ? describeFailure(504, { code: "ai_timeout" }, "POST", "/api/v3/food/analyze", debugErrors, "food")
-      : translate("v3.food.uploadNetwork") + (debugErrors ? " [HTTP 0 · no response · POST /api/v3/food/analyze]" : ""), timedOut ? 504 : 0);
-  } finally { clearTimeout(timer); }
-  const data = parseBody(await response.text()) as any;
-  if (!response.ok) {
-    if (response.status === 400 && typeof data?.message === "string" && /larger than|too large/i.test(data.message))
+  const path = "/api/v3/food/analyze";
+  // Measured: ~1 s per photo once the models are loaded; the cold load (~90 s from disk) happens at service start-up
+  // (warm-up), so 120 s covers a slow upload of a large camera photo plus inference with margin.
+  const r = await xhrUpload(`${apiBaseUrl()}${path}?topK=5&suggestPortion=${suggestPortion}`, form,
+    token ? { Authorization: `Bearer ${token}`, Accept: "application/json" } : { Accept: "application/json" }, 120000, onStage);
+  if (r.error === "timeout")
+    throw new ApiError(describeFailure(504, { code: "ai_timeout" }, "POST", path, debugErrors, "food"), 504);
+  if (r.error === "network")
+    throw new ApiError(translate("v3.food.uploadNetwork") + (debugErrors ? " [HTTP 0 · no response · POST /api/v3/food/analyze]" : ""), 0);
+  const data = parseBody(r.text) as any;
+  if (r.status < 200 || r.status >= 300) {
+    if (r.status === 400 && typeof data?.message === "string" && /larger than|too large/i.test(data.message))
       throw new ApiError(translate("v3.food.tooLarge"), 413);
-    if (response.status === 400 && typeof data?.message === "string" && /JPEG, PNG or WebP/i.test(data.message))
+    if (r.status === 400 && typeof data?.message === "string" && /JPEG, PNG or WebP/i.test(data.message))
       throw new ApiError(translate("v3.food.unsupportedFormat"), 415);
-    if (response.status === 413) throw new ApiError(translate("v3.food.tooLarge"), 413);
-    throw new ApiError(describeFailure(response.status, data, "POST", "/api/v3/food/analyze", debugErrors, "food"), response.status);
+    if (r.status === 400 && typeof data?.message === "string" && /could not be analysed/i.test(data.message))
+      throw new ApiError(translate("v3.food.notAnImage"), 422);
+    if (r.status === 413) throw new ApiError(translate("v3.food.tooLarge"), 413);
+    throw new ApiError(describeFailure(r.status, data, "POST", path, debugErrors, "food"), r.status);
   }
   return data as FoodAnalysis;
 }

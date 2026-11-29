@@ -50,6 +50,8 @@ export default function FoodCameraScreen({ onBack }: { onBack: () => void }) {
   const [assessment, setAssessment] = useState<Assessment | null>(null);
   const [saved, setSaved] = useState(false);
   const [suggestPortion, setSuggestPortion] = useState(false);
+  const [stage, setStage] = useState<string | null>(null);
+  const [lastPhoto, setLastPhoto] = useState<{ uri: string; mimeType: string; name: string; file: Blob | null } | null>(null);
   type Ing = { component: string; fdcId: number | null; gramsText: string; note?: string | null };
   const [ingMode, setIngMode] = useState(false);
   const [ings, setIngs] = useState<Ing[]>([]);
@@ -71,9 +73,20 @@ export default function FoodCameraScreen({ onBack }: { onBack: () => void }) {
     const check = checkPhoto(asset);
     if (!check.ok) { setError(translate(check.code === "size" ? "v3.food.tooLarge" : "v3.food.unsupportedFormat")); return; }
     const file = Platform.OS === "web" ? (asset.file ?? (await (await fetch(asset.uri)).blob())) : null;
-    setAnalysis(await analyzeFoodPhoto({ uri: asset.uri, mimeType: check.mimeType, file, name: check.name }, suggestPortion));
+    const photo = { uri: asset.uri, mimeType: check.mimeType, file, name: check.name };
+    setLastPhoto(photo);
+    await upload(photo);
   });
 
+  const upload = async (photo: { uri: string; mimeType: string; name: string; file: Blob | null }) => {
+    try {
+      setAnalysis(await analyzeFoodPhoto(photo, suggestPortion, (st, fr) => setStage(st === "uploading"
+        ? translate("v3.food.stageUploading", { pct: fr !== undefined ? Math.round(fr * 100) : 0 })
+        : translate(suggestPortion ? "v3.food.stageRecognizingPortion" : "v3.food.stageRecognizing"))));
+      setLastPhoto(null);
+    } finally { setStage(null); }
+  };
+  const retryUpload = () => run(async () => { if (lastPhoto) await upload(lastPhoto); });
   const doSearch = () => run(async () => { if (query.trim()) setResults(await searchFoods(query.trim(), lang)); });
   const doIngSearch = () => run(async () => { if (ingQuery.trim()) setIngResults(await searchFoods(ingQuery.trim(), lang)); });
   const pickIngredient = (fdcId: number, name: string) => {
@@ -135,13 +148,15 @@ export default function FoodCameraScreen({ onBack }: { onBack: () => void }) {
           <Text style={s.text}>{translate("v3.food.intro")}</Text>
           <View style={s.row}>
             <Chip label={translate("v3.food.askPortion")} active={suggestPortion} onPress={() => setSuggestPortion(!suggestPortion)} />
-            <Button label={translate("v3.food.takePhoto")} onPress={() => void pickPhoto(true)} />
-            <Button kind="ghost" label={translate("v3.food.choosePhoto")} onPress={() => void pickPhoto(false)} />
+            <Button label={translate("v3.food.takePhoto")} disabled={busy} onPress={() => void pickPhoto(true)} />
+            <Button kind="ghost" label={translate("v3.food.choosePhoto")} disabled={busy} onPress={() => void pickPhoto(false)} />
           </View>
           <Text style={s.muted}>{translate("v3.food.privacy")}</Text>
         </Card>
         {busy && <ActivityIndicator color={COLORS.teal} />}
+        {!!stage && <Text style={s.muted}>{stage}</Text>}
         {error && <ErrorBanner message={error} />}
+        {error && lastPhoto && !busy && <Button kind="ghost" label={translate("v3.food.retry")} onPress={() => void retryUpload()} />}
         {analysis && (
           <Card>
             <Text style={s.h2}>{translate(analysis.abstained ? "v3.food.notSure" : "v3.food.candidates")}</Text>

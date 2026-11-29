@@ -862,6 +862,7 @@
   },
   "v3": {
     "today": {
+      "afterDark": "after dark",
       "researchIndicator": "RESEARCH TESTING - results before clinical approval, from your fictional test values. Not medical advice.",
       "researchAsk": "Developer research testing is available on this development server. Confirm that your profile holds fictional test values to see the engine's actual results here.",
       "fromPlan": "Today from your generated plan",
@@ -897,6 +898,8 @@
       }
     },
     "research": {
+      "relationsTitle": "Applied from your measurements (ADA Standards of Care 2026)",
+      "limitation": "Limitation",
       "toggle": "Research (developer)",
       "banner": "RESEARCH CANDIDATES - before clinical approval gating, from fictional test values. Not medically validated; withheld from patients.",
       "confirm": "My profile holds fictional test values only",

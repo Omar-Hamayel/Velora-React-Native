@@ -64,6 +64,17 @@ export default function ResearchView({ category, lang }: { category: Category; l
       </Card>
       {busy && <ActivityIndicator color={COLORS.teal} />}
       {!!error && <Text style={[s.text, { color: COLORS.error }]}>{error}</Text>}
+      {(data?.measurement_relations ?? []).some(x => x.applies) && (
+        <Card>
+          <Text style={s.label}>{translate("v3.research.relationsTitle")}</Text>
+          {data!.measurement_relations!.filter(x => x.applies).map(x => (
+            <View key={x.relation_id} style={{ gap: 1 }}>
+              <Text style={s.text}>• {lang === "ar" ? x.explanation_ar : x.explanation_en}</Text>
+              <Text style={[s.muted, { fontSize: 11 }]}>{x.recommendation ? `${x.source} — ${x.recommendation}` : x.source}</Text>
+            </View>))}
+          {data!.measurement_relations!.filter(x => !x.applies || x.limitation).filter(x => x.limitation).map(x => (
+            <Text key={`${x.relation_id}-lim`} style={[s.muted, { fontSize: 11 }]}>{translate("v3.research.limitation")}: {x.limitation}</Text>))}
+        </Card>)}
       {cat && (
         <Card>
           <Text style={s.h2}>{translate("v3.research.counts", { records: cat.catalog_records, retrieved: cat.retrieved,

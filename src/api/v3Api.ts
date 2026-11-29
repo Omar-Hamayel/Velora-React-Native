@@ -195,7 +195,9 @@ export type ResearchCategory = { catalog_records: number; retrieved: number; aft
 export type ResearchInspection = { mode: string; research_only: true; not_for_patient_use: true; clinically_validated: false;
   inspection_input: string; clinical_approval_status: string; categories: Partial<Record<Category, ResearchCategory>>;
   production_comparison: { approved_rules: number; categories: Partial<Record<Category, { status: string; reason?: string | null }>> };
-  plan_alternatives?: Record<string, any>; health_assessment?: Record<string, any>; seconds: number };
+  plan_alternatives?: Record<string, any>; health_assessment?: Record<string, any>; seconds: number;
+  measurement_relations?: { relation_id: string; applies: boolean; recommendation?: string | null; source?: string; url?: string | null;
+    explanation_en: string; explanation_ar: string; limitation?: string | null; measurements_used?: Record<string, unknown> }[] };
 /** topK: 5 | 10 | 20 | 50 | 100, or null for every ranked candidate (100 per page from `offset`). Developer accounts only. */
 export function getResearchInspection(categories: Category[], topK: number | null, offset = 0, plans = false) {
   const q = new URLSearchParams({ categories: categories.join(","), topK: String(topK ?? 0), offset: String(offset),

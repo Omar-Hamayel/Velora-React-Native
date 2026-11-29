@@ -99,7 +99,7 @@ export function situationLine(sit: Record<string, unknown> | null | undefined): 
   if (typeof sit.temperature_c === "number") parts.push(`${Math.round(sit.temperature_c)}°C`);
   if (sit.outdoor_available === false) parts.push(translate("v3.today.outdoorNo") + (typeof sit.outdoor_reason === "string"
     ? ` (${translate(`v3.today.outdoorWhy.${sit.outdoor_reason}`, { defaultValue: sit.outdoor_reason })})` : ""));
-  if (sit.outdoor_available === true) parts.push(translate("v3.today.outdoorYes"));
+  if (sit.outdoor_available === true) parts.push(translate("v3.today.outdoorYes") + (sit.daylight === false ? ` (${translate("v3.today.afterDark")})` : ""));
   return parts.length ? parts.join(" · ") : null;
 }
 

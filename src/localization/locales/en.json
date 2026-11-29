@@ -678,6 +678,24 @@
     }
   },
   "errors": {
+    "codes": {
+      "database_schema_outdated": "The server's database is missing a required update (migration). Your data is safe; the administrator must apply the database update.",
+      "database_unavailable": "The server cannot reach its database right now. Your data is safe; please try again shortly.",
+      "timeout": "The server took too long to answer. Please try again.",
+      "server_error": "The server hit an unexpected error. It has been logged; please try again.",
+      "ai_unreachable": "The recommendation engine is not running or cannot be reached by the server.",
+      "ai_unreachable_food": "The food recognition service is not running or cannot be reached by the server.",
+      "ai_timeout": "The recommendation engine took too long to answer. Please try again.",
+      "ai_timeout_food": "Food recognition took too long. Please try again (the first photo after a restart is slower).",
+      "ai_unavailable": "The recommendation engine is temporarily unavailable.",
+      "ai_unavailable_food": "The food recognition service is temporarily unavailable.",
+      "ai_configuration": "The recommendation engine is not configured on the server (feature switched off or key missing).",
+      "ai_configuration_food": "Food recognition is not configured on the server (switched off or key missing).",
+      "ai_invalid_response": "The engine sent an answer the server could not use. It has been logged.",
+      "ai_authentication": "The server's key for the engine was rejected.",
+      "ai_request_rejected": "The engine rejected the request; check the profile values.",
+      "generation_failed": "The recommendation run failed. It has been logged; please try again."
+    },
     "gateway": "The service cannot currently be reached through its public address. Please try again later.",
     "network": "Cannot reach the server. Check your connection.",
     "session": "Session expired. Please log in again.",

@@ -1,7 +1,8 @@
 // STEP 5E: client for the Backend /api/v3 endpoints (direct recommendation engine, food camera, meals,
 // recommendation health profile). The app never calls the Python services directly.
 import { ApiError, apiBaseUrl, apiRequest, getAuthToken } from "./authApi";
-import { translate, errorKeyFallback } from "./v3Errors";
+import { translate } from "./v3Errors";
+import { debugErrors, describeFailure, parseBody } from "./errorText";
 
 export type Category = "food" | "exercise" | "daily_habits" | "wellness";
 export const CATEGORIES: Category[] = ["food", "exercise", "daily_habits", "wellness"];
@@ -92,10 +93,9 @@ export async function analyzeFoodPhoto(photo: { uri: string; mimeType?: string |
   try {
     response = await fetch(`${apiBaseUrl()}/api/v3/food/analyze?topK=5&suggestPortion=${suggestPortion}`, {
       method: "POST", body: form, headers: token ? { Authorization: `Bearer ${token}` } : {} });
-  } catch { throw new ApiError(translate("errors.network"), 0); }
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!response.ok) throw new ApiError(data?.message ?? translate(errorKeyFallback(response.status)), response.status);
+  } catch { throw new ApiError(describeFailure(0, null, "POST", "/api/v3/food/analyze", debugErrors, "food"), 0); }
+  const data = parseBody(await response.text()) as any;
+  if (!response.ok) throw new ApiError(describeFailure(response.status, data, "POST", "/api/v3/food/analyze", debugErrors, "food"), response.status);
   return data as FoodAnalysis;
 }
 

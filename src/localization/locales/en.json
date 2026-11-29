@@ -862,6 +862,16 @@
   },
   "v3": {
     "today": {
+      "researchIndicator": "RESEARCH TESTING - results before clinical approval, from your fictional test values. Not medical advice.",
+      "researchAsk": "Developer research testing is available on this development server. Confirm that your profile holds fictional test values to see the engine's actual results here.",
+      "fromPlan": "Today from your generated plan",
+      "outdoorWhy": {
+        "night": "night",
+        "rain": "rain",
+        "hot": "hot",
+        "cold": "cold",
+        "fog_or_snow": "fog or snow"
+      },
       "title": "Today's recommendations",
       "situation": "Context used: {{text}}",
       "outdoorNo": "outdoor not suitable now",
@@ -1165,6 +1175,7 @@
       "pescetarian": "Pescetarian"
     },
     "home": {
+      "foodSearch": "Food search",
       "recommendations": "Personalised plan",
       "food": "Food camera",
       "profile": "My health information"

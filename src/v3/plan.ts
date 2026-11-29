@@ -97,7 +97,25 @@ export function situationLine(sit: Record<string, unknown> | null | undefined): 
   if (typeof sit.time_of_day === "string") parts.push(translate(`v3.today.time.${sit.time_of_day}`, { defaultValue: sit.time_of_day }));
   if (typeof sit.weather === "string") parts.push(translate(`v3.today.weather.${sit.weather}`, { defaultValue: sit.weather }));
   if (typeof sit.temperature_c === "number") parts.push(`${Math.round(sit.temperature_c)}°C`);
-  if (sit.outdoor_available === false) parts.push(translate("v3.today.outdoorNo"));
+  if (sit.outdoor_available === false) parts.push(translate("v3.today.outdoorNo") + (typeof sit.outdoor_reason === "string"
+    ? ` (${translate(`v3.today.outdoorWhy.${sit.outdoor_reason}`, { defaultValue: sit.outdoor_reason })})` : ""));
   if (sit.outdoor_available === true) parts.push(translate("v3.today.outdoorYes"));
   return parts.length ? parts.join(" · ") : null;
+}
+
+/** One research candidate as a short title and explanation in the selected language (names and actions come from the
+ * catalog; the explanation names the factors that ranked it: health relevance, nutrient criteria, setting, class). */
+export function researchCandidateLine(x: Record<string, any>, lang: Lang): { title: string; why: string } {
+  const title = String((lang === "ar" && (x.name_ar || x.action_ar)) || x.name_en || x.action_en || x.candidate_id);
+  const parts: string[] = [];
+  if (lang === "ar" && x.food_class_ar) parts.push(String(x.food_class_ar));
+  else if (x.food_class) parts.push(String(x.food_class).replace(/_/g, " "));
+  if (typeof x.health_relevance === "number") parts.push(`${translate("v3.research.relevance")} ${Math.round(x.health_relevance * 100)}%`);
+  const crit = x.nutritional_criteria && typeof x.nutritional_criteria === "object" ? Object.keys(x.nutritional_criteria) : [];
+  if (crit.length) parts.push(crit.slice(0, 3).map(k => translate(`v3.nutrients.${k}`, { defaultValue: k })).join(lang === "ar" ? "، " : ", "));
+  const setting = x.attributes?.setting;
+  if (setting && setting !== "either") parts.push(translate(`v3.profile.settingValue.${setting}`, { defaultValue: setting }));
+  if (lang === "ar" && x.action_ar && x.name_ar) parts.unshift(String(x.action_ar));
+  else if (lang !== "ar" && x.action_en && x.name_en) parts.unshift(String(x.action_en));
+  return { title, why: parts.join(" · ") };
 }

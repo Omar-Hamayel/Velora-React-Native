@@ -163,3 +163,22 @@ describe("food photo checks and statuses", () => {
     expect(body.items[0].confirmedIngredients[1]).toEqual({ component: "eggplant", fdcId: 2709930, grams: 60 });
   });
 });
+
+describe("developer research display", () => {
+  it("names a research candidate in the selected language and shows the factors that ranked it", async () => {
+    const { researchCandidateLine, situationLine } = await import("../src/v3/plan");
+    const { i18n } = await import("../src/localization/core");
+    await i18n.changeLanguage("en");
+    const food = { candidate_id: "FDC-1", name_en: "Lentils, boiled", food_class: "legume_dish", health_relevance: 0.83,
+      nutritional_criteria: { fiber_g: 0.9, sodium_mg: 0.8 } };
+    const l = researchCandidateLine(food, "en");
+    expect(l.title).toBe("Lentils, boiled");
+    expect(l.why).toContain("83%");
+    const habit = { candidate_id: "HAB-1", name_en: "Sleep", name_ar: "النوم", action_en: "Aim for 7 h.", action_ar: "نم 7 ساعات." };
+    await i18n.changeLanguage("ar");
+    expect(researchCandidateLine(habit, "ar")).toMatchObject({ title: "النوم" });
+    expect(researchCandidateLine(habit, "ar").why).toContain("نم 7 ساعات.");
+    expect(situationLine({ time_of_day: "night", outdoor_available: false, outdoor_reason: "night" })).toContain("ليل");
+    await i18n.changeLanguage("en");
+  });
+});

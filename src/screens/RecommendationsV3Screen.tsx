@@ -67,7 +67,7 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const developer = tokenHasRole("Developer");
-  const [research, setResearch] = useState(false);
+  const [research, setResearch] = useState(developer);          // developers see the research results first
 
   const load = useCallback(async (refresh = false) => {
     setLoading(true); setError(null);

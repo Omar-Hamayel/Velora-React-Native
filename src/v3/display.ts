@@ -1,0 +1,102 @@
+// Pure presentation helpers for v3 recommendations (no React): language choice, FITT-VP summary, precautions,
+// missing information and category status messages. Unit tested in tests/v3.test.ts.
+import type { Bilingual, CategoryResult, RecommendationItem, Restriction } from "../api/v3Api";
+
+export type Lang = "en" | "ar";
+
+export function pick(text: Bilingual | undefined | null, lang: Lang): string {
+  if (!text) return "";
+  return (lang === "ar" ? text.ar || text.en : text.en || text.ar) ?? "";
+}
+
+export function itemName(item: RecommendationItem, lang: Lang): string {
+  return (lang === "ar" && item.name_ar) || item.name_en;
+}
+
+export function itemDescription(item: RecommendationItem, lang: Lang): string {
+  return (lang === "ar" ? item.description_ar || item.description_en : item.description_en || item.description_ar) ?? "";
+}
+
+export function restrictionText(r: Restriction, lang: Lang): string {
+  return (lang === "ar" ? r.text_ar || r.text_en : r.text_en || r.text_ar) ?? r.code ?? "";
+}
+
+/** Reasons shown under "why this suits you": preferences first, then measurements, then rules. */
+export function reasons(item: RecommendationItem, lang: Lang): string[] {
+  return [...(item.personal_reasons ?? []), ...(item.measurement_explanations ?? []), ...(item.rule_explanations ?? [])]
+    .map(r => pick(r, lang)).filter(Boolean);
+}
+
+/** Precautions: restrictions, contraindication notes and a medical-clearance requirement (only what rules state). */
+export function precautions(item: RecommendationItem, lang: Lang): string[] {
+  const out = (item.restrictions ?? []).map(r => restrictionText(r, lang));
+  for (const c of item.contraindications ?? []) for (const r of c.restrictions ?? []) out.push(restrictionText(r, lang));
+  if ((item.medical_clearance?.required_by_rule ?? []).length) out.push(lang === "ar" ? "يتطلب إذناً طبياً قبل البدء." : "Requires medical clearance before starting.");
+  return [...new Set(out.filter(Boolean))];
+}
+
+const FITT_ORDER = ["frequency_per_week", "intensity", "session_minutes", "type", "weekly_volume_minutes", "progression"] as const;
+export type FittRow = { key: (typeof FITT_ORDER)[number]; value: string | null; pending: boolean };
+
+/** FITT-VP rows: values only where an applied rule set them; everything else is "pending specialist review". */
+export function fittRows(item: RecommendationItem): FittRow[] {
+  if (!item.fitt_vp) return [];
+  return FITT_ORDER.map(key => {
+    const f = item.fitt_vp![key];
+    if (!f || f.value === null || f.value === undefined) return { key, value: null, pending: true };
+    const v = String(f.value);
+    return { key, value: f.bound === "maximum" ? `≤ ${v}` : v, pending: false };
+  });
+}
+
+export function missingInformation(item: RecommendationItem | null, category?: CategoryResult): string[] {
+  const fromItem = item?.missing_information ?? [];
+  const fromCat = (category?.data_requests ?? []).map(d => d.item);
+  return [...new Set([...fromItem, ...fromCat])];
+}
+
+/** Localized message key for a category without items. */
+export function categoryMessageKey(c: CategoryResult | undefined): string | null {
+  if (!c) return "v3.status.unavailable";
+  if (c.items.length) return null;
+  switch (c.status) {
+    case "information_required": return "v3.status.informationRequired";
+    case "medical_review_required": return "v3.status.medicalReview";
+    case "withheld_test_only": return "v3.status.withheld";
+    case "no_approved_recommendation": return "v3.status.pendingReview";
+    default: return "v3.status.none";
+  }
+}
+
+/** Human readable data request: "fasting_glucose: last value is 180 days old ..." -> label key + raw detail. */
+export function dataRequestLabel(item: string): { key: string; detail: string } {
+  const name = item.split(":")[0].trim();
+  if (name.startsWith("medication list")) return { key: "v3.missing.medicationList", detail: item };
+  if (name.startsWith("complication assessment")) return { key: "v3.missing.complications", detail: item };
+  if (name.startsWith("verified ingredient")) return { key: "v3.missing.allergen", detail: item };
+  if (name.startsWith("nutrient.")) return { key: "v3.missing.nutrient", detail: item };
+  return { key: `v3.measurement.${name}`, detail: item };
+}
+
+export function nutrientLine(value: number | null | undefined, unit: string, lang: Lang): string {
+  if (value === null || value === undefined) return lang === "ar" ? "غير متوفر" : "not available";
+  return `${Math.round(value * 10) / 10} ${unit}`;
+}
+
+/** Parses a grams entry (Arabic-Indic digits allowed); invalid or non-positive -> null (never guessed). */
+export function parseGrams(text: string): number | null {
+  const western = text.replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace("٫", ".").trim();
+  if (!/^\d{1,4}(\.\d{1,2})?$/.test(western)) return null;
+  const g = Number(western);
+  return g > 0 && g <= 3000 ? g : null;
+}
+
+/** Parses a typed measurement (Arabic-Indic digits allowed). 0 is a real value (e.g. 0 activity minutes); anything that
+ * is not a plain non-negative number -> null (never guessed). Plausibility ranges are checked by the Backend. */
+export function parseMeasurement(text: string): number | null {
+  const western = text.replace(/[٠-٩]/g, d => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))).replace(/[۰-۹]/g, d => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+    .replace("٫", ".").trim();
+  if (!/^\d{1,6}(\.\d{1,2})?$/.test(western)) return null;
+  return Number(western);
+}

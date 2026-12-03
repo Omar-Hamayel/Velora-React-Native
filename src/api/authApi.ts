@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { resolveApiBaseUrl } from "./config";
+import { debugErrors, describeFailure } from "./errorText";
 import { translate, type Language } from "../localization/core";
 import type { ExerciseScreening, ExerciseScreeningStatus, SubmitExerciseScreening } from "../screening/exerciseScreening";
 
@@ -107,6 +108,11 @@ export function errorKey(status: number): string {
   return "errors.server";
 }
 
+/** Shared authenticated JSON client for feature modules (STEP 5E v3 API). */
+export function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> { return request<T>(path, options); }
+/** Base URL of the backend (for multipart uploads that cannot use the JSON client). */
+export function apiBaseUrl(): string { return API_BASE_URL; }
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
@@ -121,7 +127,8 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       if (response.status === 401) await clearSession();
       const unconfirmed = path.endsWith("/login") && typeof (data as any)?.message === "string" && (data as any).message.includes("confirm your email");
       if(path.startsWith("/api/User/Reminder") && (data as any)?.code==="reminder_schema_unavailable")throw new ApiError(translate("reminders.serverNotReady"),503);
-      throw new ApiError(translate(unconfirmed ? "auth.confirmEmail" : errorKey(response.status)), response.status);
+      throw new ApiError(unconfirmed ? translate("auth.confirmEmail")
+        : describeFailure(response.status, data, options.method ?? "GET", path, debugErrors), response.status);
     }
     if(options.method && options.method!=="GET" && /^\/api\/User\/(LabResult|BloodPressureReading|Medication)(\/|$)/.test(path)) {
       void import("../reminders/sync").then(m=>m.refreshDeviceReminders()).catch(()=>undefined);

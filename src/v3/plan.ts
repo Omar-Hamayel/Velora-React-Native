@@ -1,0 +1,121 @@
+// Pure helpers that turn the Backend's generated lifestyle plan (Agent generators: MILP meals, FITT-VP exercise,
+// daily routine, wellness week, integrated day) and the verified general education into display rows. Nothing clinical
+// is computed here: every name, gram amount, minute value and nutrient comes from the response; a value the response
+// marks as pending or unknown stays pending or unknown.
+import type { EducationItem, PlanResponse } from "../api/v3Api";
+import { translate } from "../localization/core";
+
+export type Lang = "en" | "ar";
+type AnyObj = Record<string, any>;
+
+const pick = (o: AnyObj | null | undefined, lang: Lang, base: string): string =>
+  String((lang === "ar" ? o?.[`${base}_ar`] : null) || o?.[`${base}_en`] || o?.[base] || "");
+
+export type PlanStatusKind = "withheld" | "withheld_test" | "generated_test" | "other";
+export function planStatusKind(r: PlanResponse | null | undefined): PlanStatusKind {
+  if (!r) return "other";
+  if (r.status === "withheld_pending_rule_approval") return "withheld";
+  if (r.status === "withheld_test_only") return "withheld_test";
+  if (r.status === "generated_test_only" && r.test_only && r.plan) return "generated_test";
+  return "other";
+}
+
+const NUTRIENTS: [string, string][] = [
+  ["energy_kcal", "kcal"], ["protein_g", "g"], ["carbohydrate_g", "g"], ["total_fat_g", "g"], ["saturated_fat_g", "g"],
+  ["fiber_g", "g"], ["total_sugars_g", "g"], ["added_sugars_g", "g"], ["sodium_mg", "mg"], ["potassium_mg", "mg"]];
+
+/** Nutrient rows in a fixed order; null stays null (shown as unknown), nothing is filled in. */
+export function nutrientRows(n: AnyObj | null | undefined): { key: string; value: number | null; unit: string }[] {
+  return NUTRIENTS.map(([key, unit]) => ({ key, unit, value: typeof n?.[key] === "number" ? n[key] : null }));
+}
+
+export type MealRow = { id: string; slot: string; name: string; ingredients: string[]; nutrients: AnyObj | null };
+export function mealRows(plan: AnyObj | null | undefined, lang: Lang, index = 0): MealRow[] {
+  const day = plan?.food?.plans?.[index];
+  return (day?.meals ?? []).map((m: AnyObj) => ({
+    id: String(m.meal_id), slot: String(m.meal_type ?? ""), name: pick(m, lang, "name"),
+    ingredients: (m.ingredients ?? []).map((i: AnyObj) =>
+      `${pick(i, lang, "name")} · ${i.grams} g${i.portion ? ` (${i.portion})` : ""}`),
+    nutrients: m.nutrients ?? null }));
+}
+
+export function foodDay(plan: AnyObj | null | undefined, index = 0) {
+  const day = plan?.food?.plans?.[index];
+  return { totals: day?.daily_nutrients ?? null, unknown: (day?.missing_nutrients ?? []) as string[],
+           alternatives: Math.max(0, (plan?.food?.plans?.length ?? 0) - 1), status: plan?.food?.status as string | undefined,
+           reason: plan?.food?.reason as string | null | undefined };
+}
+
+const PENDING = /not_specified_pending_specialist_review/;
+export const isPending = (v: unknown) => typeof v === "string" && PENDING.test(v);
+
+export type SessionRow = { day: string; name: string; type: string; minutes: number | null; intensity: string | null };
+export function exerciseWeek(plan: AnyObj | null | undefined, lang: Lang): { status: string; reason: string | null;
+  sessions: SessionRow[]; explanations: string[] } {
+  const ex = plan?.exercise ?? {};
+  const p = ex.plans?.[0];
+  const sessions: SessionRow[] = [];
+  for (const d of p?.week ?? [])
+    for (const x of d.sessions ?? [])
+      sessions.push({ day: lang === "ar" ? (d.day_ar || d.day) : d.day, name: pick(x, lang, "name"), type: String(x.type ?? ""),
+        minutes: typeof x.duration_min === "number" ? x.duration_min : null,
+        intensity: typeof x.intensity === "string" && !isPending(x.intensity) ? x.intensity : null });
+  return { status: String(p?.status ?? ex.status ?? "unknown"), reason: (p?.reason ?? ex.reason ?? null) as string | null, sessions,
+           explanations: (p?.explanations ?? []).map((e: AnyObj) => String((lang === "ar" ? e.ar : e.en) || e.en || "")) };
+}
+
+export function habitRows(plan: AnyObj | null | undefined, lang: Lang): { slot: string; time: string | null; text: string }[] {
+  return (plan?.daily_habits?.daily_schedule ?? []).map((h: AnyObj) => ({ slot: String(h.slot ?? ""), time: h.time ?? null,
+    text: pick(h, lang, "action") }));
+}
+
+export function wellnessRows(plan: AnyObj | null | undefined, lang: Lang): { day: string; title: string; text: string }[] {
+  return (plan?.wellness?.week ?? []).filter((d: AnyObj) => d.focus).map((d: AnyObj) => ({
+    day: lang === "ar" ? (d.day_ar || d.day) : d.day, title: pick(d.focus, lang, "title"), text: pick(d.focus, lang, "action") }));
+}
+
+export function todayRows(plan: AnyObj | null | undefined, lang: Lang): { slot: string; kind: string; title: string }[] {
+  return (plan?.integrated?.daily_plan?.timeline ?? []).map((t: AnyObj) => ({ slot: String(t.slot ?? ""), kind: String(t.kind ?? ""),
+    title: pick(t, lang, "title") }));
+}
+
+/** The verified wording is English; Arabic users get the Arabic translation (marked pending clinical-language review)
+ * with the population and limits in Arabic, or the English wording with a note when no translation exists. */
+export function educationText(item: EducationItem, lang: Lang): { text: string; englishOnly: boolean; population: string | null;
+  limitations: string | null; translationPending: boolean } {
+  if (lang === "ar" && item.statement_ar)
+    return { text: item.statement_ar, englishOnly: false, population: item.applicable_population_ar ?? item.applicable_population ?? null,
+             limitations: item.limitations_ar ?? null, translationPending: !!item.translation_status };
+  return { text: item.statement_en, englishOnly: lang === "ar", population: item.applicable_population ?? null,
+           limitations: item.limitations ?? null, translationPending: false };
+}
+
+/** The local situation the v3 context actually carried (time period, consented weather, outdoor availability). */
+export function situationLine(sit: Record<string, unknown> | null | undefined): string | null {
+  if (!sit) return null;
+  const parts: string[] = [];
+  if (typeof sit.time_of_day === "string") parts.push(translate(`v3.today.time.${sit.time_of_day}`, { defaultValue: sit.time_of_day }));
+  if (typeof sit.weather === "string") parts.push(translate(`v3.today.weather.${sit.weather}`, { defaultValue: sit.weather }));
+  if (typeof sit.temperature_c === "number") parts.push(`${Math.round(sit.temperature_c)}°C`);
+  if (sit.outdoor_available === false) parts.push(translate("v3.today.outdoorNo") + (typeof sit.outdoor_reason === "string"
+    ? ` (${translate(`v3.today.outdoorWhy.${sit.outdoor_reason}`, { defaultValue: sit.outdoor_reason })})` : ""));
+  if (sit.outdoor_available === true) parts.push(translate("v3.today.outdoorYes") + (sit.daylight === false ? ` (${translate("v3.today.afterDark")})` : ""));
+  return parts.length ? parts.join(" · ") : null;
+}
+
+/** One research candidate as a short title and explanation in the selected language (names and actions come from the
+ * catalog; the explanation names the factors that ranked it: health relevance, nutrient criteria, setting, class). */
+export function researchCandidateLine(x: Record<string, any>, lang: Lang): { title: string; why: string } {
+  const title = String((lang === "ar" && (x.name_ar || x.action_ar)) || x.name_en || x.action_en || x.candidate_id);
+  const parts: string[] = [];
+  if (lang === "ar" && x.food_class_ar) parts.push(String(x.food_class_ar));
+  else if (x.food_class) parts.push(String(x.food_class).replace(/_/g, " "));
+  if (typeof x.health_relevance === "number") parts.push(`${translate("v3.research.relevance")} ${Math.round(x.health_relevance * 100)}%`);
+  const crit = x.nutritional_criteria && typeof x.nutritional_criteria === "object" ? Object.keys(x.nutritional_criteria) : [];
+  if (crit.length) parts.push(crit.slice(0, 3).map(k => translate(`v3.nutrients.${k}`, { defaultValue: k })).join(lang === "ar" ? "، " : ", "));
+  const setting = x.attributes?.setting;
+  if (setting && setting !== "either") parts.push(translate(`v3.profile.settingValue.${setting}`, { defaultValue: setting }));
+  if (lang === "ar" && x.action_ar && x.name_ar) parts.unshift(String(x.action_ar));
+  else if (lang !== "ar" && x.action_en && x.name_en) parts.unshift(String(x.action_en));
+  return { title, why: parts.join(" · ") };
+}

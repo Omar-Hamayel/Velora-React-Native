@@ -871,7 +871,10 @@
         "rain": "rain",
         "hot": "hot",
         "cold": "cold",
-        "fog_or_snow": "fog or snow"
+        "fog_or_snow": "fog or snow",
+        "fog": "fog",
+        "snow": "snow",
+        "storm": "thunderstorm"
       },
       "title": "Today's recommendations",
       "situation": "Context used: {{text}}",
@@ -914,6 +917,7 @@
       "more": "Load the next 100",
       "score": "Research score",
       "relevance": "Health relevance",
+      "rankScore": "ranking score",
       "nutrients": "Nutrient criteria",
       "unknown": "Unknown nutrients",
       "flags": "Draft-rule flags",
@@ -1141,7 +1145,7 @@
         "either": "Either"
       },
       "limitations": "Physical limitations",
-      "equipment": "Available equipment",
+      "equipment": "Available equipment (add \"gym\" if you can use a gym or health club)",
       "preferences": "Activities you like",
       "minutes": "Minutes available per day",
       "activityTitle": "Activity measurements"

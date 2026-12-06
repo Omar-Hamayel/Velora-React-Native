@@ -110,9 +110,14 @@ export function researchCandidateLine(x: Record<string, any>, lang: Lang): { tit
   const parts: string[] = [];
   if (lang === "ar" && x.food_class_ar) parts.push(String(x.food_class_ar));
   else if (x.food_class) parts.push(String(x.food_class).replace(/_/g, " "));
-  if (typeof x.health_relevance === "number") parts.push(`${translate("v3.research.relevance")} ${Math.round(x.health_relevance * 100)}%`);
+  // REC-01 (B13): a ranking score, never a percentage that could read as a probability of safety or benefit
+  if (typeof x.health_relevance === "number") parts.push(`${translate("v3.research.rankScore")} ${x.health_relevance.toFixed(2)}`);
+  // REC-01 (B13): what distinguishes this food (its own values within its class), not the user's criterion names
+  const ex = x.explanation && typeof x.explanation === "object" ? x.explanation : null;
+  const summary = ex ? String((lang === "ar" ? ex.summary_ar : ex.summary_en) || "") : "";
   const crit = x.nutritional_criteria && typeof x.nutritional_criteria === "object" ? Object.keys(x.nutritional_criteria) : [];
-  if (crit.length) parts.push(crit.slice(0, 3).map(k => translate(`v3.nutrients.${k}`, { defaultValue: k })).join(lang === "ar" ? "، " : ", "));
+  if (summary) parts.push(summary);
+  else if (crit.length) parts.push(crit.slice(0, 3).map(k => translate(`v3.nutrients.${k}`, { defaultValue: k })).join(lang === "ar" ? "، " : ", "));
   const setting = x.attributes?.setting;
   if (setting && setting !== "either") parts.push(translate(`v3.profile.settingValue.${setting}`, { defaultValue: setting }));
   if (lang === "ar" && x.action_ar && x.name_ar) parts.unshift(String(x.action_ar));

@@ -212,7 +212,11 @@ export const getPlanV3 = (refresh = false) => apiRequest<PlanResponse>(`/api/v3/
 // ---------------------------------------------------------------- developer research inspection (development only)
 export type ResearchCandidate = Record<string, any> & { candidate_id: string; rank: number; name_en?: string; name_ar?: string | null;
   research_score?: number; ranking_score?: number; score_components?: Record<string, number>; clinical_eligibility_status: string;
-  production_output_status: string };
+  production_output_status: string;
+  /** REC-01: stable feedback id of the shown candidate (test-only item, Developer accounts) */
+  item_id?: string;
+  /** REC-01: item-specific explanation (food) */
+  explanation?: { summary_en?: string; summary_ar?: string; score_note_en?: string; score_note_ar?: string; factors?: Record<string, any>[] } };
 export type ResearchCategory = { catalog_records: number; retrieved: number; after_nonclinical_feasibility: number; ranked_total: number;
   offset: number; returned: number; next_offset: number | null; ranking: string; candidates: ResearchCandidate[];
   exclusions: { retrieved: number; excluded: number; reasons: Record<string, number>; excluded_items?: { candidate_id: string; name_en?: string; reasons: string[] }[] } };

@@ -145,6 +145,13 @@ export default function TodayV3({ onOpenDetails }: { onOpenDetails?: () => void 
                 <View key={`${x.candidate_id}-${x.rank}`} style={{ gap: 1 }}>
                   <Text style={s.text}>{line.title}</Text>
                   {!!line.why && <Text style={[s.muted, { fontSize: 12 }]}>{line.why}</Text>}
+                  {/* REC-01 (B5): feedback on research candidates (test-only items, never real patient history) */}
+                  {!!x.item_id && (
+                    <View style={s.row}>
+                      <Chip label={translate("v3.feedback.done")} active={sent[x.item_id] === "completed"} onPress={() => void feedback(x.item_id!, "completed")} />
+                      <Chip label={translate("v3.feedback.accept")} active={sent[x.item_id] === "accepted"} onPress={() => void feedback(x.item_id!, "accepted")} />
+                      <Chip label={translate("v3.feedback.decline")} active={sent[x.item_id] === "declined"} onPress={() => void feedback(x.item_id!, "declined")} />
+                    </View>)}
                 </View>);
             }) : <>
               {(c?.items ?? []).slice(0, 3).map(item => (

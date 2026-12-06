@@ -173,7 +173,18 @@ describe("developer research display", () => {
       nutritional_criteria: { fiber_g: 0.9, sodium_mg: 0.8 } };
     const l = researchCandidateLine(food, "en");
     expect(l.title).toBe("Lentils, boiled");
-    expect(l.why).toContain("83%");
+    // REC-01 (B13): a ranking score, not a percentage that reads like a probability
+    expect(l.why).toContain("ranking score 0.83");
+    expect(l.why).not.toContain("%");
+    // REC-01 (B13): the item-specific explanation replaces the user's generic criterion names
+    const explained = { ...food, explanation: { summary_en: "Fibre 7.9 g/100 g: higher than about 90% of legume dishes",
+      summary_ar: "الألياف 7.9 غ/100 غ: أعلى من نحو 90% من أطباق البقوليات" } };
+    expect(researchCandidateLine(explained, "en").why).toContain("Fibre 7.9 g/100 g");
+    expect(researchCandidateLine(explained, "en").why).not.toContain("fiber_g");
+    await i18n.changeLanguage("ar");
+    expect(researchCandidateLine(explained, "ar").why).toContain("أعلى من نحو 90%");
+    expect(situationLine({ time_of_day: "afternoon", outdoor_available: false, outdoor_reason: "snow" })).toContain("ثلج");
+    await i18n.changeLanguage("en");
     const habit = { candidate_id: "HAB-1", name_en: "Sleep", name_ar: "النوم", action_en: "Aim for 7 h.", action_ar: "نم 7 ساعات." };
     await i18n.changeLanguage("ar");
     expect(researchCandidateLine(habit, "ar")).toMatchObject({ title: "النوم" });

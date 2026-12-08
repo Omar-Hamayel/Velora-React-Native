@@ -1,13 +1,15 @@
-// The generated lifestyle plan on the Recommendations screen. Ordinary accounts see why it is withheld (0 approved
-// clinical rules); a Developer account on a fixture-mode development Agent sees the research test plan with a TEST
-// banner. Every value comes from the Backend; pending and unknown values stay pending and unknown.
+// The generated lifestyle plan on the Recommendations screen. REC-07: ordinary accounts see the production plan the
+// Agent's release gate released (only the released parts carry content; every other part says why it is not shown),
+// or why the whole plan is withheld; a Developer account on a fixture-mode development Agent sees the research test
+// plan with a TEST banner. Every value comes from the Backend; pending and unknown values stay pending and unknown.
 import React from "react";
 import { View } from "react-native";
 import { Text } from "../components/LocalizedText";
 import { translate } from "../localization/core";
 import type { PlanResponse } from "../api/v3Api";
 import { nutrientLine } from "./display";
-import { exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, planStatusKind, todayRows, wellnessRows, type Lang } from "./plan";
+import { approvalBasis, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, planStatusKind, safetyMessages, stopCriteria,
+  todayRows, wellnessRows, withheldComponent, type Lang, type PlanComponent } from "./plan";
 import { Button, Card, COLORS, s } from "./ui";
 
 function Nutrients({ n, lang }: { n: Record<string, unknown> | null; lang: Lang }) {
@@ -15,9 +17,18 @@ function Nutrients({ n, lang }: { n: Record<string, unknown> | null; lang: Lang 
     <Text key={r.key} style={s.muted}>{translate(`v3.nutrients.${r.key}`, { defaultValue: r.key })}: {nutrientLine(r.value, r.unit, lang)}</Text>))}</>;
 }
 
+function Withheld({ plan, c, lang }: { plan: Record<string, any>; c: PlanComponent; lang: Lang }) {
+  const w = withheldComponent(plan, c);
+  if (!w) return null;
+  return <>
+    <Text style={s.text}>{translate(`v3.plan.withheldStatus.${w.status}`, { defaultValue: translate("v3.plan.withheldStatus.withheld") })}</Text>
+    {lang === "en" && w.reason ? <Text style={s.muted}>{w.reason}</Text> : null}
+  </>;
+}
+
 export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse; lang: Lang; onRefresh: () => void }) {
   const kind = planStatusKind(data);
-  if (kind !== "generated_test")
+  if (kind !== "generated_test" && kind !== "production")
     return (
       <Card tone="notice">
         <Text style={s.h2}>{translate("v3.plan.title")}</Text>
@@ -28,10 +39,23 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
   const day = foodDay(plan);
   const ex = exerciseWeek(plan, lang);
   const changed = data.changed_components ?? [];
+  const production = kind === "production";
+  const basis = approvalBasis(plan);
+  const off = (c: PlanComponent) => production && withheldComponent(plan, c) !== null;
+  const stops = stopCriteria(plan, lang);
+  const safety = production ? safetyMessages(plan) : [];
   return (
     <View style={{ gap: 12 }}>
+      {safety.length > 0 && <Card tone="notice">
+        <Text style={[s.h2, { color: COLORS.amber }]}>{translate("v3.plan.safetyTitle")}</Text>
+        {safety.map((m, i) => <Text key={i} style={s.text}>• {lang === "en" ? m.text : translate(`v3.plan.withheldStatus.${m.status}`,
+          { defaultValue: m.text })}</Text>)}
+      </Card>}
       <Card tone="notice">
-        <Text style={[s.h2, { color: COLORS.amber }]}>{translate("v3.plan.testBanner")}</Text>
+        {production ? <>
+          <Text style={s.h2}>{translate("v3.plan.reviewedBanner")}</Text>
+          {basis?.verbal && !basis.written && <Text style={s.muted}>{translate("v3.plan.basisVerbal")}</Text>}
+        </> : <Text style={[s.h2, { color: COLORS.amber }]}>{translate("v3.plan.testBanner")}</Text>}
         <Text style={s.muted}>{translate("v3.plan.version", { v: data.plan_version ?? "?" })}</Text>
         <Text style={s.muted}>{changed.length ? translate("v3.plan.changed", { parts: changed.join(", ") })
           : translate("v3.plan.unchanged")}</Text>
@@ -42,6 +66,7 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.meals")}</Text>
+        {off("food") ? <Withheld plan={plan} c="food" lang={lang} /> : <>
         {day.status && day.status !== "generated" && <Text style={s.muted}>{translate("v3.plan.notGenerated", { reason: day.reason ?? day.status })}</Text>}
         {mealRows(plan, lang).map(m => (
           <View key={m.id} style={{ gap: 2, marginTop: 6 }}>
@@ -53,23 +78,32 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
         <Nutrients n={day.totals} lang={lang} />
         {day.unknown.length > 0 && <Text style={s.muted}>{translate("v3.plan.unknownNutrients", { list: day.unknown.join(", ") })}</Text>}
         {day.alternatives > 0 && <Text style={s.muted}>{translate("v3.plan.alternatives")}: {day.alternatives}</Text>}
+        </>}
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.exercise")}</Text>
+        {off("exercise") ? <Withheld plan={plan} c="exercise" lang={lang} /> : <>
         {ex.status !== "generated" && <Text style={s.muted}>{translate("v3.plan.notGenerated", { reason: ex.reason ?? ex.status })}</Text>}
         {ex.sessions.map((x, i) => (
           <Text key={i} style={s.text}>• {x.day}: {x.name}
             {x.minutes !== null ? ` · ${translate("v3.plan.minutes", { n: x.minutes })}` : ""}
             {x.intensity ? ` · ${x.intensity}` : ""}</Text>))}
         {ex.explanations.map((e, i) => <Text key={i} style={s.muted}>{e}</Text>)}
+        {stops.length > 0 && <>
+          <Text style={s.label}>{translate("v3.plan.stopTitle")}</Text>
+          {stops.map((t, i) => <Text key={i} style={s.text}>• {t}</Text>)}
+        </>}
         <Text style={[s.muted, { fontSize: 11 }]}>{translate("v3.fitt.pending")}</Text>
+        </>}
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.habits")}</Text>
+        {off("daily_habits") && <Withheld plan={plan} c="daily_habits" lang={lang} />}
         {habitRows(plan, lang).map((h, i) => <Text key={i} style={s.text}>• {h.time ?? h.slot}: {h.text}</Text>)}
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.wellness")}</Text>
+        {off("wellness") && <Withheld plan={plan} c="wellness" lang={lang} />}
         {wellnessRows(plan, lang).map((w, i) => <Text key={i} style={s.text}>• {w.day}: {w.title}. {w.text}</Text>)}
       </Card>
       <Button kind="ghost" label={translate("v3.plan.refresh")} onPress={onRefresh} />

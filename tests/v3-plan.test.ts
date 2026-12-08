@@ -4,7 +4,8 @@ vi.mock("@react-native-async-storage/async-storage", () => ({ default: { getItem
 import * as api from "../src/api/authApi";
 import * as v3 from "../src/api/v3Api";
 import { parseMeasurement } from "../src/v3/display";
-import { educationText, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, planStatusKind, todayRows, wellnessRows } from "../src/v3/plan";
+import { approvalBasis, educationText, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, planStatusKind, safetyMessages, stopCriteria,
+  todayRows, wellnessRows, withheldComponent } from "../src/v3/plan";
 import { resources } from "../src/localization/core";
 
 const fetchMock = vi.fn();
@@ -37,6 +38,26 @@ describe("plan display", () => {
     expect(planStatusKind(response({ status: "withheld_test_only", test_only: true }))).toBe("withheld_test");
     expect(planStatusKind(response({ status: "generated_test_only", test_only: true, plan }))).toBe("generated_test");
     expect(planStatusKind(response({ status: "generated_test_only", test_only: false, plan }))).toBe("other");
+  });
+  it("REC-07: shows a released production plan and says why each withheld part is not shown", () => {
+    const release = { approval_basis: { decision_bases: ["verbal_reported_by_owner"], written_confirmation: false },
+      safety: { medical_review: [{ status: "medical_review", restriction: "Triglycerides are very high: see your doctor soon." }] },
+      components: { food: { status: "withheld", released: false }, exercise: { status: "released", released: true },
+                    daily_habits: { status: "released", released: true }, wellness: { status: "released", released: true } } };
+    const prod = { ...plan, food: { status: "withheld", plans: [], reason: "waiting for Q14, Q17" }, release };
+    expect(planStatusKind(response({ status: "partially_released", test_only: false, plan: prod }))).toBe("production");
+    expect(planStatusKind(response({ status: "partially_released", test_only: true, plan: prod }))).toBe("other");
+    expect(planStatusKind(response({ status: "generated", test_only: false, plan }))).toBe("other");   // no release block
+    expect(withheldComponent(prod, "food")).toEqual({ status: "withheld", reason: "waiting for Q14, Q17" });
+    expect(withheldComponent(prod, "exercise")).toBeNull();
+    expect(approvalBasis(prod)).toEqual({ verbal: true, written: false });
+    expect(safetyMessages(prod)).toEqual([{ status: "medical_review", text: "Triglycerides are very high: see your doctor soon." }]);
+    const withStops = { ...prod, exercise: { plans: [{ week: [{ day: "Mon", sessions: [{ stop_criteria: { criteria: [
+      { id: "emergency", en: "Stop and call", ar: "توقّف واتصل" }] } }] }] }] } };
+    expect(stopCriteria(withStops, "ar")).toEqual(["توقّف واتصل"]);
+    for (const lang of ["en", "ar"] as const)
+      for (const k of ["withheld", "referral", "medical_review", "information_required", "withheld_failed_validation"])
+        expect((resources as any)[lang].translation.v3.plan.withheldStatus[k]).toBeTruthy();
   });
   it("shows meals, grams and nutrients as received and keeps unknown nutrients unknown", () => {
     const m = mealRows(plan, "ar");

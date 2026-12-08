@@ -939,7 +939,7 @@
     },
     "plan": {
       "title": "Lifestyle plan",
-      "withheld": "Your personal lifestyle plan is not shown yet: plan generation needs clinical rules approved by specialists, and none are approved.",
+      "withheld": "Your personal lifestyle plan is not shown yet: it waits for the release of the clinical rules a physician reviewed.",
       "withheldTest": "A test plan exists, but test plans are shown to developer accounts only.",
       "testBanner": "RESEARCH TEST PLAN - generated with fictional test rules and draft values. Not for patient use.",
       "version": "Plan version {{v}}",
@@ -957,7 +957,18 @@
       "notGenerated": "Not generated: {{reason}}",
       "refresh": "Regenerate plan",
       "minutes": "{{n}} min",
-      "status": "Status: {{status}}"
+      "status": "Status: {{status}}",
+      "reviewedBanner": "Your plan uses the clinical rules a physician reviewed. Parts that still wait for written confirmation are not shown.",
+      "basisVerbal": "The physician's approval was reported verbally; written confirmation is pending.",
+      "safetyTitle": "Needs a medical review",
+      "stopTitle": "When to stop",
+      "withheldStatus": {
+        "withheld": "Not available yet: this part waits for the reviewer's written confirmation or for information in your record.",
+        "referral": "Exercise is paused: please see a specialist first.",
+        "medical_review": "Exercise is paused: please talk to your doctor first.",
+        "information_required": "More information is needed before this part can be shown.",
+        "withheld_failed_validation": "Not shown: this part did not pass its safety checks."
+      }
     },
     "title": "Personalised recommendations",
     "testOnly": "Development output from fictional test rules - not medical advice.",

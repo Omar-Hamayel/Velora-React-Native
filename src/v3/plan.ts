@@ -11,13 +11,44 @@ type AnyObj = Record<string, any>;
 const pick = (o: AnyObj | null | undefined, lang: Lang, base: string): string =>
   String((lang === "ar" ? o?.[`${base}_ar`] : null) || o?.[`${base}_en`] || o?.[base] || "");
 
-export type PlanStatusKind = "withheld" | "withheld_test" | "generated_test" | "other";
+export type PlanStatusKind = "withheld" | "withheld_test" | "generated_test" | "production" | "other";
 export function planStatusKind(r: PlanResponse | null | undefined): PlanStatusKind {
   if (!r) return "other";
   if (r.status === "withheld_pending_rule_approval") return "withheld";
   if (r.status === "withheld_test_only") return "withheld_test";
   if (r.status === "generated_test_only" && r.test_only && r.plan) return "generated_test";
+  // REC-07: a production plan released by the Agent's release gate (only the released components carry content)
+  if ((r.status === "generated" || r.status === "partially_released") && !r.test_only && r.plan?.release) return "production";
   return "other";
+}
+
+export type PlanComponent = "food" | "exercise" | "daily_habits" | "wellness";
+/** REC-07: why a production component is not shown (null when it is released or the plan is a test plan). The status
+ * names the kind (withheld, referral, medical_review, information_required); the reason is the Agent's English text. */
+export function withheldComponent(plan: AnyObj | null | undefined, c: PlanComponent): { status: string; reason: string | null } | null {
+  const r = plan?.release?.components?.[c];
+  if (!r || r.released && r.status === "released") return null;
+  return { status: String(r.status ?? "withheld"), reason: (plan?.[c]?.reason ?? null) as string | null };
+}
+
+/** REC-07: the review basis the Agent reports with a production plan. */
+export function approvalBasis(plan: AnyObj | null | undefined): { verbal: boolean; written: boolean } | null {
+  const b = plan?.release?.approval_basis;
+  if (!b) return null;
+  return { verbal: (b.decision_bases ?? []).includes("verbal_reported_by_owner"), written: b.written_confirmation === true };
+}
+
+/** REC-07: the stop criteria every session carries (the same list on every session), in the selected language. */
+export function stopCriteria(plan: AnyObj | null | undefined, lang: Lang): string[] {
+  for (const d of plan?.exercise?.plans?.[0]?.week ?? [])
+    for (const x of d.sessions ?? [])
+      if (x.stop_criteria?.criteria) return x.stop_criteria.criteria.map((c: AnyObj) => String((lang === "ar" ? c.ar : c.en) || c.en || ""));
+  return [];
+}
+
+/** REC-07: medical-review and referral messages the assessment raised (English text from the Agent). */
+export function safetyMessages(plan: AnyObj | null | undefined): { status: string; text: string }[] {
+  return (plan?.release?.safety?.medical_review ?? []).map((m: AnyObj) => ({ status: String(m.status ?? ""), text: String(m.restriction ?? "") }));
 }
 
 const NUTRIENTS: [string, string][] = [

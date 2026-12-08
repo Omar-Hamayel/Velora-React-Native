@@ -101,7 +101,7 @@ export default function TodayV3({ onOpenDetails }: { onOpenDetails?: () => void 
 
   const sit = situationLine((recs as any)?.situation);
   const kind = planStatusKind(plan);
-  const today = kind === "generated_test" ? todayRows(plan!.plan, lang) : [];
+  const today = kind === "generated_test" || kind === "production" ? todayRows(plan!.plan, lang) : [];
   const researchOn = developer && confirmed === true && !!research;
   return (
     <View style={{ gap: 8 }}>

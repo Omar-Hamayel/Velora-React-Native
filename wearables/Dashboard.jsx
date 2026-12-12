@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   Platform,
   ScrollView,
@@ -17,6 +17,7 @@ import {
   session,
 } from "./core";
 import { nativeProvider } from "./native";
+import ServerPanel from "./ServerPanel";
 
 const fields = [
   ["walking", "Recorded walking distance today", "مسافة المشي المسجّلة اليوم"],
@@ -56,6 +57,29 @@ export default function Dashboard() {
     [busy, setBusy] = useState(false);
   const active = useRef(null),
     lock = useRef(false);
+  const [server, setServer] = useState(null);
+  const nativeGeneration = useRef(0);
+  const resetProvider = useCallback(() => {
+    nativeGeneration.current++;
+    active.current = null;
+    setProvider(null);
+    setData(empty);
+    setStatus("idle");
+  }, []);
+  const resetAccount = useCallback(() => {
+    resetProvider();
+    setServer(null);
+  }, [resetProvider]);
+  const showServer = useCallback((value) => setServer(value), []);
+  const visible = server
+    ? {
+        rows: server.history.map((item) => ({
+          ...item.record,
+          provider: item.provider,
+        })),
+        syncedAt: server.overview.lastSuccessfulSync,
+      }
+    : data;
   const tx = (en, arabic) => (ar ? arabic : en),
     locale = ar ? "ar" : "en",
     zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -92,6 +116,7 @@ export default function Dashboard() {
     if (lock.current) return;
     lock.current = true;
     setBusy(true);
+    const generation = nativeGeneration.current;
     try {
       if (mode) {
         active.current = null;
@@ -102,14 +127,17 @@ export default function Dashboard() {
             ? require("./mock").mockProvider()
             : nativeProvider();
         const g = await p.connect();
+        if (generation !== nativeGeneration.current) return;
         if (!g.length) throw Error("permission");
         active.current = session("local-preview", p);
         setProvider(p.name);
       }
       const next = await active.current.sync("local-preview");
+      if (generation !== nativeGeneration.current) return;
       setData(next);
       setStatus(next.rows.length ? "connected" : "empty");
     } catch (e) {
+      if (generation !== nativeGeneration.current) return;
       setData(active.current?.snapshot() ?? empty);
       setStatus(
         ["permission", "unavailable"].includes(e.message)
@@ -136,9 +164,9 @@ export default function Dashboard() {
     failed: tx("Sync failed. Try again.", "تعذرت المزامنة. حاول مجددًا."),
   };
   const latest = (type) =>
-    data.rows
+    visible.rows
       .filter((r) => r.type === type)
-      .sort((a, b) => b.end.localeCompare(a.end))[0];
+      .sort((a, b) => Date.parse(b.end) - Date.parse(a.end))[0];
   return (
     <ScrollView
       style={{ backgroundColor: "#f4faf8" }}
@@ -146,6 +174,35 @@ export default function Dashboard() {
     >
       {button(ar ? "English" : "العربية", () => language(!ar))}
       {label(tx("Health overview", "نظرة على صحتك"), styles.title)}
+      <ServerPanel
+        ar={ar}
+        snapshot={data}
+        provider={provider}
+        zone={zone}
+        nativeStatus={status}
+        onAccount={resetAccount}
+        onOverview={showServer}
+        onDisconnect={resetProvider}
+      />
+      {server &&
+        label(
+          tx(
+            "Showing saved server observations",
+            "عرض القراءات المحفوظة على الخادم",
+          ),
+        )}
+      {server &&
+        server.overview.connections.map((connection) => (
+          <View key={connection.provider}>
+            {label(
+              connection.provider +
+                " · " +
+                (connection.active
+                  ? tx("Connected", "متصل")
+                  : tx("Consent withdrawn", "الموافقة مسحوبة")),
+            )}
+          </View>
+        ))}
       {label(
         provider === "Demo"
           ? tx("Development data · Demo", "بيانات تطوير تجريبية")
@@ -156,8 +213,8 @@ export default function Dashboard() {
       {label(
         tx("Last sync", "آخر مزامنة") +
           " · " +
-          (data.syncedAt
-            ? new Date(data.syncedAt).toLocaleString(locale)
+          (visible.syncedAt
+            ? new Date(visible.syncedAt).toLocaleString(locale)
             : "—"),
       )}
       {button(
@@ -172,6 +229,7 @@ export default function Dashboard() {
         busy,
       )}
       {__DEV__ &&
+        !server &&
         !provider &&
         button(
           tx("Preview development data", "عرض بيانات تجريبية"),
@@ -179,6 +237,7 @@ export default function Dashboard() {
           busy,
         )}
       {provider &&
+        !server &&
         button(
           tx("Disconnect and clear", "قطع الاتصال ومسح البيانات"),
           () => {
@@ -197,16 +256,21 @@ export default function Dashboard() {
           "energy",
           "activity",
         ].includes(type);
-        const agg = daily ? total(data.rows, type, today, zone) : null;
+        const agg = daily
+          ? server
+            ? server.overview.dailyTotals.find((item) => item.type === type)
+                ?.total
+            : total(visible.rows, type, today, zone)
+          : null;
         const matching =
           type === "sleep"
-            ? sleepIntervals(data.rows, today, zone)
-            : data.rows.filter((x) => x.type === type);
+            ? sleepIntervals(visible.rows, today, zone)
+            : visible.rows.filter((x) => x.type === type);
         const r = type === "sleep" ? matching.at(-1) : latest(type),
           v = daily
             ? agg.value
             : type === "sleep"
-              ? nightSleep(data.rows, today, zone)
+              ? nightSleep(visible.rows, today, zone)
               : r?.value;
         const sources = daily
           ? [
@@ -237,11 +301,11 @@ export default function Dashboard() {
                   ? tx("Walking and running combined", "المشي والجري معًا")
                   : tx("All recorded movement", "إجمالي الحركة المسجلة"),
               )}
-            {agg?.skipped > 0 &&
+            {(agg?.skipped > 0 || agg?.partial) &&
               label(
                 tx(
-                  "Partial total · overlapping or cross-day samples",
-                  "مجموع جزئي · سجلات متداخلة أو ممتدة بين يومين",
+                  "Partial total · recorded intervals only",
+                  "مجموع جزئي · الفترات المسجّلة فقط",
                 ),
               )}
           </View>
@@ -252,11 +316,26 @@ export default function Dashboard() {
           tx("Steps · last seven days", "الخطوات خلال آخر سبعة أيام"),
           styles.bold,
         )}
-        {daysEnding(today).map((d) => (
+        {daysEnding(today).map((d, index) => (
           <View key={d}>
-            {label(d + "   " + fmt(total(data.rows, "steps", d, zone).value))}
+            {label(
+              d +
+                "   " +
+                fmt(
+                  server
+                    ? server.overview.steps[index].value
+                    : total(visible.rows, "steps", d, zone).value,
+                ),
+            )}
           </View>
         ))}
+        {server &&
+          label(
+            tx(
+              "Observed intervals only · daily coverage may be incomplete",
+              "الفترات المسجّلة فقط · تغطية اليوم قد تكون ناقصة",
+            ),
+          )}
       </View>
       {label(
         tx(

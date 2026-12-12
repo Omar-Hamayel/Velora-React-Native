@@ -111,7 +111,12 @@ export function session(owner, provider) {
         syncedAt = end;
         cursor = change?.token ?? null;
         previousScope = scope;
-        return { rows: [...rows], syncedAt };
+        return {
+          rows: [...rows],
+          syncedAt,
+          windowStart: floor,
+          grantedTypes: grants,
+        };
       } finally {
         busy = false;
       }
@@ -191,7 +196,7 @@ export function sleepIntervals(rows, day, zone) {
         clock(r.start) >= previous + "T18:00" &&
         clock(r.end) <= day + "T12:00",
     )
-    .sort((a, b) => a.start.localeCompare(b.start));
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
 export function nightSleep(rows, day, zone) {
   const pieces = sleepIntervals(rows, day, zone);

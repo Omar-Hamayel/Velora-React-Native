@@ -1,0 +1,346 @@
+import { units } from "./core";
+
+const root = "/api/prototype/v1/wearables";
+const providerCodes = {
+  "Apple Health": "healthkit",
+  "Health Connect": "health_connect",
+};
+export const providerCode = (name) => providerCodes[name];
+const semantic = (row) =>
+  JSON.stringify({
+    ...row,
+    start: new Date(row.start).toISOString(),
+    end: new Date(row.end).toISOString(),
+    syncedAt: null,
+    sourceModifiedAt: row.sourceModifiedAt
+      ? new Date(row.sourceModifiedAt).toISOString()
+      : null,
+  });
+const identity = (row) => JSON.stringify([row.source, row.type, row.id]);
+
+// Explicit projection prevents UI-only, account and raw native fields from crossing the boundary.
+export function uploadRecord(row) {
+  if (
+    !units[row.type] ||
+    !row.externalId ||
+    !row.source ||
+    /^(demo|mock)/i.test(row.source)
+  )
+    throw Error("mock_or_invalid_record");
+  const result = {};
+  for (const name of [
+    "id",
+    "externalId",
+    "source",
+    "type",
+    "value",
+    "unit",
+    "start",
+    "end",
+    "syncedAt",
+    "sourceModifiedAt",
+    "device",
+    "pairId",
+    "context",
+    "recordingMethod",
+    "mealRelation",
+  ]) {
+    result[name] = row[name] ?? null;
+  }
+  result.exercise = row.exercise
+    ? {
+        activityCode: row.exercise.activityCode ?? null,
+        sessionId: row.exercise.sessionId ?? null,
+      }
+    : null;
+  result.sleep = row.sleep
+    ? { stage: row.sleep.stage ?? null, sessionId: row.sleep.sessionId ?? null }
+    : null;
+  return result;
+}
+
+export function syncClient(
+  baseUrl,
+  {
+    fetcher = fetch,
+    uuid = () => globalThis.crypto.randomUUID(),
+    timeoutMs = 15000,
+  } = {},
+) {
+  const parsed = new URL(baseUrl);
+  if (
+    !["http:", "https:"].includes(parsed.protocol) ||
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash
+  )
+    throw Error("server_url");
+  const base = baseUrl.replace(/\/$/, "");
+  let current = null;
+  let generation = 0;
+  const revocations = new Map();
+  const check = (scope) => {
+    if (scope !== current || scope.generation !== generation)
+      throw Error("account_changed");
+  };
+  async function request(scope, path, method = "GET", body) {
+    check(scope);
+    const controller = new AbortController();
+    const cancel = () => controller.abort();
+    scope.abort.signal.addEventListener("abort", cancel);
+    const timer = setTimeout(cancel, timeoutMs);
+    try {
+      const response = await fetcher(base + root + path, {
+        method,
+        signal: controller.signal,
+        headers: {
+          Authorization: "Bearer " + scope.token,
+          "Content-Type": "application/json",
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      check(scope);
+      const data = await response.json();
+      check(scope);
+      if (!response.ok) {
+        const error = Error(data.code ?? "server_error");
+        error.status = response.status;
+        throw error;
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+      scope.abort.signal.removeEventListener("abort", cancel);
+    }
+  }
+  function clear() {
+    generation++;
+    current?.abort.abort();
+    current = null;
+  }
+  async function drain(scope) {
+    check(scope);
+    const revoked = revocations.get(scope.owner) ?? new Set();
+    for (const provider of revoked) {
+      try {
+        await request(scope, "/connections/" + provider, "DELETE");
+      } catch (error) {
+        if (error.status !== 404) throw error;
+      }
+      revoked.delete(provider);
+    }
+    while (scope.pending.length) {
+      const batch = scope.pending[0];
+      const receipt = await request(scope, "/batches", "POST", batch);
+      if (
+        receipt.batchId !== batch.batchId ||
+        receipt.provider !== batch.provider ||
+        receipt.consentId !== batch.consentId ||
+        !Number.isSafeInteger(receipt.cursor) ||
+        receipt.cursor !== batch.expectedCursor + 1
+      )
+        throw Error("invalid_acknowledgement");
+      scope.pending.shift();
+      scope.lastReceipt = receipt;
+    }
+  }
+  async function exclusive(action) {
+    const scope = current;
+    if (!scope) throw Error("authentication_required");
+    if (scope.busy) throw Error("sync_busy");
+    scope.busy = true;
+    try {
+      return await action(scope);
+    } finally {
+      scope.busy = false;
+    }
+  }
+  return {
+    async signIn(token) {
+      clear();
+      const scope = {
+        generation,
+        token: token.trim(),
+        abort: new AbortController(),
+        pending: [],
+        busy: false,
+        owner: null,
+      };
+      current = scope;
+      try {
+        const session = await request(scope, "/session");
+        if (!session.userId || typeof session.userId !== "string")
+          throw Error("invalid_identity");
+        scope.owner = session.userId;
+        return session.userId;
+      } catch (error) {
+        if (scope === current) clear();
+        throw error;
+      }
+    },
+    signOut: clear,
+    status() {
+      return {
+        owner: current?.owner ?? null,
+        pending: current?.pending.length ?? 0,
+        pendingRevocations: current
+          ? (revocations.get(current.owner)?.size ?? 0)
+          : 0,
+        lastReceipt: current?.lastReceipt ?? null,
+      };
+    },
+    retry() {
+      return exclusive(drain);
+    },
+    authorize(providerName, grants) {
+      return exclusive(async (scope) => {
+        const provider = providerCode(providerName);
+        if (!provider || !scope.owner || !grants?.length)
+          throw Error("consent_required");
+        await drain(scope);
+        return request(scope, "/connections/" + provider, "PUT", {
+          consentVersion: "rec09b-preview-v1",
+          grantedTypes: grants,
+        });
+      });
+    },
+    async refresh(zone) {
+      const scope = current;
+      if (!scope?.owner) throw Error("authentication_required");
+      const overview = await request(
+        scope,
+        "/dashboard?zone=" + encodeURIComponent(zone),
+      );
+      const history = await request(
+        scope,
+        "/history?days=30&zone=" + encodeURIComponent(zone),
+      );
+      if (
+        !Array.isArray(history) ||
+        !Array.isArray(overview.connections) ||
+        !Array.isArray(overview.steps)
+      )
+        throw Error("invalid_server_response");
+      return { overview, history };
+    },
+    upload(snapshot, providerName, grants, zone) {
+      return exclusive(async (scope) => {
+        const provider = providerCode(providerName);
+        if (!provider) throw Error("mock_or_invalid_provider");
+        if (!scope.owner) throw Error("authentication_required");
+        const records = snapshot.rows.map(uploadRecord);
+        if (!snapshot.windowStart || !snapshot.syncedAt)
+          throw Error("snapshot_window_required");
+        // Retry the exact unacknowledged payload before building any new batch.
+        // Narrowed native grants invalidate pending payloads containing revoked types.
+        scope.pending = scope.pending.filter(
+          (batch) =>
+            batch.provider !== provider ||
+            [...batch.records, ...batch.deletions].every((row) =>
+              grants.includes(row.type),
+            ),
+        );
+        await drain(scope);
+        const connections = await request(scope, "/connections");
+        let connection = connections.find((item) => item.provider === provider);
+        if (!connection?.active) throw Error("consent_required");
+        if (grants.some((type) => !connection.grantedTypes.includes(type)))
+          throw Error("consent_scope_changed");
+        if (grants.length !== connection.grantedTypes.length)
+          connection = await request(scope, "/connections/" + provider, "PUT", {
+            consentVersion: "rec09b-preview-v1",
+            grantedTypes: grants,
+          });
+        const previous = await request(
+          scope,
+          "/history?days=30&zone=" + encodeURIComponent(zone),
+        );
+        const old = new Map(
+          previous
+            .filter((x) => x.provider === provider)
+            .map((x) => [identity(x.record), x.record]),
+        );
+        const live = new Set(records.map(identity));
+        let changes = records.filter(
+          (row) =>
+            !old.has(identity(row)) ||
+            semantic(uploadRecord(old.get(identity(row)))) !== semantic(row),
+        );
+        const pairKey = (row) => JSON.stringify([row.source, row.pairId]);
+        const changedPairs = new Set(
+          changes.filter((row) => row.pairId).map(pairKey),
+        );
+        changes = records.filter(
+          (row) =>
+            changes.includes(row) ||
+            (row.pairId && changedPairs.has(pairKey(row))),
+        );
+        const deletions = [...old.values()]
+          .filter(
+            (row) =>
+              grants.includes(row.type) &&
+              Date.parse(row.end) >= Date.parse(snapshot.windowStart) &&
+              Date.parse(row.end) <= Date.parse(snapshot.syncedAt) &&
+              !live.has(identity(row)),
+          )
+          .map((row) => ({
+            source: row.source,
+            type: row.type,
+            id: row.id,
+            deletedAt: snapshot.syncedAt,
+          }));
+        const grouped = new Map();
+        for (const record of changes) {
+          const key = record.pairId
+            ? "pair" + pairKey(record)
+            : identity(record);
+          const group = grouped.get(key) ?? [];
+          group.push({ record });
+          grouped.set(key, group);
+        }
+        const groups = [
+          ...grouped.values(),
+          ...deletions.map((deletion) => [{ deletion }]),
+        ];
+        const chunks = [];
+        let chunk = [];
+        for (const group of groups) {
+          if (chunk.length + group.length > 500) {
+            chunks.push(chunk);
+            chunk = [];
+          }
+          chunk.push(...group);
+        }
+        if (chunk.length) chunks.push(chunk);
+        let cursor = connection.cursor;
+        for (const chunk of chunks) {
+          scope.pending.push({
+            batchId: uuid(),
+            provider,
+            consentId: connection.consentId,
+            expectedCursor: cursor++,
+            zone,
+            records: chunk.filter((x) => x.record).map((x) => x.record),
+            deletions: chunk.filter((x) => x.deletion).map((x) => x.deletion),
+          });
+        }
+        await drain(scope);
+        return scope.lastReceipt ?? null;
+      });
+    },
+    disconnect(providerName) {
+      return exclusive(async (scope) => {
+        const provider = providerCode(providerName);
+        if (!provider || !scope.owner) throw Error("authentication_required");
+        scope.pending = scope.pending.filter(
+          (batch) => batch.provider !== provider,
+        );
+        const pending = revocations.get(scope.owner) ?? new Set();
+        pending.add(provider);
+        revocations.set(scope.owner, pending);
+        await drain(scope);
+      });
+    },
+  };
+}

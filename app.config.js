@@ -39,6 +39,15 @@ module.exports = ({ config }) =>
           ],
           "react-native-health-connect",
           "expo-dev-client",
-          ["expo-build-properties", { android: { minSdkVersion: 28 } }],
+          [
+            "expo-build-properties",
+            {
+              android: {
+                minSdkVersion: 28,
+                usesCleartextTraffic:
+                  process.env.EXPO_PUBLIC_WEARABLE_ALLOW_HTTP === "1",
+              },
+            },
+          ],
         ],
       };

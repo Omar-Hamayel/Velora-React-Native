@@ -81,7 +81,11 @@ export function androidProvider(api) {
               externalId: r.metadata.id,
               source: r.metadata.dataOrigin,
               device: r.metadata.device?.model ?? null,
-              recordingMethod: r.metadata.recordingMethod,
+              recordingMethod:
+                ["unknown", "actively_recorded", "automatic", "manual"][
+                  r.metadata.recordingMethod ?? 0
+                ] ?? "unknown",
+              sourceModifiedAt: r.metadata.lastModifiedTime,
             };
             const put = (type, value, extra = {}) =>
               out.push({ ...base, type, value, unit: units[type], ...extra });
@@ -105,12 +109,23 @@ export function androidProvider(api) {
                 break;
               case "BloodGlucose":
                 put("glucose", r.level.inMilligramsPerDeciliter, {
-                  relationToMeal: r.relationToMeal,
+                  mealRelation:
+                    [
+                      "unknown",
+                      "general",
+                      "fasting",
+                      "before_meal",
+                      "after_meal",
+                    ][r.relationToMeal ?? 0] ?? "unknown",
                 });
                 break;
               case "BloodPressure":
-                put("systolic", r.systolic.inMillimetersOfMercury);
-                put("diastolic", r.diastolic.inMillimetersOfMercury);
+                put("systolic", r.systolic.inMillimetersOfMercury, {
+                  pairId: base.externalId,
+                });
+                put("diastolic", r.diastolic.inMillimetersOfMercury, {
+                  pairId: base.externalId,
+                });
                 break;
               case "RestingHeartRate":
                 put("resting", r.beatsPerMinute);
@@ -126,6 +141,10 @@ export function androidProvider(api) {
               case "ExerciseSession":
                 put("workout", (Date.parse(end) - Date.parse(start)) / 60000, {
                   exerciseType: r.exerciseType,
+                  exercise: {
+                    activityCode: String(r.exerciseType),
+                    sessionId: base.externalId,
+                  },
                 });
                 for (const s of r.segments ?? []) {
                   const known = Object.entries(
@@ -144,6 +163,10 @@ export function androidProvider(api) {
                         end: s.endTime,
                         id: base.id + "@" + s.startTime,
                         segment: s.segmentType,
+                        exercise: {
+                          activityCode: String(s.segmentType),
+                          sessionId: base.externalId,
+                        },
                       },
                     );
                 }
@@ -152,6 +175,7 @@ export function androidProvider(api) {
                 put(
                   "sleepSession",
                   (Date.parse(end) - Date.parse(start)) / 60000,
+                  { sleep: { stage: null, sessionId: base.externalId } },
                 );
                 for (const s of r.stages ?? [])
                   if ([2, 4, 5, 6].includes(s.stage))
@@ -163,6 +187,10 @@ export function androidProvider(api) {
                         end: s.endTime,
                         id: base.id + "@" + s.startTime,
                         stage: s.stage,
+                        sleep: {
+                          stage: String(s.stage),
+                          sessionId: base.externalId,
+                        },
                       },
                     );
                 break;
@@ -239,6 +267,8 @@ export function appleProvider(api) {
           id: r.uuid,
           externalId: r.uuid,
           source: r.sourceRevision.source.bundleIdentifier,
+          recordingMethod:
+            r.metadata?.HKWasUserEntered === true ? "manual" : "unknown",
           device: r.device?.model ?? r.sourceRevision.productType ?? null,
           start: r.startDate,
           end: r.endDate,
@@ -259,13 +289,23 @@ export function appleProvider(api) {
       }
       for (const r of await api.queryCategorySamples(sleep, opts)) {
         const duration = (+r.endDate - +r.startDate) / 60000;
-        if (r.value === 0) put("sleepSession", r, duration);
+        if (r.value === 0)
+          put("sleepSession", r, duration, {
+            sleep: { stage: "in_bed", sessionId: r.uuid },
+          });
         if ([1, 3, 4, 5].includes(r.value))
-          put("sleep", r, duration, { stage: r.value });
+          put("sleep", r, duration, {
+            stage: r.value,
+            sleep: { stage: String(r.value), sessionId: null },
+          });
       }
       for (const r of await api.queryWorkoutSamples(opts)) {
         put("workout", r, r.duration.quantity / 60, {
           exerciseType: r.workoutActivityType,
+          exercise: {
+            activityCode: String(r.workoutActivityType),
+            sessionId: r.uuid,
+          },
         });
         if (r.workoutActivityType === 52 && r.totalDistance?.unit === "meters")
           put("walking", r, r.totalDistance.quantity, {

@@ -1,0 +1,9 @@
+{
+  "build": {
+    "wearable-preview": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": { "EXPO_PUBLIC_WEARABLE_PREVIEW": "1" }
+    }
+  }
+}

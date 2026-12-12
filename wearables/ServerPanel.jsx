@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Text, TextInput, View, Pressable } from "react-native";
 import * as Crypto from "expo-crypto";
 import { syncClient, providerCode } from "./sync";
+import { secureQueue } from "./secureQueue";
 
 export default function ServerPanel({
   ar,
@@ -41,10 +42,26 @@ export default function ServerPanel({
       "تعذرت مزامنة الخادم. الرفع بانتظار إعادة المحاولة عند الاتصال.",
     ),
     signed_out: tx(
-      "Signed out. Local upload data cleared.",
-      "تم تسجيل الخروج ومسح بيانات الرفع المحلية.",
+      "Signed out. Saved uploads remain scoped to this account.",
+      "تم تسجيل الخروج. تبقى دفعات الرفع المحفوظة مرتبطة بهذا الحساب.",
     ),
     revoked: tx("Server consent withdrawn", "تم سحب موافقة الخادم"),
+    auth: tx(
+      "Sign in again. Saved pending operations are preserved.",
+      "سجّل الدخول مجددًا. العمليات المحفوظة بانتظارك.",
+    ),
+    blocked: tx(
+      "Synchronization needs review. Pending operations are preserved.",
+      "تحتاج المزامنة إلى مراجعة. العمليات المعلّقة محفوظة.",
+    ),
+    storage: tx(
+      "Saved queue unavailable. Keep app data and retry.",
+      "تعذر فتح الطابور المحفوظ. احتفظ ببيانات التطبيق وحاول مجددًا.",
+    ),
+    native: tx(
+      "Read the health provider before resuming saved uploads.",
+      "اقرأ مصدر الصحة قبل استئناف الدفعات المحفوظة.",
+    ),
   };
   function update() {
     setState(client.current?.status() ?? { pending: 0, pendingRevocations: 0 });
@@ -55,8 +72,25 @@ export default function ServerPanel({
     setBusy(true);
     try {
       await action();
-    } catch {
-      setMessage("offline");
+    } catch (error) {
+      setMessage(
+        error.message.startsWith("queue_")
+          ? "storage"
+          : ["unauthorized", "authentication_required"].includes(error.message)
+            ? "auth"
+            : error.message === "native_read_required"
+              ? "native"
+              : [
+                    "consent_changed",
+                    "consent_scope_changed",
+                    "record_revision_conflict",
+                    "cursor_conflict",
+                    "batch_id_collision",
+                    "invalid_acknowledgement",
+                  ].includes(error.message)
+                ? "blocked"
+                : "offline",
+      );
     } finally {
       update();
       work.current = false;
@@ -174,7 +208,10 @@ export default function ServerPanel({
             async () => {
               client.current?.signOut();
               if (!client.current || clientUrl.current !== url) {
-                client.current = syncClient(url, { uuid: Crypto.randomUUID });
+                client.current = syncClient(url, {
+                  uuid: Crypto.randomUUID,
+                  storage: secureQueue,
+                });
                 clientUrl.current = url;
               }
               const subject = await client.current.signIn(token);
@@ -183,7 +220,7 @@ export default function ServerPanel({
               onAccount();
               setMessage("connected");
               setEnabled(false);
-              await client.current.retry();
+              await client.current.retry({ withdrawalsOnly: true });
               await refresh();
             },
           )}
@@ -203,6 +240,20 @@ export default function ServerPanel({
             {tx("Pending consent withdrawals", "طلبات سحب الموافقة المعلّقة") +
               " · " +
               state.pendingRevocations}
+          </Text>
+          <Text style={textStyle}>
+            {tx("Synchronization state", "حالة المزامنة") +
+              " · " +
+              ({
+                idle: tx("Ready", "جاهز"),
+                upload_pending: tx("Upload pending", "رفع معلّق"),
+                withdrawal_pending: tx(
+                  "Withdrawal pending",
+                  "سحب موافقة معلّق",
+                ),
+                blocked: tx("Needs review", "تحتاج مراجعة"),
+                acknowledged: tx("Upload acknowledged", "تم تأكيد الرفع"),
+              }[state.phase] ?? "—")}
           </Text>
           {providerCode(provider) &&
             snapshot.grantedTypes?.length > 0 &&
@@ -226,7 +277,16 @@ export default function ServerPanel({
               "إعادة الرفع وتحديث بيانات الخادم",
             ),
             async () => {
-              await client.current.retry();
+              if (client.current.status().pending) {
+                if (!providerCode(provider) || !snapshot.windowStart)
+                  throw Error("native_read_required");
+                await client.current.upload(
+                  snapshot,
+                  provider,
+                  snapshot.grantedTypes,
+                  zone,
+                );
+              } else await client.current.retry();
               await refresh();
               setMessage("synced");
             },
@@ -265,8 +325,12 @@ export default function ServerPanel({
       )}
       <Text style={textStyle}>
         {tx(
-          "Uploads are kept in memory until acknowledged. Reopening requires reading the provider again. Development demo records stay on-device.",
-          "تبقى دفعات الرفع في الذاكرة حتى تأكيد استلامها. بعد إعادة فتح المعاينة يلزم قراءة المصدر مجددًا. البيانات التجريبية تبقى على الجهاز.",
+          secureQueue.persistent
+            ? "Pending uploads are encrypted on this device and restored for the verified account. Read the health provider before resuming. Demo records stay on-device."
+            : "Web preview queue is memory-only. Native development builds store pending uploads encrypted. Demo records stay on-device.",
+          secureQueue.persistent
+            ? "تُشفّر دفعات الرفع على هذا الجهاز وتُستعاد للحساب الموثّق. اقرأ مصدر الصحة قبل الاستئناف. البيانات التجريبية تبقى على الجهاز."
+            : "طابور معاينة الويب في الذاكرة فقط. نسخة الهاتف تحفظ الدفعات المعلّقة مشفّرة. البيانات التجريبية تبقى على الجهاز.",
         )}
       </Text>
     </View>

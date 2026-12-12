@@ -12,6 +12,11 @@ const { resolve, join } = require("node:path");
   await new Promise((done) => socket.close(done));
   const base = "http://127.0.0.1:" + port;
   const secret = randomBytes(48).toString("hex");
+  const sql = process.argv.includes("--sqlserver");
+  const database = sql ? {
+    Wearables__Provider: "sqlserver",
+    Wearables__SqlConnection: "Server=(localdb)\\VeLoraWearablesQA;Database=VeloraWearablesQA_browser_" + randomUUID().replaceAll("-", "") + ";Integrated Security=true;Encrypt=false;TrustServerCertificate=false"
+  } : { Wearables__Provider: "sqlite", Wearables__DatabasePath: join(mkdtempSync(join(tmpdir(), "rec09b-browser-")), "staging.db") };
   function token(subject) {
     const header = Buffer.from(
       JSON.stringify({ alg: "HS256", typ: "JWT" }),
@@ -45,10 +50,7 @@ const { resolve, join } = require("node:path");
       env: {
         ...process.env,
         Wearables__JwtKey: secret,
-        Wearables__DatabasePath: join(
-          mkdtempSync(join(tmpdir(), "rec09b-browser-")),
-          "staging.db",
-        ),
+        ...database,
         Wearables__AllowedOrigins__0: "http://127.0.0.1:18941",
         Logging__LogLevel__Default: "Warning",
       },
@@ -149,7 +151,7 @@ const { resolve, join } = require("node:path");
       throw Error("previous-account value leaked");
     if (errors.length) throw Error(errors.join("\n"));
     console.log(
-      "PASS browser authenticated API dashboard: persisted value, Arabic RTL, account switch with missing data",
+      "PASS browser authenticated API dashboard (" + (sql ? "SQL Server" : "SQLite") + "): persisted value, Arabic RTL, account switch with missing data",
     );
   } finally {
     if (browser) await browser.close();

@@ -24,4 +24,7 @@ ios/build/
 *.key
 *.pem
 *.zip
+/.qa/
+/android/
+/ios/
 *.bak

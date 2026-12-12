@@ -6,6 +6,122 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { syncClient, uploadRecord } from "../wearables/sync";
+import { memoryQueueStore } from "../wearables/queueStorage";
+
+it("restores an uncertain committed upload after client recreation", async () => {
+  const storage = memoryQueueStore();
+  const owner = randomUUID();
+  let drop = true;
+  const first = client({
+    storage,
+    fetcher: async (url: string, init: RequestInit) => {
+      const response = await fetch(url, init);
+      if (url.endsWith("/batches") && drop) {
+        drop = false;
+        throw Error("lost acknowledgement");
+      }
+      return response;
+    },
+  });
+  await first.signIn(token(owner));
+  await allow(first);
+  await expect(
+    first.upload(snapshot([row()]), "Health Connect", ["steps"], "UTC"),
+  ).rejects.toThrow();
+  first.signOut();
+  const restarted = client({ storage });
+  await restarted.signIn(token(owner));
+  expect(restarted.status().pending).toBe(1);
+  await restarted.retry();
+  expect((await restarted.refresh("UTC")).history).toHaveLength(1);
+  expect(restarted.status().pending).toBe(0);
+});
+
+it("restores offline consent withdrawal after client recreation", async () => {
+  const storage = memoryQueueStore();
+  const owner = randomUUID();
+  const first = client({
+    storage,
+    fetcher: async (url: string, init: RequestInit) => {
+      if (init.method === "DELETE") throw Error("offline");
+      return fetch(url, init);
+    },
+  });
+  await first.signIn(token(owner));
+  await allow(first);
+  await first.upload(snapshot([row()]), "Health Connect", ["steps"], "UTC");
+  await expect(first.disconnect("Health Connect")).rejects.toThrow();
+  first.signOut();
+  const restarted = client({ storage });
+  await restarted.signIn(token(owner));
+  expect(restarted.status().pendingRevocations).toBe(1);
+  await restarted.retry({ withdrawalsOnly: true });
+  expect((await restarted.refresh("UTC")).history).toEqual([]);
+});
+
+it("recovers a multi-client cursor conflict without dropping either pending operation", async () => {
+  const owner = randomUUID();
+  let advance = true;
+  const other = client();
+  await other.signIn(token(owner));
+  await allow(other);
+  const first = client({
+    fetcher: async (url: string, init: RequestInit) => {
+      if (url.endsWith("/batches") && advance) {
+        advance = false;
+        await other.upload(
+          snapshot([row("other")]),
+          "Health Connect",
+          ["steps"],
+          "UTC",
+        );
+      }
+      return fetch(url, init);
+    },
+  });
+  await first.signIn(token(owner));
+  await first.upload(
+    snapshot([row("first")]),
+    "Health Connect",
+    ["steps"],
+    "UTC",
+  );
+  const result = await first.refresh("UTC");
+  expect(result.history.map((item: any) => item.record.id).sort()).toEqual([
+    "first",
+    "other",
+  ]);
+  expect(first.status().pending).toBe(0);
+  await first.upload(snapshot([]), "Health Connect", ["steps"], "UTC");
+  expect(
+    (await first.refresh("UTC")).history.map((item: any) => item.record.id),
+  ).toEqual(["other"]);
+});
+
+it("preserves unresolved revision conflicts across restart", async () => {
+  const storage = memoryQueueStore();
+  const owner = randomUUID();
+  const initial = row();
+  const first = client({ storage });
+  await first.signIn(token(owner));
+  await allow(first);
+  await first.upload(snapshot([initial]), "Health Connect", ["steps"], "UTC");
+  await expect(
+    first.upload(
+      snapshot([{ ...initial, value: 200 }]),
+      "Health Connect",
+      ["steps"],
+      "UTC",
+    ),
+  ).rejects.toThrow("record_revision_conflict");
+  expect(first.status().phase).toBe("blocked");
+  first.signOut();
+  const restarted = client({ storage });
+  await restarted.signIn(token(owner));
+  expect(restarted.status().pending).toBe(1);
+  expect(restarted.status().error).toBe("record_revision_conflict");
+  expect((await restarted.refresh("UTC")).history[0].record.value).toBe(100);
+});
 
 let processHandle: ChildProcess;
 let base: string;

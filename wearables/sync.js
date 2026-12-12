@@ -1,4 +1,5 @@
 import { units } from "./core";
+import { memoryQueueStore } from "./queueStorage";
 
 const root = "/api/prototype/v1/wearables";
 const providerCodes = {
@@ -65,6 +66,7 @@ export function syncClient(
     fetcher = fetch,
     uuid = () => globalThis.crypto.randomUUID(),
     timeoutMs = 15000,
+    storage = memoryQueueStore(),
   } = {},
 ) {
   const parsed = new URL(baseUrl);
@@ -79,11 +81,30 @@ export function syncClient(
   const base = baseUrl.replace(/\/$/, "");
   let current = null;
   let generation = 0;
-  const revocations = new Map();
   const check = (scope) => {
     if (scope !== current || scope.generation !== generation)
       throw Error("account_changed");
   };
+  async function checkpoint(scope, changes) {
+    check(scope);
+    const state = {
+      version: 1,
+      pending: scope.pending,
+      revocations: scope.revocations,
+      known: scope.known,
+      lastReceipt: scope.lastReceipt ?? null,
+      blocked: scope.blocked ?? null,
+      ...changes,
+    };
+    try {
+      await storage.save(scope.bucket, state);
+    } catch (error) {
+      scope.storageError = error.message;
+      throw error;
+    }
+    check(scope);
+    Object.assign(scope, state, { storageError: null });
+  }
   async function request(scope, path, method = "GET", body) {
     check(scope);
     const controller = new AbortController();
@@ -119,30 +140,72 @@ export function syncClient(
     current?.abort.abort();
     current = null;
   }
-  async function drain(scope) {
+  async function drain(scope, withdrawalsOnly = false) {
     check(scope);
-    const revoked = revocations.get(scope.owner) ?? new Set();
-    for (const provider of revoked) {
+    for (const provider of [...scope.revocations]) {
       try {
         await request(scope, "/connections/" + provider, "DELETE");
       } catch (error) {
         if (error.status !== 404) throw error;
       }
-      revoked.delete(provider);
+      await checkpoint(scope, {
+        revocations: scope.revocations.filter((item) => item !== provider),
+      });
     }
+    if (withdrawalsOnly) return;
+    let cursorRecoveries = 0;
     while (scope.pending.length) {
       const batch = scope.pending[0];
-      const receipt = await request(scope, "/batches", "POST", batch);
+      let receipt;
+      try {
+        receipt = await request(scope, "/batches", "POST", batch);
+      } catch (error) {
+        if (error.message === "cursor_conflict" && cursorRecoveries++ === 0) {
+          const connections = await request(scope, "/connections");
+          const live = connections.find(
+            (item) => item.provider === batch.provider,
+          );
+          if (!live?.active || live.consentId !== batch.consentId) {
+            await checkpoint(scope, { blocked: "consent_changed" });
+            throw Error("consent_changed");
+          }
+          let cursor = live.cursor;
+          await checkpoint(scope, {
+            blocked: null,
+            pending: scope.pending.map((item) =>
+              item.provider === batch.provider
+                ? { ...item, batchId: uuid(), expectedCursor: cursor++ }
+                : item,
+            ),
+          });
+          continue;
+        }
+        if ([401, 409, 422, 403].includes(error.status))
+          await checkpoint(scope, {
+            blocked:
+              error.status === 401 ? "authentication_required" : error.message,
+          });
+        throw error;
+      }
       if (
         receipt.batchId !== batch.batchId ||
         receipt.provider !== batch.provider ||
         receipt.consentId !== batch.consentId ||
         !Number.isSafeInteger(receipt.cursor) ||
         receipt.cursor !== batch.expectedCursor + 1
-      )
+      ) {
+        await checkpoint(scope, { blocked: "invalid_acknowledgement" });
         throw Error("invalid_acknowledgement");
-      scope.pending.shift();
-      scope.lastReceipt = receipt;
+      }
+      const known = new Set(scope.known[batch.provider] ?? []);
+      for (const row of batch.records) known.add(identity(row));
+      for (const row of batch.deletions) known.delete(identity(row));
+      await checkpoint(scope, {
+        pending: scope.pending.slice(1),
+        lastReceipt: receipt,
+        blocked: null,
+        known: { ...scope.known, [batch.provider]: [...known] },
+      });
     }
   }
   async function exclusive(action) {
@@ -164,6 +227,8 @@ export function syncClient(
         token: token.trim(),
         abort: new AbortController(),
         pending: [],
+        revocations: [],
+        known: {},
         busy: false,
         owner: null,
       };
@@ -173,6 +238,24 @@ export function syncClient(
         if (!session.userId || typeof session.userId !== "string")
           throw Error("invalid_identity");
         scope.owner = session.userId;
+        scope.bucket = JSON.stringify([base, scope.owner]);
+        const restored = await storage.load(scope.bucket);
+        check(scope);
+        if (restored) {
+          if (
+            restored.version !== 1 ||
+            !Array.isArray(restored.pending) ||
+            !Array.isArray(restored.revocations)
+          )
+            throw Error("queue_invalid_data");
+          Object.assign(scope, {
+            pending: restored.pending,
+            revocations: restored.revocations,
+            known: restored.known ?? {},
+            blocked: restored.blocked ?? null,
+            lastReceipt: restored.lastReceipt ?? null,
+          });
+        }
         return session.userId;
       } catch (error) {
         if (scope === current) clear();
@@ -184,20 +267,42 @@ export function syncClient(
       return {
         owner: current?.owner ?? null,
         pending: current?.pending.length ?? 0,
-        pendingRevocations: current
-          ? (revocations.get(current.owner)?.size ?? 0)
-          : 0,
+        pendingRevocations: current?.revocations.length ?? 0,
+        durable: storage.persistent,
+        error: current?.storageError ?? current?.blocked ?? null,
+        phase:
+          current?.storageError || current?.blocked
+            ? "blocked"
+            : current?.revocations.length
+              ? "withdrawal_pending"
+              : current?.pending.length
+                ? "upload_pending"
+                : current?.lastReceipt
+                  ? "acknowledged"
+                  : "idle",
         lastReceipt: current?.lastReceipt ?? null,
       };
     },
-    retry() {
-      return exclusive(drain);
+    retry({ withdrawalsOnly = false } = {}) {
+      return exclusive((scope) => drain(scope, withdrawalsOnly));
     },
     authorize(providerName, grants) {
       return exclusive(async (scope) => {
         const provider = providerCode(providerName);
         if (!provider || !scope.owner || !grants?.length)
           throw Error("consent_required");
+        if (
+          scope.pending.some(
+            (batch) =>
+              batch.provider === provider &&
+              [...batch.records, ...batch.deletions].some(
+                (row) => !grants.includes(row.type),
+              ),
+          )
+        ) {
+          await checkpoint(scope, { blocked: "consent_scope_changed" });
+          throw Error("consent_scope_changed");
+        }
         await drain(scope);
         return request(scope, "/connections/" + provider, "PUT", {
           consentVersion: "rec09b-preview-v1",
@@ -234,13 +339,18 @@ export function syncClient(
           throw Error("snapshot_window_required");
         // Retry the exact unacknowledged payload before building any new batch.
         // Narrowed native grants invalidate pending payloads containing revoked types.
-        scope.pending = scope.pending.filter(
-          (batch) =>
-            batch.provider !== provider ||
-            [...batch.records, ...batch.deletions].every((row) =>
-              grants.includes(row.type),
-            ),
-        );
+        if (
+          scope.pending.some(
+            (batch) =>
+              batch.provider === provider &&
+              [...batch.records, ...batch.deletions].some(
+                (row) => !grants.includes(row.type),
+              ),
+          )
+        ) {
+          await checkpoint(scope, { blocked: "consent_scope_changed" });
+          throw Error("consent_scope_changed");
+        }
         await drain(scope);
         const connections = await request(scope, "/connections");
         let connection = connections.find((item) => item.provider === provider);
@@ -262,6 +372,11 @@ export function syncClient(
             .map((x) => [identity(x.record), x.record]),
         );
         const live = new Set(records.map(identity));
+        const known = new Set(scope.known[provider] ?? []);
+        // Only reconcile absence for records observed by this installation/account.
+        // Another phone's provider records cannot become inferred deletions here.
+        for (const row of records)
+          if (old.has(identity(row))) known.add(identity(row));
         let changes = records.filter(
           (row) =>
             !old.has(identity(row)) ||
@@ -280,6 +395,7 @@ export function syncClient(
           .filter(
             (row) =>
               grants.includes(row.type) &&
+              known.has(identity(row)) &&
               Date.parse(row.end) >= Date.parse(snapshot.windowStart) &&
               Date.parse(row.end) <= Date.parse(snapshot.syncedAt) &&
               !live.has(identity(row)),
@@ -314,8 +430,9 @@ export function syncClient(
         }
         if (chunk.length) chunks.push(chunk);
         let cursor = connection.cursor;
+        const pending = [...scope.pending];
         for (const chunk of chunks) {
-          scope.pending.push({
+          pending.push({
             batchId: uuid(),
             provider,
             consentId: connection.consentId,
@@ -325,6 +442,19 @@ export function syncClient(
             deletions: chunk.filter((x) => x.deletion).map((x) => x.deletion),
           });
         }
+        await checkpoint(scope, {
+          pending,
+          known: {
+            ...scope.known,
+            [provider]: [...known].filter(
+              (key) =>
+                live.has(key) ||
+                (old.has(key) &&
+                  Date.parse(old.get(key).end) >=
+                    Date.parse(snapshot.windowStart)),
+            ),
+          },
+        });
         await drain(scope);
         return scope.lastReceipt ?? null;
       });
@@ -333,12 +463,15 @@ export function syncClient(
       return exclusive(async (scope) => {
         const provider = providerCode(providerName);
         if (!provider || !scope.owner) throw Error("authentication_required");
+        // Retain the withdrawal intent in RAM even if the credential store is locked.
+        // No health upload may run ahead of a requested provider withdrawal.
         scope.pending = scope.pending.filter(
           (batch) => batch.provider !== provider,
         );
-        const pending = revocations.get(scope.owner) ?? new Set();
-        pending.add(provider);
-        revocations.set(scope.owner, pending);
+        scope.revocations = [...new Set([...scope.revocations, provider])];
+        scope.known = { ...scope.known, [provider]: [] };
+        scope.blocked = null;
+        await checkpoint(scope, {});
         await drain(scope);
       });
     },

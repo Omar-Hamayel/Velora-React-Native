@@ -39,6 +39,7 @@ module.exports = ({ config }) =>
           ],
           "react-native-health-connect",
           "expo-dev-client",
+          "expo-secure-store",
           [
             "expo-build-properties",
             {

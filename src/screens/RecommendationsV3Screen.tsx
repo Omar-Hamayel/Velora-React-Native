@@ -18,7 +18,7 @@ import EducationSection from "../v3/EducationSection";
 import PlanView from "../v3/PlanView";
 import ResearchView from "../v3/ResearchView";
 import { situationLine } from "../v3/plan";
-import { categoryMessageKey, dataRequestLabel, fittRows, itemDescription, itemName, precautions, reasons, type Lang } from "../v3/display";
+import { categoryMessageKey, dataRequestLabel, directTodaySafety, fittRows, itemDescription, itemName, precautions, reasons, stopCriteria, type Lang } from "../v3/display";
 import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
 
 const ICON: Record<Category, keyof typeof Ionicons.glyphMap> = {
@@ -28,6 +28,7 @@ function ItemCard({ item, lang, onFeedback }: { item: RecommendationItem; lang: 
   const [sent, setSent] = useState<string | null>(null);
   const why = reasons(item, lang);
   const care = precautions(item, lang);
+  const stops = stopCriteria(item, lang);
   const fitt = fittRows(item).filter(r => !r.pending);
   const pendingFitt = fittRows(item).some(r => r.pending);
   const send = async (a: FeedbackAction, rating?: number) => { await onFeedback(a, rating); setSent(a); };
@@ -41,6 +42,7 @@ function ItemCard({ item, lang, onFeedback }: { item: RecommendationItem; lang: 
         {fitt.map(r => <Text key={r.key} style={s.text}>{translate(`v3.fitt.${r.key}`)}: {r.value}</Text>)}</>}
       {item.category === "exercise" && pendingFitt && <Text style={s.muted}>{translate("v3.fitt.pending")}</Text>}
       {care.length > 0 && <><Text style={s.label}>{translate("v3.precautions")}</Text>{care.map((r, i) => <Text key={i} style={s.text}>• {r}</Text>)}</>}
+      {stops.length > 0 && <><Text style={s.label}>{translate("v3.plan.stopCriteria")}</Text>{stops.map((r, i) => <Text key={i} style={s.text}>• {r}</Text>)}</>}
       {(item.missing_information ?? []).length > 0 && <><Text style={s.label}>{translate("v3.missingTitle")}</Text>
         {item.missing_information!.map((m, i) => <Text key={i} style={s.muted}>• {translate(dataRequestLabel(m).key, { defaultValue: m })}</Text>)}</>}
       <Text style={[s.muted, { fontSize: 11 }]}>{translate("v3.scoreMeaning")}</Text>
@@ -89,6 +91,7 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
 
   const current = category === "plan" ? undefined : data?.categories[category];
   const message = categoryMessageKey(current);
+  const today = category === "exercise" ? directTodaySafety(data, lang) : null;
   return (
     <LocalizedView style={s.screen}>
       <Header title={translate("v3.title")} onBack={onBack} />
@@ -103,12 +106,19 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
         {error && <ErrorBanner message={error} />}
         {research && category !== "plan" && <ResearchView key={category} category={category} lang={lang} />}
         {!loading && category === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} />}
+        {!loading && today && today.messages.length > 0 && (
+          <Card tone={today.allowed ? "default" : "notice"}>
+            <Text style={s.h2}>{translate("v3.plan.todaySafetyTitle")}</Text>
+            {today.messages.map((m, i) => <Text key={i} style={s.text}>• {m}</Text>)}
+          </Card>)}
+        {!loading && category !== "plan" && current?.release_label && <Text style={[s.muted, { color: COLORS.amber }]}>{translate("v3.plan.pilotBanner")}</Text>}
         {!loading && category !== "plan" && message && (
           <Card tone="notice">
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
               <Ionicons name={ICON[category]} size={18} color={COLORS.amber} />
               <Text style={s.h2}>{translate(message)}</Text>
             </View>
+            {lang === "en" && !!current?.reason && current.status !== "withheld_test_only" && <Text style={s.muted}>{current.reason}</Text>}
             {(current?.data_requests ?? []).map((d, i) => {
               const label = dataRequestLabel(d.item);
               return <Text key={i} style={s.muted}>• {translate(label.key, { defaultValue: label.detail })}</Text>;

@@ -23,8 +23,23 @@ export function restrictionText(r: Restriction, lang: Lang): string {
 
 /** Reasons shown under "why this suits you": preferences first, then measurements, then rules. */
 export function reasons(item: RecommendationItem, lang: Lang): string[] {
-  return [...(item.personal_reasons ?? []), ...(item.measurement_explanations ?? []), ...(item.rule_explanations ?? [])]
+  return [...(item.personal_reasons ?? []), ...(item.measurement_explanations ?? []), ...(item.rule_explanations ?? []),
+          ...(item.status_note ?? [])]
     .map(r => pick(r, lang)).filter(Boolean);
+}
+
+/** REC-08: when to stop and whom to call, for exercise items (Q07); emergency first. */
+export function stopCriteria(item: RecommendationItem, lang: Lang): string[] {
+  return [...(item.exercise_safety?.stop_criteria?.criteria ?? [])].sort((a, b) => (a.tier ?? 9) - (b.tier ?? 9))
+    .map(c => pick(c, lang)).filter(Boolean);
+}
+
+/** REC-08: today's exercise decision from a recommendations response (null when there is none). */
+export function directTodaySafety(data: { safety?: { exercise_today?: { status: string; allowed: boolean;
+    messages?: Bilingual[] } | null } | null } | null | undefined, lang: Lang) {
+  const t = data?.safety?.exercise_today;
+  if (!t) return null;
+  return { status: t.status, allowed: t.allowed, messages: (t.messages ?? []).map(m => pick(m, lang)).filter(Boolean) };
 }
 
 /** Precautions: restrictions, contraindication notes and a medical-clearance requirement (only what rules state). */
@@ -63,6 +78,10 @@ export function categoryMessageKey(c: CategoryResult | undefined): string | null
     case "information_required": return "v3.status.informationRequired";
     case "medical_review_required": return "v3.status.medicalReview";
     case "withheld_test_only": return "v3.status.withheld";
+    // REC-08: today's safety decision and the specialist sign-off gate
+    case "emergency": return "v3.status.emergency";
+    case "postponed_today": return "v3.status.postponedToday";
+    case "withheld": return "v3.status.specialistPending";
     case "no_approved_recommendation": return "v3.status.pendingReview";
     default: return "v3.status.none";
   }

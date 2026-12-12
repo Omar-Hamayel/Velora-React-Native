@@ -13,6 +13,7 @@ import { addComplicationV3, addMeasurementV3, getHealthProfileV3, removeComplica
   type HealthProfileV3 } from "../api/v3Api";
 import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
 import { parseMeasurement } from "../v3/display";
+import { labDateIso } from "../v3/timing";
 
 const splitList = (t: string) => t.split(/[,،]/).map(x => x.trim()).filter(Boolean);
 
@@ -30,6 +31,10 @@ export default function HealthProfileV3Screen({ onBack }: { onBack: () => void }
   const [weekly, setWeekly] = useState("");
   const [sleep, setSleep] = useState("");
   const [glucose, setGlucose] = useState("");
+  const [potassium, setPotassium] = useState("");
+  const [egfr, setEgfr] = useState("");
+  const [uacr, setUacr] = useState("");
+  const [labDate, setLabDate] = useState("");
 
   const load = async () => {
     try {
@@ -132,6 +137,28 @@ export default function HealthProfileV3Screen({ onBack }: { onBack: () => void }
               await addMeasurementV3(name, v, now);
             }
             setSteps(""); setHr(""); setWeekly(""); setSleep(""); setGlucose(""); })} />
+        </Card>
+        <Card>
+          <Text style={s.h2}>{translate("v3.profile.kidneyLabsTitle")}</Text>
+          <Text style={s.label}>{translate("v3.measurement.serum_potassium")} (mmol/L)</Text>
+          <TextInput style={s.input} keyboardType="decimal-pad" value={potassium} onChangeText={setPotassium} />
+          <Text style={s.label}>{translate("v3.measurement.egfr")} (mL/min/1.73m²)</Text>
+          <TextInput style={s.input} keyboardType="number-pad" value={egfr} onChangeText={setEgfr} />
+          <Text style={s.label}>{translate("v3.measurement.uacr")} (mg/g)</Text>
+          <TextInput style={s.input} keyboardType="decimal-pad" value={uacr} onChangeText={setUacr} />
+          <Text style={s.label}>{translate("v3.profile.labDate")}</Text>
+          <TextInput style={s.input} value={labDate} onChangeText={setLabDate} placeholder="DD/MM/YYYY" />
+          <Button label={translate("common.save", { defaultValue: "Save" })} onPress={() => void act(async () => {
+            const at = labDateIso(labDate);
+            if (!at) throw new Error(translate("v3.profile.labDate"));
+            const entries: [string, string][] = [["serum_potassium", potassium], ["egfr", egfr], ["uacr", uacr]];
+            for (const [name, text] of entries) {
+              if (!text.trim()) continue;
+              const v = parseMeasurement(text);
+              if (v === null) throw new Error(translate("v3.profile.invalidNumber", { defaultValue: "Enter a number such as 30 or 6.5." }));
+              await addMeasurementV3(name, v, at, "lab_report");
+            }
+            setPotassium(""); setEgfr(""); setUacr(""); setLabDate(""); })} />
           {p.measurements.map(m => <Text key={m.name} style={s.muted}>{translate(`v3.measurement.${m.name}`, { defaultValue: m.name })}: {m.value} {m.unit} · {m.measured_at.slice(0, 10)}</Text>)}
         </Card>
       </ScrollView>

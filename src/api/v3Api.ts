@@ -25,12 +25,23 @@ export type RecommendationItem = {
   medical_clearance?: { user_status?: string; required_by_rule?: string[] } | null;
   food?: { unknown_nutrients?: string[] | null; variant_choice_required?: boolean | null;
            alternatives?: { candidate_id: string; name_en: string }[] | null } | null;
+  /** REC-08: "modified" (changed for today) or "allowed"; stop criteria and effort for exercise. */
+  today_status?: string | null;
+  exercise_safety?: { intensity_band?: string | null; perceived_exertion?: { borg?: string; talk?: string } | null;
+                      stop_criteria?: { criteria?: (Bilingual & { id?: string; tier?: number })[] } | null } | null;
 };
+
+export type TodaySafety = { status: string; allowed: boolean; max_intensity?: string | null;
+                            messages?: (Bilingual & { question?: string; status?: string })[] };
 
 export type CategoryResult = {
   status: "recommendations_available" | "information_required" | "medical_review_required" | "no_approved_recommendation"
     | "withheld_test_only" | string;
   reason?: string | null; data_requests?: { item: string }[]; items: RecommendationItem[];
+  /** REC-08 production direct recommendations */
+  release_label?: string | null; safety_today?: TodaySafety | null;
+  withheld_because?: { type: string; specialist?: string; questions?: string[] }[] | null;
+  pending_specialist?: { type: string; specialist?: string }[] | null;
 };
 
 export type RecommendationsResponse = {
@@ -39,6 +50,8 @@ export type RecommendationsResponse = {
   categories: Partial<Record<Category, CategoryResult>>; disclaimer: string;
   /** Local facts the context carried: time period and, with consent, weather and outdoor availability. */
   situation?: Record<string, unknown> | null;
+  /** REC-08: today's exercise safety decision, delivered even when exercise is withheld. */
+  safety?: { exercise_today?: TodaySafety | null } | null;
 };
 
 export function getRecommendationsV3(categories: Category[] = CATEGORIES, refresh = false): Promise<RecommendationsResponse> {
@@ -74,7 +87,9 @@ export const setMedicationClassV3 = (id: number, medicationClass: string | null)
   apiRequest(`/api/v3/health-profile/medications/${id}/class`, { method: "PUT", body: JSON.stringify({ medicationClass }) });
 export const MEASUREMENT_UNITS: Record<string, string> = {
   daily_steps: "steps/day", resting_heart_rate: "bpm", exercise_heart_rate: "bpm", weekly_activity_minutes: "min/week",
-  sedentary_minutes: "min/day", sleep_duration: "h/night", waist_circumference: "cm", weight: "kg", random_glucose: "mg/dL" };
+  sedentary_minutes: "min/day", sleep_duration: "h/night", waist_circumference: "cm", weight: "kg", random_glucose: "mg/dL",
+  // REC-08 (Q15): kidney and potassium results (lab report, entered with the test date)
+  serum_potassium: "mmol/L", egfr: "mL/min/1.73m2", uacr: "mg/g" };
 export const addMeasurementV3 = (name: string, value: number, measuredAt: string, source = "user_entry") =>
   apiRequest("/api/v3/health-profile/measurements", { method: "POST",
     body: JSON.stringify({ name, value, unit: MEASUREMENT_UNITS[name], measuredAt, source, valueStatus: source === "device" ? "observed" : "user_reported" }) });

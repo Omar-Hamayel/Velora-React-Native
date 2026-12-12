@@ -31,11 +31,36 @@ export function withheldComponent(plan: AnyObj | null | undefined, c: PlanCompon
   return { status: String(r.status ?? "withheld"), reason: (plan?.[c]?.reason ?? null) as string | null };
 }
 
-/** REC-07: the review basis the Agent reports with a production plan. */
+/** REC-07: the review basis the Agent reports with a production plan. REC-08: the signed written review counts as
+ * written confirmation. */
 export function approvalBasis(plan: AnyObj | null | undefined): { verbal: boolean; written: boolean } | null {
   const b = plan?.release?.approval_basis;
   if (!b) return null;
-  return { verbal: (b.decision_bases ?? []).includes("verbal_reported_by_owner"), written: b.written_confirmation === true };
+  const bases: string[] = b.decision_bases ?? [];
+  return { verbal: bases.includes("verbal_reported_by_owner"),
+           written: b.written_confirmation === true || bases.includes("written_signed") };
+}
+
+/** REC-08: components released under the development pilot policy (physician-signed, specialist sign-off pending). */
+export function pilotComponents(plan: AnyObj | null | undefined): PlanComponent[] {
+  const comps = plan?.release?.components ?? {};
+  return (["food", "exercise", "daily_habits", "wellness"] as PlanComponent[])
+    .filter(c => comps[c]?.release_label === "pilot_signed_specialist_pending");
+}
+
+/** REC-08: specialists whose sign-off still withholds a component (Q20), from the Agent's reasons. */
+export function pendingSpecialists(plan: AnyObj | null | undefined, c: PlanComponent): string[] {
+  const r = plan?.release?.components?.[c];
+  const all = [...(r?.withheld_because ?? []), ...(r?.pending_specialist ?? [])];
+  return [...new Set(all.filter((x: AnyObj) => x?.type === "specialist_signoff").map((x: AnyObj) => String(x.specialist)))];
+}
+
+/** REC-08: today's exercise safety decision (always delivered, whatever the release status). */
+export function todaySafety(plan: AnyObj | null | undefined, lang: Lang): { status: string; allowed: boolean; messages: string[] } | null {
+  const t = plan?.release?.safety?.exercise_today;
+  if (!t) return null;
+  return { status: String(t.status), allowed: t.allowed !== false,
+           messages: (t.messages ?? []).map((m: AnyObj) => String((lang === "ar" ? m.ar : m.en) || m.en || "")) };
 }
 
 /** REC-07: the stop criteria every session carries (the same list on every session), in the selected language. */

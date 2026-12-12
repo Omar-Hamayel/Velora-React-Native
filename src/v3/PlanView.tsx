@@ -8,8 +8,9 @@ import { Text } from "../components/LocalizedText";
 import { translate } from "../localization/core";
 import type { PlanResponse } from "../api/v3Api";
 import { nutrientLine } from "./display";
-import { approvalBasis, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, planStatusKind, safetyMessages, stopCriteria,
-  todayRows, wellnessRows, withheldComponent, type Lang, type PlanComponent } from "./plan";
+import { approvalBasis, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, pendingSpecialists, pilotComponents,
+  planStatusKind, safetyMessages, stopCriteria, todayRows, todaySafety, wellnessRows, withheldComponent, type Lang,
+  type PlanComponent } from "./plan";
 import { Button, Card, COLORS, s } from "./ui";
 
 function Nutrients({ n, lang }: { n: Record<string, unknown> | null; lang: Lang }) {
@@ -23,6 +24,8 @@ function Withheld({ plan, c, lang }: { plan: Record<string, any>; c: PlanCompone
   return <>
     <Text style={s.text}>{translate(`v3.plan.withheldStatus.${w.status}`, { defaultValue: translate("v3.plan.withheldStatus.withheld") })}</Text>
     {lang === "en" && w.reason ? <Text style={s.muted}>{w.reason}</Text> : null}
+    {pendingSpecialists(plan, c).length > 0 && <Text style={s.muted}>{translate("v3.plan.specialistsPending",
+      { list: pendingSpecialists(plan, c).map(x => x.replace(/_/g, " ")).join(", ") })}</Text>}
   </>;
 }
 
@@ -44,6 +47,8 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
   const off = (c: PlanComponent) => production && withheldComponent(plan, c) !== null;
   const stops = stopCriteria(plan, lang);
   const safety = production ? safetyMessages(plan) : [];
+  const today = production ? todaySafety(plan, lang) : null;
+  const pilot = production ? pilotComponents(plan) : [];
   return (
     <View style={{ gap: 12 }}>
       {safety.length > 0 && <Card tone="notice">
@@ -51,10 +56,18 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
         {safety.map((m, i) => <Text key={i} style={s.text}>• {lang === "en" ? m.text : translate(`v3.plan.withheldStatus.${m.status}`,
           { defaultValue: m.text })}</Text>)}
       </Card>}
+      {today && (!today.allowed || today.messages.length > 0) && <Card tone="notice">
+        <Text style={[s.h2, { color: COLORS.amber }]}>{translate("v3.plan.todaySafetyTitle")}</Text>
+        {!today.allowed && <Text style={s.text}>{translate(`v3.plan.withheldStatus.${today.status}`,
+          { defaultValue: translate("v3.status.postponedToday") })}</Text>}
+        {today.messages.map((m, i) => <Text key={i} style={s.text}>• {m}</Text>)}
+      </Card>}
       <Card tone="notice">
         {production ? <>
           <Text style={s.h2}>{translate("v3.plan.reviewedBanner")}</Text>
           {basis?.verbal && !basis.written && <Text style={s.muted}>{translate("v3.plan.basisVerbal")}</Text>}
+          {basis?.written && <Text style={s.muted}>{translate("v3.plan.basisSigned")}</Text>}
+          {pilot.length > 0 && <Text style={[s.muted, { color: COLORS.amber }]}>{translate("v3.plan.pilotBanner")}</Text>}
         </> : <Text style={[s.h2, { color: COLORS.amber }]}>{translate("v3.plan.testBanner")}</Text>}
         <Text style={s.muted}>{translate("v3.plan.version", { v: data.plan_version ?? "?" })}</Text>
         <Text style={s.muted}>{changed.length ? translate("v3.plan.changed", { parts: changed.join(", ") })

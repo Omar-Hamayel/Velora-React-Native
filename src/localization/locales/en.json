@@ -306,7 +306,7 @@
       "noBloodPressureReadingsYetTapToAddOne": "No blood pressure readings yet. Tap + to add one.",
       "mmhg": "mmHg",
       "pulse": "Pulse:",
-      "bpm": "bpm"
+      "bpm": "bpm", "timeMeasured": "Time measured (HH:MM, optional)", "measuredNow": "Measured just now", "timeHint": "A reading with its time can be used for today's exercise check (within 60 minutes)."
     },
     "HealthInfo": {
       "sedentary": "Sedentary",
@@ -958,11 +958,13 @@
       "refresh": "Regenerate plan",
       "minutes": "{{n}} min",
       "status": "Status: {{status}}",
+      "pilotBanner": "Pilot: signed by a physician; specialist review pending", "basisSigned": "Clinical rules reviewed and signed by a physician", "specialistsPending": "Waiting for: {{list}}", "todaySafetyTitle": "Today's exercise safety", "stopCriteria": "When to stop",
       "reviewedBanner": "Your plan uses the clinical rules a physician reviewed. Parts that still wait for written confirmation are not shown.",
       "basisVerbal": "The physician's approval was reported verbally; written confirmation is pending.",
       "safetyTitle": "Needs a medical review",
       "stopTitle": "When to stop",
       "withheldStatus": {
+        "emergency": "Do not exercise. Seek emergency care now if you have these symptoms.", "postponed_today": "Exercise is postponed for today. See the safety message for what to do first.",
         "withheld": "Not available yet: this part waits for the reviewer's written confirmation or for information in your record.",
         "referral": "Exercise is paused: please see a specialist first.",
         "medical_review": "Exercise is paused: please talk to your doctor first.",
@@ -1000,6 +1002,7 @@
       "plan": "Plan"
     },
     "status": {
+      "emergency": "Do not exercise. Seek emergency care now if you have these symptoms.", "postponedToday": "Exercise is postponed for today. See the safety message for what to do first.", "specialistPending": "Not shown yet: the specialist review required by the signed clinical review is pending.",
       "unavailable": "Personalised recommendations are not available yet.",
       "informationRequired": "A little more information is needed before we can suggest anything here.",
       "medicalReview": "Please check with your clinician first; these options need medical review or clearance.",
@@ -1018,6 +1021,7 @@
       "nutrient": "Some nutrient information is not available"
     },
     "measurement": {
+      "serum_potassium": "Potassium (blood test)", "egfr": "eGFR (kidney function)", "uacr": "Urine albumin-to-creatinine ratio",
       "fasting_glucose": "Recent fasting glucose",
       "hba1c": "Recent HbA1c",
       "systolic_bp": "Recent blood pressure",
@@ -1140,6 +1144,7 @@
       "foodTitle": "Food",
       "allergies": "Food allergies",
       "diet": "Eating pattern",
+      "kidneyLabsTitle": "Kidney and potassium results", "labDate": "Test date (DD/MM/YYYY)",
       "listPlaceholder": "Separate items with commas",
       "exerciseTitle": "Exercise",
       "fitness": "Fitness level",

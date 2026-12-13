@@ -25,7 +25,8 @@ function Withheld({ plan, c, lang }: { plan: Record<string, any>; c: PlanCompone
     <Text style={s.text}>{translate(`v3.plan.withheldStatus.${w.status}`, { defaultValue: translate("v3.plan.withheldStatus.withheld") })}</Text>
     {lang === "en" && w.reason ? <Text style={s.muted}>{w.reason}</Text> : null}
     {pendingSpecialists(plan, c).length > 0 && <Text style={s.muted}>{translate("v3.plan.specialistsPending",
-      { list: pendingSpecialists(plan, c).map(x => x.replace(/_/g, " ")).join(", ") })}</Text>}
+      { list: pendingSpecialists(plan, c).map(x => translate(`v3.specialists.${x}`, { defaultValue: x.replace(/_/g, " ") }))
+          .join(lang === "ar" ? "، " : ", ") })}</Text>}
   </>;
 }
 
@@ -70,7 +71,8 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
           {pilot.length > 0 && <Text style={[s.muted, { color: COLORS.amber }]}>{translate("v3.plan.pilotBanner")}</Text>}
         </> : <Text style={[s.h2, { color: COLORS.amber }]}>{translate("v3.plan.testBanner")}</Text>}
         <Text style={s.muted}>{translate("v3.plan.version", { v: data.plan_version ?? "?" })}</Text>
-        <Text style={s.muted}>{changed.length ? translate("v3.plan.changed", { parts: changed.join(", ") })
+        <Text style={s.muted}>{changed.length ? translate("v3.plan.changed", { parts: changed
+          .map(c => translate(`v3.categories.${c}`, { defaultValue: c.replace(/_/g, " ") })).join(lang === "ar" ? "، " : ", ") })
           : translate("v3.plan.unchanged")}</Text>
       </Card>
       <Card>

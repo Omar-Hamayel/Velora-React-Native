@@ -12,8 +12,9 @@ import LocalizedView from "../components/LocalizedView";
 import ErrorBanner from "../components/ErrorBanner";
 import { translate } from "../localization/core";
 import { ApiError } from "../api/authApi";
-import { CATEGORIES, getEducationV3, getPlanV3, getRecommendationsV3, sendRecommendationFeedback, tokenHasRole, type Category,
-  type EducationResponse, type FeedbackAction, type PlanResponse, type RecommendationItem, type RecommendationsResponse } from "../api/v3Api";
+import { CATEGORIES, getEducationV3, getFeedbackHistoryV3, getPlanV3, getRecommendationsV3, latestFeedback, sendRecommendationFeedback,
+  tokenHasRole, type Category, type EducationResponse, type FeedbackAction, type FeedbackEntry, type PlanResponse, type RecommendationItem,
+  type RecommendationsResponse } from "../api/v3Api";
 import EducationSection from "../v3/EducationSection";
 import PlanView from "../v3/PlanView";
 import ResearchView from "../v3/ResearchView";
@@ -24,14 +25,18 @@ import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
 const ICON: Record<Category, keyof typeof Ionicons.glyphMap> = {
   food: "restaurant-outline", exercise: "walk-outline", daily_habits: "repeat-outline", wellness: "moon-outline" };
 
-function ItemCard({ item, lang, onFeedback }: { item: RecommendationItem; lang: Lang; onFeedback: (a: FeedbackAction, rating?: number) => Promise<void> }) {
-  const [sent, setSent] = useState<string | null>(null);
+function ItemCard({ item, lang, previous, onFeedback }: { item: RecommendationItem; lang: Lang; previous?: FeedbackEntry;
+  onFeedback: (a: FeedbackAction, rating?: number) => Promise<boolean> }) {
+  // REC-10: the mark comes from the server (feedback already recorded for this item) and changes only after a
+  // successful send, so a failed request never shows as recorded
+  const [sent, setSent] = useState<string | null>(previous?.action ?? null);
+  useEffect(() => { if (previous) setSent(previous.action); }, [previous]);
   const why = reasons(item, lang);
   const care = precautions(item, lang);
   const stops = stopCriteria(item, lang);
   const fitt = fittRows(item).filter(r => !r.pending);
   const pendingFitt = fittRows(item).some(r => r.pending);
-  const send = async (a: FeedbackAction, rating?: number) => { await onFeedback(a, rating); setSent(a); };
+  const send = async (a: FeedbackAction, rating?: number) => { if (await onFeedback(a, rating)) setSent(a); };
   return (
     <Card>
       <Text style={s.h2}>{itemName(item, lang)}</Text>
@@ -59,10 +64,27 @@ function ItemCard({ item, lang, onFeedback }: { item: RecommendationItem; lang: 
   );
 }
 
+/** REC-10: completed, accepted, declined and rated recommendations, from the server, newest first. */
+function ActivityList({ entries, lang }: { entries: FeedbackEntry[] | null; lang: Lang }) {
+  if (entries === null) return <Text style={s.muted}>{translate("v3.activity.unavailable")}</Text>;
+  if (entries.length === 0) return <Card><Text style={s.text}>{translate("v3.activity.empty")}</Text></Card>;
+  return (
+    <Card>
+      <Text style={s.h2}>{translate("v3.activity.title")}</Text>
+      {entries.map((e, i) => (
+        <View key={`${e.item_id}-${e.recorded_at}-${i}`} style={{ gap: 1, marginTop: 6 }}>
+          <Text style={s.text}>{(lang === "ar" && e.name_ar) || e.name_en}</Text>
+          <Text style={s.muted}>{translate(`v3.categories.${e.category}`)} · {translate(`v3.activity.actions.${e.action}`,
+            { n: e.rating ?? "" })} · {new Date(e.recorded_at).toLocaleString(lang)}</Text>
+        </View>))}
+    </Card>);
+}
+
 export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onBack: () => void; onOpenProfile: () => void }) {
   const { i18n } = useTranslation();
   const lang: Lang = i18n.language === "ar" ? "ar" : "en";
-  const [category, setCategory] = useState<Category | "plan">("exercise");
+  const [category, setCategory] = useState<Category | "plan" | "activity">("exercise");
+  const [activity, setActivity] = useState<FeedbackEntry[] | null>(null);
   const [data, setData] = useState<RecommendationsResponse | null>(null);
   const [education, setEducation] = useState<EducationResponse | null>(null);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
@@ -75,6 +97,7 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
     setLoading(true); setError(null);
     // Education is independent of the clinical status: a failure or a disabled flag (404) never hides recommendations.
     void getEducationV3().then(setEducation).catch(() => setEducation(null));
+    void getFeedbackHistoryV3().then(r => setActivity(r.feedback)).catch(() => setActivity(null));
     try { setData(await getRecommendationsV3(CATEGORIES, refresh)); }
     catch (e) { setError(e instanceof ApiError && e.status === 404 ? translate("v3.status.unavailable") : (e as Error).message); }
     finally { setLoading(false); }
@@ -89,7 +112,16 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
   }, []);
   useEffect(() => { if (category === "plan" && !plan) void loadPlan(); }, [category, plan, loadPlan]);
 
-  const current = category === "plan" ? undefined : data?.categories[category];
+  const current = category === "plan" || category === "activity" ? undefined : data?.categories[category];
+  const marks = latestFeedback(activity ?? []);
+  const feedback = async (item: RecommendationItem, a: FeedbackAction, rating?: number) => {
+    try {
+      await sendRecommendationFeedback(item.id, a, rating);
+      setActivity(list => [{ item_id: item.id, category: item.category, candidate_id: item.candidate_id, name_en: item.name_en,
+        name_ar: item.name_ar, action: a, rating: rating ?? null, recorded_at: new Date().toISOString() }, ...(list ?? [])]);
+      return true;
+    } catch (e) { setError((e as Error).message); return false; }
+  };
   const message = categoryMessageKey(current);
   const today = category === "exercise" ? directTodaySafety(data, lang) : null;
   return (
@@ -99,20 +131,22 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
         <View style={s.row}>
           {CATEGORIES.map(c => <Chip key={c} label={translate(`v3.categories.${c}`)} active={c === category} onPress={() => setCategory(c)} />)}
           <Chip label={translate("v3.categories.plan")} active={category === "plan"} onPress={() => setCategory("plan")} />
+          <Chip label={translate("v3.activity.tab")} active={category === "activity"} onPress={() => setCategory("activity")} />
           {developer && <Chip label={translate("v3.research.toggle")} active={research} onPress={() => setResearch(!research)} />}
         </View>
         {!!situationLine(data?.situation) && <Text style={s.muted}>{translate("v3.today.situation", { text: situationLine(data?.situation) })}</Text>}
         {loading && <ActivityIndicator color={COLORS.teal} />}
         {error && <ErrorBanner message={error} />}
-        {research && category !== "plan" && <ResearchView key={category} category={category} lang={lang} />}
+        {research && category !== "plan" && category !== "activity" && <ResearchView key={category} category={category} lang={lang} />}
+        {category === "activity" && <ActivityList entries={activity} lang={lang} />}
         {!loading && category === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} />}
         {!loading && today && today.messages.length > 0 && (
           <Card tone={today.allowed ? "default" : "notice"}>
             <Text style={s.h2}>{translate("v3.plan.todaySafetyTitle")}</Text>
             {today.messages.map((m, i) => <Text key={i} style={s.text}>• {m}</Text>)}
           </Card>)}
-        {!loading && category !== "plan" && current?.release_label && <Text style={[s.muted, { color: COLORS.amber }]}>{translate("v3.plan.pilotBanner")}</Text>}
-        {!loading && category !== "plan" && message && (
+        {!loading && current?.release_label && <Text style={[s.muted, { color: COLORS.amber }]}>{translate("v3.plan.pilotBanner")}</Text>}
+        {!loading && category !== "plan" && category !== "activity" && message && (
           <Card tone="notice">
             <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
               <Ionicons name={ICON[category]} size={18} color={COLORS.amber} />
@@ -125,13 +159,12 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
             })}
             {current?.status === "information_required" && <Button kind="ghost" label={translate("v3.updateProfile")} onPress={onOpenProfile} />}
           </Card>)}
-        {!loading && category !== "plan" && current?.items.map(item => (
-          <ItemCard key={item.id} item={item} lang={lang}
-            onFeedback={async (a, rating) => { try { await sendRecommendationFeedback(item.id, a, rating); } catch (e) { setError((e as Error).message); } }} />))}
-        {!loading && category !== "plan" && <EducationSection data={education?.categories[category]} lang={lang} />}
+        {!loading && current?.items.map(item => (
+          <ItemCard key={item.id} item={item} lang={lang} previous={marks[item.id]} onFeedback={(a, rating) => feedback(item, a, rating)} />))}
+        {!loading && category !== "plan" && category !== "activity" && <EducationSection data={education?.categories[category]} lang={lang} />}
         {!!data && <Text style={s.muted}>{translate("v3.disclaimer")}</Text>}
         {!!data && <Text style={[s.muted, { fontSize: 11 }]}>{translate("v3.versions", { rules: data.clinical_rule_version, approved: data.approved_rule_count })}</Text>}
-        {category !== "plan" && <Button kind="ghost" label={translate("v3.refresh")} onPress={() => void load(true)} />}
+        {category !== "plan" && <Button kind="ghost" label={translate("v3.refresh")} onPress={() => void load(category !== "activity")} />}
       </ScrollView>
     </LocalizedView>
   );

@@ -984,6 +984,23 @@
       "decline": "لا يناسبني",
       "rate": "تقييم {{n}} من 5"
     },
+    "specialists": {
+      "clinical_pharmacist": "صيدلي سريري",
+      "endocrinologist_or_diabetes_educator": "اختصاصي غدد صماء أو مثقف سكري",
+      "exercise_physiologist": "اختصاصي فسيولوجيا التمرين",
+      "exercise_physiologist_or_physiotherapist": "اختصاصي فسيولوجيا التمرين أو معالج فيزيائي",
+      "nephrologist": "اختصاصي كلى",
+      "project_team_and_registered_dietitian": "فريق المشروع واختصاصي تغذية معتمد",
+      "psychiatrist_or_clinical_psychologist": "طبيب نفسي أو اختصاصي نفسي سريري",
+      "registered_dietitian": "اختصاصي تغذية معتمد"
+    },
+    "activity": {
+      "tab": "نشاطي",
+      "title": "استجاباتك المسجلة",
+      "empty": "لم تقم بتمييز أي توصية بعد. استخدم «تم» أو «سأقوم بها» أو «لا تناسبني» على التوصية.",
+      "unavailable": "تعذر تحميل نشاطك. اضغط تحديث للمحاولة مرة أخرى.",
+      "actions": { "accepted": "مخطط لها", "completed": "تمت", "declined": "لا تناسبني", "rated": "التقييم {{n}} من 5" }
+    },
     "categories": {
       "food": "الغذاء",
       "exercise": "النشاط البدني",
@@ -1274,6 +1291,31 @@
       "wearable_recommendation_use_disabled": "استخدام السجلات المستوردة في التوصيات متوقف على هذا الخادم."
     },
     "sources": "المصادر",
+    "permissions": "البيانات المشاركة مع VeLora: {{types}}",
+    "noPermissions": "لم تتم مشاركة أي نوع من البيانات الصحية بعد.",
+    "permissionsApple": "الأنواع المطلوبة من Apple Health: {{types}}",
+    "appleDenialNote": "لا يُخبر Apple Health التطبيقات بالأنواع التي سمحت بها. النوع الذي لم تسمح به يظهر «لا توجد بيانات». للتحقق افتح الإعدادات > صحة > الوصول إلى البيانات والأجهزة > VeLora.",
+    "reasons": {
+      "stepsDays": "أيام محلية كاملة سُجّلت فيها خطوات",
+      "noStepsDay": "لا يوجد يوم كامل سُجّلت فيه خطوات",
+      "activityNotCovered": "آخر 7 أيام كاملة لم تُغطَّ بعد بموافقتك وبمزامنة لاحقة",
+      "activityNotShared": "دقائق النشاط غير مشاركة",
+      "activityCovered": "7 أيام كاملة مغطاة بموافقتك وبمزامنة لاحقة",
+      "sleepNights": "ليالٍ سُجّلت فيها مراحل نوم",
+      "noSleep": "لم تُسجَّل أي مرحلة نوم في آخر 7 ليالٍ",
+      "used": "مستخدمة",
+      "usedConflicts": "مستخدمة؛ استُبعدت القراءات المتعارضة",
+      "conflicts": "استُبعدت قراءات متعارضة من مصادر مختلفة",
+      "noReading30": "لا توجد قراءة في آخر 30 يومًا",
+      "bpConfirmed": "قراءات مزدوجة من جهاز ضغط للعضد مؤكد",
+      "bpUnpaired": "القراءات ليست سجلات مزدوجة للضغط الانقباضي والانبساطي",
+      "bpNotConfirmed": "لم يُؤكَّد المصدر كجهاز ضغط للعضد: للعرض فقط",
+      "glucoseConfirmed": "قراءات من جهاز سكر مؤكد",
+      "glucoseNotConfirmed": "لم يُؤكَّد المصدر كجهاز قياس سكر: للعرض فقط",
+      "dashboardOnly": "للعرض والمتابعة فقط",
+      "appleActivityUnknown": "لا توجد عينة نشاط من Apple Health؛ لا تُخبر Apple التطبيقات إن كان الوصول مسموحًا، لذا يُعد هذا الأسبوع غير معروف وليس صفرًا",
+      "notUsedNow": "غير مستخدمة حاليًا: {{reason}}"
+    },
     "units": { "count": "خطوة", "km": "كم", "kcal": "سعرة", "min": "دقيقة", "bpm": "نبضة/د", "kg": "كغ", "mmHg": "ملم زئبق", "mg/dL": "ملغ/دل", "%": "٪", "h": "ساعة" }
   }
 }

@@ -11,6 +11,11 @@ import ErrorBanner from "../components/ErrorBanner";
 import { translate } from "../localization/core";
 import { Button, Card, COLORS, Header, s } from "../v3/ui";
 import { healthSync, platformProviderName } from "../wearables/appHealthSync";
+import { reasonText } from "../wearables/reasonText";
+
+// Metric type codes of the wire contract -> their label keys under "wearables." (REC-10)
+export const typeLabelKey = (type: string) =>
+  type === "systolic" || type === "diastolic" ? "bloodPressure" : type === "sleepSession" ? "sleep" : type;
 
 type Total = { day: string; value: number | null; unit: string; partial: boolean; skipped: number };
 type Latest = { provider: string; type: string; value: number | null; unit: string; end: string; source: string; device?: string | null;
@@ -106,6 +111,11 @@ export default function MyHealthScreen({ onBack }: { onBack: () => void }) {
           <Text style={s.h2}>{providerName ?? t("provider.none")}</Text>
           <Text style={s.text} testID="my-health-status">{statusText}</Text>
           <Text style={s.muted}>{o?.lastSuccessfulSync ? t("lastSync", { time: time(o.lastSuccessfulSync) }) : t("neverSynced")}</Text>
+          {connection?.active && <Text style={s.muted} testID="my-health-permissions">{connection.grantedTypes.length
+            ? t(code === "healthkit" ? "permissionsApple" : "permissions",
+                { types: [...new Set(connection.grantedTypes.map(x => t(typeLabelKey(x))))].join(locale === "ar" ? "، " : ", ") })
+            : t("noPermissions")}</Text>}
+          {connection?.active && code === "healthkit" && <Text style={s.muted}>{t("appleDenialNote")}</Text>}
           {!!state.queue?.pending && <Text style={s.muted}>{t("pending", { count: state.queue.pending })}</Text>}
           {busy && <ActivityIndicator color={COLORS.teal} />}
           {providerName && (connection?.active
@@ -137,12 +147,16 @@ export default function MyHealthScreen({ onBack }: { onBack: () => void }) {
 
           <Card>
             <Text style={s.label}>{t("steps")} · {t("lastSevenDays")}</Text>
-            {o.steps.map((d, i) => (
+            {o.steps.map(d => {
+              const active = o.activity.find(a => a.day === d.day);      // matched by day, never by position
+              return (
               <View key={d.day} style={[s.row, { justifyContent: "space-between" }]}>
                 <Text style={s.text}>{new Date(d.day + "T12:00:00").toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}</Text>
                 <Text style={[s.text, d.value == null && { color: COLORS.gray }]}>{valueText(d, 0)}
-                  {o.activity[i]?.value != null ? ` · ${num(o.activity[i].value!, 0)} ${unit("min")}` : ""}</Text>
-              </View>))}
+                  {active?.value != null ? ` · ${num(active.value, 0)} ${unit("min")}` : ""}
+                  {(d.value != null && d.partial) || (active?.value != null && active.partial) ? " · " + t("partial") : ""}</Text>
+              </View>);
+            })}
           </Card>
 
           <Card>
@@ -185,9 +199,9 @@ export default function MyHealthScreen({ onBack }: { onBack: () => void }) {
             <Text style={s.label}>{t("recommendationUse")}</Text>
             {o.recommendationUse.metrics.filter(m => m.type !== "diastolic").map(m => (
               <View key={m.type} style={{ gap: 1 }}>
-                <Text style={s.text}>{t(m.type === "systolic" || m.type === "diastolic" ? "bloodPressure" : m.type === "sleepSession" ? "sleep" : m.type)}
+                <Text style={s.text}>{t(typeLabelKey(m.type))}
                   {" · "}{m.used ? t("used") : t("notUsed")}</Text>
-                <Text style={s.muted}>{t("useKinds." + m.use)} · {m.reason}</Text>
+                <Text style={s.muted}>{t("useKinds." + m.use)} · {reasonText(m.reason)}</Text>
               </View>))}
           </Card>
 

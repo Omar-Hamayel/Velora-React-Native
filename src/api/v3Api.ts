@@ -65,6 +65,19 @@ export function sendRecommendationFeedback(itemId: string, action: FeedbackActio
     { method: "POST", body: JSON.stringify({ action, rating, comment }) });
 }
 
+/** REC-10: the signed-in user's own feedback, newest first (never test-only items). */
+export type FeedbackEntry = { item_id: string; category: Category; candidate_id: string; name_en: string; name_ar?: string | null;
+  action: FeedbackAction; rating?: number | null; recorded_at: string };
+export const getFeedbackHistoryV3 = (take = 50) =>
+  apiRequest<{ feedback: FeedbackEntry[] }>(`/api/v3/recommendations/feedback?take=${take}`);
+
+/** Latest action per item, for marking the current cards (the list is newest first). */
+export function latestFeedback(entries: FeedbackEntry[]): Record<string, FeedbackEntry> {
+  const out: Record<string, FeedbackEntry> = {};
+  for (const e of entries) if (!out[e.item_id]) out[e.item_id] = e;
+  return out;
+}
+
 // ---------------------------------------------------------------- health profile (v3)
 export type HealthProfileV3 = {
   medication_list_status: "complete" | "incomplete" | "unknown"; complication_status: "assessed" | "not_assessed" | "unknown";

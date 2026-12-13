@@ -994,6 +994,23 @@
       "decline": "Not for me",
       "rate": "Rate {{n}} of 5"
     },
+    "specialists": {
+      "clinical_pharmacist": "clinical pharmacist",
+      "endocrinologist_or_diabetes_educator": "endocrinologist or diabetes educator",
+      "exercise_physiologist": "exercise physiologist",
+      "exercise_physiologist_or_physiotherapist": "exercise physiologist or physiotherapist",
+      "nephrologist": "nephrologist",
+      "project_team_and_registered_dietitian": "project team and registered dietitian",
+      "psychiatrist_or_clinical_psychologist": "psychiatrist or clinical psychologist",
+      "registered_dietitian": "registered dietitian"
+    },
+    "activity": {
+      "tab": "My activity",
+      "title": "Your recorded responses",
+      "empty": "You have not marked any recommendation yet. Use Done, I'll do it or Not for me on a recommendation.",
+      "unavailable": "Your activity could not be loaded. Pull refresh to try again.",
+      "actions": { "accepted": "Planned", "completed": "Done", "declined": "Not for me", "rated": "Rated {{n}} of 5" }
+    },
     "categories": {
       "food": "Food",
       "exercise": "Exercise",
@@ -1284,6 +1301,31 @@
       "wearable_recommendation_use_disabled": "Use of imported records in recommendations is switched off on this server."
     },
     "sources": "Sources",
+    "permissions": "Shared with VeLora: {{types}}",
+    "noPermissions": "No health data type is shared yet.",
+    "permissionsApple": "Requested from Apple Health: {{types}}",
+    "appleDenialNote": "Apple Health does not tell apps which types you allowed. A type you did not allow shows No data. To check, open Settings > Health > Data Access & Devices > VeLora.",
+    "reasons": {
+      "stepsDays": "complete local days with recorded steps",
+      "noStepsDay": "no complete day with recorded steps",
+      "activityNotCovered": "the last 7 complete days are not yet fully covered by your consent and a later sync",
+      "activityNotShared": "activity minutes are not shared",
+      "activityCovered": "7 complete days covered by your consent and a later sync",
+      "sleepNights": "nights with recorded sleep stages",
+      "noSleep": "no recorded sleep stage in the last 7 nights",
+      "used": "used",
+      "usedConflicts": "used; conflicting readings left out",
+      "conflicts": "conflicting readings from different sources left out",
+      "noReading30": "no reading in the last 30 days",
+      "bpConfirmed": "paired readings from a confirmed upper-arm cuff",
+      "bpUnpaired": "the readings are not paired systolic and diastolic records",
+      "bpNotConfirmed": "source not confirmed as an upper-arm cuff: dashboard only",
+      "glucoseConfirmed": "readings from a confirmed glucose meter",
+      "glucoseNotConfirmed": "source not confirmed as a glucose meter: dashboard only",
+      "dashboardOnly": "dashboard and monitoring only",
+      "appleActivityUnknown": "no activity sample from Apple Health; Apple does not tell apps whether access was allowed, so this week is unknown, not zero",
+      "notUsedNow": "not used now: {{reason}}"
+    },
     "units": { "count": "steps", "km": "km", "kcal": "kcal", "min": "min", "bpm": "bpm", "kg": "kg", "mmHg": "mmHg", "mg/dL": "mg/dL", "%": "%", "h": "h" }
   }
 }

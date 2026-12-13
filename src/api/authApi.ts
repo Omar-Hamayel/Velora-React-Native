@@ -81,6 +81,7 @@ export async function clearSession(): Promise<void> {
   authToken = null;
   currentUser = null;
   await import("../reminders/device").then(m=>m.clearDeviceReminders()).catch(()=>undefined);
+  await import("../wearables/appHealthSync").then(m=>m.signOutWearables()).catch(()=>undefined);
   rememberSession = false;
   try {
     await AsyncStorage.removeItem(SESSION_STORAGE_KEY);

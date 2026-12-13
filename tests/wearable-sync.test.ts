@@ -1,12 +1,16 @@
-import { beforeAll, afterAll, it, expect } from "vitest";
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { createServer } from "node:net";
-import { randomUUID, randomBytes, createHmac } from "node:crypto";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { resolve, join } from "node:path";
+import { it, expect } from "vitest";
+import { randomUUID } from "node:crypto";
 import { syncClient, uploadRecord } from "../wearables/sync";
 import { memoryQueueStore } from "../wearables/queueStorage";
+import { fakeWearableApi, ROOT } from "./helpers/wearableApi";
+
+// REC-09C: the sync client runs against the integrated Backend contract (/api/v1/wearables, VeLora session token).
+// The REC-09B prototype host and its separate test token issuer are no longer used.
+const api = fakeWearableApi();
+const fetch = api.fetch;
+const base = api.base;
+const root = ROOT;
+const token = api.token;
 
 it("restores an uncertain committed upload after client recreation", async () => {
   const storage = memoryQueueStore();
@@ -123,32 +127,6 @@ it("preserves unresolved revision conflicts across restart", async () => {
   expect((await restarted.refresh("UTC")).history[0].record.value).toBe(100);
 });
 
-let processHandle: ChildProcess;
-let base: string;
-const secret = randomBytes(48).toString("hex");
-const root = "/api/prototype/v1/wearables";
-const project = resolve(
-  "../backend/prototypes/Velora.Wearables/Velora.Wearables.csproj",
-);
-
-function token(owner: string) {
-  const header = Buffer.from(
-    JSON.stringify({ alg: "HS256", typ: "JWT" }),
-  ).toString("base64url");
-  const body = Buffer.from(
-    JSON.stringify({
-      sub: owner,
-      iss: "velora-wearables-local",
-      aud: "velora-wearables-preview",
-      nbf: Math.floor(Date.now() / 1000) - 1,
-      exp: Math.floor(Date.now() / 1000) + 300,
-    }),
-  ).toString("base64url");
-  const text = header + "." + body;
-  return (
-    text + "." + createHmac("sha256", secret).update(text).digest("base64url")
-  );
-}
 function snapshot(rows: any[]) {
   return {
     rows,
@@ -173,7 +151,7 @@ function row(id = "sample", type = "steps", value = 100) {
   };
 }
 function client(options = {}) {
-  return syncClient(base, { uuid: randomUUID, ...options });
+  return syncClient(base, { uuid: randomUUID, fetcher: fetch as any, ...options });
 }
 async function login(owner = randomUUID(), options = {}) {
   const service = client(options);
@@ -183,61 +161,7 @@ async function login(owner = randomUUID(), options = {}) {
 async function allow(service: any, grants = ["steps"]) {
   await service.authorize("Health Connect", grants);
 }
-beforeAll(async () => {
-  const build = spawnSync(
-    "dotnet",
-    ["build", project, "--nologo", "-v", "quiet"],
-    { encoding: "utf8" },
-  );
-  if (build.status !== 0) throw Error(build.stdout + build.stderr);
-  const socket = createServer();
-  await new Promise<void>((done) => socket.listen(0, "127.0.0.1", done));
-  const port = (socket.address() as { port: number }).port;
-  await new Promise<void>((done) => socket.close(() => done()));
-  base = "http://127.0.0.1:" + port;
-  const database = join(
-    mkdtempSync(join(tmpdir(), "velora-rec09b-http-")),
-    "staging.db",
-  );
-  processHandle = spawn(
-    "dotnet",
-    [
-      resolve(
-        "../backend/prototypes/Velora.Wearables/bin/Debug/net9.0/Velora.Wearables.dll",
-      ),
-      "--urls",
-      base,
-    ],
-    {
-      env: {
-        ...process.env,
-        Wearables__JwtKey: secret,
-        Wearables__DatabasePath: database,
-        Logging__LogLevel__Default: "Warning",
-      },
-      stdio: "ignore",
-    },
-  );
-  for (let attempt = 0; attempt < 100; attempt++) {
-    try {
-      if ((await fetch(base + "/health")).ok) return;
-    } catch {}
-    if (processHandle.exitCode !== null)
-      throw Error("isolated host exited " + processHandle.exitCode);
-    await new Promise((done) => setTimeout(done, 100));
-  }
-  throw Error("isolated host startup timeout");
-}, 60_000);
-afterAll(async () => {
-  if (processHandle && processHandle.exitCode === null) {
-    await new Promise<void>((done) => {
-      processHandle.once("exit", () => done());
-      processHandle.kill();
-    });
-  }
-});
-
-it("real HTTP upload reaches SQLite and authenticated dashboard/history", async () => {
+it("upload reaches the integrated contract and the authenticated dashboard/history", async () => {
   const { service } = await login();
   await allow(service);
   const data = snapshot([row()]);
@@ -321,7 +245,8 @@ it("native full-window correction and deletion reconciliation reaches the server
   const corrected = {
     ...initial,
     value: 200,
-    sourceModifiedAt: new Date().toISOString(),
+    // one second before the deletion reconciliation below (an in-memory round trip can take less than a millisecond)
+    sourceModifiedAt: new Date(Date.now() - 1000).toISOString(),
   };
   await service.upload(
     snapshot([corrected]),

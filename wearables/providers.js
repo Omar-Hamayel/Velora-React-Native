@@ -34,6 +34,11 @@ export function androidProvider(api) {
       return readGrants();
     },
     grants: readGrants,
+    // Reopen after an app restart without showing the permission sheet again.
+    async resume() {
+      if (!(await api.initialize())) throw Error("unavailable");
+      return readGrants();
+    },
     async changes(token, grants, from) {
       const recordTypes = Object.keys(android).filter((k) =>
         android[k].some((t) => grants.includes(t)),
@@ -254,6 +259,10 @@ export function appleProvider(api) {
       });
       requested = true;
       return grants(); // Apple conceals per-type read denial.
+    },
+    // HealthKit shows no sheet again for types already decided, so resuming repeats the same request.
+    async resume() {
+      return this.connect();
     },
     async read(from, to) {
       const opts = {

@@ -1,9 +1,14 @@
 {
   "build": {
-    "wearable-preview": {
+    "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_WEARABLE_PREVIEW": "1" }
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "APP_VARIANT": "development"
+      }
     }
   }
 }

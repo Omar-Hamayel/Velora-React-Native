@@ -1,7 +1,7 @@
 {
   "name": "medicine-reminder-app",
   "version": "1.0.0",
-  "main": "wearables/entry.js",
+  "main": "node_modules/expo/AppEntry.js",
   "scripts": {
     "start:local": "node scripts/start-local.cjs",
     "start": "node scripts/start-local.cjs",

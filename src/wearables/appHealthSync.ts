@@ -1,0 +1,35 @@
+// REC-09C: the app-wide wearable controller, bound to the signed-in VeLora session (src/api/authApi) and to the
+// encrypted, account-scoped offline queue. The first use loads the native pieces lazily, so web and tests never touch
+// HealthKit or Health Connect.
+import { Platform } from "react-native";
+import { apiBaseUrl, getAuthToken, getCurrentUser } from "../api/authApi";
+import { createHealthSync } from "../../wearables/healthSync";
+
+type HealthSync = ReturnType<typeof createHealthSync>;
+let instance: HealthSync | null = null;
+
+export function platformProviderName(): string | null {
+  return Platform.OS === "android" ? "Health Connect" : Platform.OS === "ios" ? "Apple Health" : null;
+}
+
+export function healthSync(): HealthSync {
+  if (instance) return instance;
+  const { secureQueue } = require("../../wearables/secureQueue");
+  const { nativeProvider } = require("../../wearables/native");
+  const Crypto = require("expo-crypto");
+  instance = createHealthSync({
+    getToken: getAuthToken,
+    getUser: getCurrentUser,
+    baseUrl: apiBaseUrl,
+    storage: secureQueue,
+    uuid: Crypto.randomUUID,
+    nativeProvider,
+    platformProvider: platformProviderName(),
+  });
+  return instance;
+}
+
+/** Called when the VeLora session ends: the next account starts with no provider session or queue of the previous. */
+export function signOutWearables(): void {
+  instance?.signOut();
+}

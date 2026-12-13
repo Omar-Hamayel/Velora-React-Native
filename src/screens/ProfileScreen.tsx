@@ -111,6 +111,7 @@ export default function ProfileScreen({
   onGoToExerciseSafety,
   onGoToReminders,
   onLogout,
+  onGoToMyHealth,
 }: {
   onGoToHome?: (origin: ScreenPoint) => void;
   onGoToLabResults?: (origin: ScreenPoint) => void;
@@ -120,6 +121,7 @@ export default function ProfileScreen({
   onGoToExerciseSafety?: (origin: ScreenPoint) => void;
   onGoToReminders?: (origin: ScreenPoint) => void;
   onLogout?: () => void;
+  onGoToMyHealth?: (origin: ScreenPoint) => void;
 }) {
   const user = getCurrentUser();
   const [healthProfile, setHealthProfile] = useState<UserHealthProfileRecord | null>(null);
@@ -507,6 +509,7 @@ export default function ProfileScreen({
           bottomInset={BOTTOM_NAV_INSET}
           onNavigate={(key, origin) => {
             if (key === "home") onGoToHome?.(origin);
+            if (key === "progress") onGoToMyHealth?.(origin);
           }}
         />
       </View>

@@ -84,6 +84,7 @@ export default function HomeScreen({
   onGoToRecommendationsV3,
   onGoToFoodCamera,
   onGoToHealthProfileV3,
+  onGoToMyHealth,
 }: {
   onGoToProfile?: (origin: ScreenPoint) => void;
   onGoToLabResults?: (origin: ScreenPoint) => void;
@@ -94,6 +95,7 @@ export default function HomeScreen({
   onGoToRecommendationsV3?: (origin: ScreenPoint) => void;
   onGoToFoodCamera?: (origin: ScreenPoint) => void;
   onGoToHealthProfileV3?: (origin: ScreenPoint) => void;
+  onGoToMyHealth?: (origin: ScreenPoint) => void;
 }) {
   useTranslation();
   const rtl = i18n.language === "ar";
@@ -204,6 +206,20 @@ export default function HomeScreen({
                     {!rtl && <Ionicons name="chevron-forward" size={18} color={COLORS.grayLight} />}
                   </TouchableOpacity>))}
               </View>)}
+            {onGoToMyHealth && (
+              <View testID="home-my-health" style={[styles.card, styles.recordsCard]}>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("wearables.homeEntry")}
+                  {...(Platform.OS === "web" ? {dir:"ltr" as const} : {})}
+                  style={[styles.recordRow, Platform.OS !== "web" && {direction:"ltr"}, styles.recordRowLast]}
+                  onPress={e => onGoToMyHealth({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}>
+                  <View style={[styles.recordIconBadge, { backgroundColor: COLORS.tealTint }]}>
+                    <Ionicons name="watch-outline" size={18} color={COLORS.teal} />
+                  </View>
+                  {rtl && <Ionicons name="chevron-back" size={18} color={COLORS.grayLight} />}
+                  <Text style={styles.recordLabel}>{translate("wearables.homeEntry")}</Text>
+                  {!rtl && <Ionicons name="chevron-forward" size={18} color={COLORS.grayLight} />}
+                </TouchableOpacity>
+              </View>)}
           </View>
         </ScrollView>
 
@@ -214,6 +230,7 @@ export default function HomeScreen({
             if (key === "profile") onGoToProfile?.(origin);
             if (key === "plan") onGoToRecommendationsV3?.(origin);
             if (key === "add") onGoToFoodCamera?.(origin);
+            if (key === "progress") onGoToMyHealth?.(origin);
           }}
         />
       </View>

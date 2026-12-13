@@ -1,7 +1,12 @@
 import { units } from "./core";
 import { memoryQueueStore } from "./queueStorage";
 
-const root = "/api/prototype/v1/wearables";
+// REC-09C: the integrated Backend serves wearables under the main API with the VeLora session token. The REC-09B
+// prototype root stays available for its isolated QA scripts.
+export const WEARABLE_ROOT = "/api/v1/wearables";
+export const PROTOTYPE_ROOT = "/api/prototype/v1/wearables";
+export const CONSENT_VERSION = "rec09c-v1";
+export const SOURCE_ATTESTATION_VERSION = "rec09c-source-v1";
 const providerCodes = {
   "Apple Health": "healthkit",
   "Health Connect": "health_connect",
@@ -67,6 +72,8 @@ export function syncClient(
     uuid = () => globalThis.crypto.randomUUID(),
     timeoutMs = 15000,
     storage = memoryQueueStore(),
+    root = WEARABLE_ROOT,
+    consentVersion = CONSENT_VERSION,
   } = {},
 ) {
   const parsed = new URL(baseUrl);
@@ -122,10 +129,10 @@ export function syncClient(
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       check(scope);
-      const data = await response.json();
+      const data = response.status === 204 ? null : await response.json();
       check(scope);
       if (!response.ok) {
-        const error = Error(data.code ?? "server_error");
+        const error = Error(data?.code ?? "server_error");
         error.status = response.status;
         throw error;
       }
@@ -220,7 +227,8 @@ export function syncClient(
     }
   }
   return {
-    async signIn(token) {
+    // expectedOwner: the signed-in VeLora user id; the queue opens only when the server confirms the same account.
+    async signIn(token, { expectedOwner } = {}) {
       clear();
       const scope = {
         generation,
@@ -237,6 +245,8 @@ export function syncClient(
         const session = await request(scope, "/session");
         if (!session.userId || typeof session.userId !== "string")
           throw Error("invalid_identity");
+        if (expectedOwner !== undefined && session.userId !== expectedOwner)
+          throw Error("account_mismatch");
         scope.owner = session.userId;
         scope.bucket = JSON.stringify([base, scope.owner]);
         const restored = await storage.load(scope.bucket);
@@ -305,7 +315,7 @@ export function syncClient(
         }
         await drain(scope);
         return request(scope, "/connections/" + provider, "PUT", {
-          consentVersion: "rec09b-preview-v1",
+          consentVersion,
           grantedTypes: grants,
         });
       });
@@ -359,7 +369,7 @@ export function syncClient(
           throw Error("consent_scope_changed");
         if (grants.length !== connection.grantedTypes.length)
           connection = await request(scope, "/connections/" + provider, "PUT", {
-            consentVersion: "rec09b-preview-v1",
+            consentVersion,
             grantedTypes: grants,
           });
         const previous = await request(
@@ -458,6 +468,39 @@ export function syncClient(
         await drain(scope);
         return scope.lastReceipt ?? null;
       });
+    },
+    // Delete every imported observation, connection and source confirmation of this account on the server, after
+    // dropping this account's unsent queue, so nothing deleted can be uploaded again from this phone.
+    purge() {
+      return exclusive(async (scope) => {
+        if (!scope.owner) throw Error("authentication_required");
+        await checkpoint(scope, { pending: [], revocations: [], known: {}, blocked: null, lastReceipt: null });
+        return request(scope, "/data", "DELETE");
+      });
+    },
+    verifications() {
+      const scope = current;
+      if (!scope?.owner) throw Error("authentication_required");
+      return request(scope, "/verifications");
+    },
+    // The user confirms that a source is an upper-arm cuff (bp_upper_arm_cuff) or a fingerstick meter (glucose_meter).
+    verifySource(providerName, source, device, kind) {
+      const scope = current;
+      const provider = providerCode(providerName);
+      if (!scope?.owner || !provider) throw Error("authentication_required");
+      return request(scope, "/verifications", "POST", {
+        provider, source, device: device ?? null, kind, attestationVersion: SOURCE_ATTESTATION_VERSION,
+      });
+    },
+    unverify(id) {
+      const scope = current;
+      if (!scope?.owner) throw Error("authentication_required");
+      return request(scope, "/verifications/" + encodeURIComponent(String(id)), "DELETE");
+    },
+    connections() {
+      const scope = current;
+      if (!scope?.owner) throw Error("authentication_required");
+      return request(scope, "/connections");
     },
     disconnect(providerName) {
       return exclusive(async (scope) => {

@@ -1,7 +1,7 @@
 {
   "name": "medicine-reminder-app",
   "version": "1.0.0",
-  "main": "node_modules/expo/AppEntry.js",
+  "main": "wearables/entry.js",
   "scripts": {
     "start:local": "node scripts/start-local.cjs",
     "start": "node scripts/start-local.cjs",
@@ -17,15 +17,22 @@
   "dependencies": {
     "@expo/metro-runtime": "~58.0.16",
     "@expo/vector-icons": "^15.0.3",
+    "@kingstinct/react-native-healthkit": "16.2.0",
+    "@noble/ciphers": "2.2.0",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.0.26",
     "expo-asset": "~58.0.19",
+    "expo-build-properties": "~58.0.12",
+    "expo-crypto": "~58.0.9",
+    "expo-dev-client": "58.0.23",
+    "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.11",
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
     "expo-localization": "~58.0.5",
     "expo-location": "~58.0.22",
     "expo-notifications": "~58.1.9",
+    "expo-secure-store": "~58.0.4",
     "expo-splash-screen": "~58.0.14",
     "expo-status-bar": "~58.0.5",
     "expo-updates": "~58.0.22",
@@ -35,6 +42,8 @@
     "react-dom": "19.3.0",
     "react-i18next": "^17.1.9",
     "react-native": "0.88.1",
+    "react-native-health-connect": "5.2.0",
+    "react-native-nitro-modules": "0.37.2",
     "react-native-web": "^0.21.4"
   },
   "devDependencies": {

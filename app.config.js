@@ -2,7 +2,7 @@
 // this file adds what HealthKit and Health Connect need (native modules, read permissions, development client and
 // secure storage). Identifiers default to development identifiers until the owner chooses the release identity:
 //   VELORA_IOS_BUNDLE_ID, VELORA_ANDROID_PACKAGE
-//   EXPO_PUBLIC_ALLOW_HTTP=1   cleartext HTTP to a LAN development Backend (development builds only)
+//   EXPO_PUBLIC_ALLOW_LOCAL_HTTP=true   cleartext HTTP to a LAN development Backend (development builds only)
 const HEALTH_CONNECT_READ = [
   "STEPS",
   "DISTANCE",
@@ -38,7 +38,7 @@ module.exports = ({ config }) => {
       {
         android: {
           minSdkVersion: 28,
-          usesCleartextTraffic: process.env.EXPO_PUBLIC_ALLOW_HTTP === "1",
+          usesCleartextTraffic: process.env.EXPO_PUBLIC_ALLOW_LOCAL_HTTP === "true",
         },
       },
     ],

@@ -2,7 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
-const [state,out,phase='before']=process.argv.slice(2);
+const [state,out,phase='before',fault]=process.argv.slice(2);
 if(path.basename(state)!=='original') throw Error('Original account state required');
 const base='http://127.0.0.1:5218';
 const store=JSON.parse((await fs.readFile(path.join(state,'accounts.local.json'),'utf8')).replace(/^\uFEFF/,''));
@@ -18,6 +18,11 @@ try {
  for(const lang of phase==='before'?['ar']:['en','ar']) {
   await fetch(base+'/api/User/User/preferences',{method:'PATCH',headers,body:JSON.stringify({preferredLanguage:lang})});
   const page=await browser.newPage({viewport:{width:393,height:852}});
+  let injectedGenerationConflicts=0;
+  if(fault==='busy-once'&&lang==='en') await page.route('**/api/v3/plans*',async route=>{
+   if(route.request().method()==='GET'&&injectedGenerationConflicts===0){injectedGenerationConflicts++;await route.fulfill({status:409,contentType:'application/json',body:'{"message":"Plan refresh is already running; retry shortly."}'});}
+   else await route.continue();
+  });
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(lang=>localStorage.setItem('velora.language.v1',lang),lang);
   await page.goto('http://localhost:8081/',{waitUntil:'networkidle',timeout:120000});
@@ -41,7 +46,7 @@ try {
   for(const [key,label] of [['meals',lang==='ar'?'الوجبات':'Meals'],['exercise',lang==='ar'?'التمارين الرياضية':'Exercise plan']]) {
    const title=page.getByText(label,{exact:true});if(await title.count()){await title.first().scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,`${phase}-${lang}-${key}.png`)});}
   }
-  rows.push({lang,categories,renderedFoodCards:cards,planEnglishFragments});await page.close();
+  rows.push({lang,categories,renderedFoodCards:cards,planEnglishFragments,injectedGenerationConflicts});await page.close();
  }
 }finally{
  await browser.close();
@@ -50,3 +55,4 @@ try {
 }
 console.log(JSON.stringify({rows,errors},null,2));
 if(errors.length||(phase==='after'&&rows.some(r=>r.planEnglishFragments.length)))process.exitCode=1;
+if(fault==='busy-once'&&rows.reduce((n,r)=>n+r.injectedGenerationConflicts,0)!==1)process.exitCode=1;

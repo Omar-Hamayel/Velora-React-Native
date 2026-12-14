@@ -79,8 +79,23 @@ export const getDemoRecommendations = (scenario: number) =>
 export function getRecommendationsV3(categories: Category[] = CATEGORIES, refresh = false): Promise<RecommendationsResponse> {
   const evaluation = currentEvaluation();
   if (evaluation) return Promise.resolve(evaluation.app_recommendations);
-  const q = new URLSearchParams({ categories: categories.join(","), ...(refresh ? { refresh: "true" } : {}) });
-  return apiRequest(`/api/v3/recommendations?${q.toString()}`);
+  return generationRead(retry => {
+    const q = new URLSearchParams({ categories: categories.join(","), ...(refresh && !retry ? { refresh: "true" } : {}) });
+    return apiRequest(`/api/v3/recommendations?${q.toString()}`);
+  });
+}
+
+// Another request can own the per-account generation lock. Read its result once after a short wait;
+// never force another generation on retry, retry other errors, or switch the retry to a different account.
+async function generationRead<T>(read: (retry: boolean) => Promise<T>): Promise<T> {
+  const session=getAuthToken();
+  try { return await read(false); }
+  catch(error) {
+    if (!(error instanceof ApiError) || error.status!==409) throw error;
+    await new Promise(resolve=>setTimeout(resolve,2000));
+    if(getAuthToken()!==session) throw error;
+    return read(true);
+  }
 }
 
 export type FeedbackAction = "accepted" | "declined" | "completed" | "rated";
@@ -263,7 +278,8 @@ export type PlanResponse = {
   plan_version?: number | null; changed_components?: string[] | null; plan?: Record<string, any> | null; warnings?: string[];
 };
 /** The Backend rebuilds the context and regenerates only the affected components when the stored record changed. */
-export const getPlanV3 = (refresh = false) => currentEvaluation() ? Promise.resolve(currentEvaluation()!.app_plan) : apiRequest<PlanResponse>(`/api/v3/plans${refresh ? "?refresh=true" : ""}`);
+export const getPlanV3 = (refresh = false) => currentEvaluation() ? Promise.resolve(currentEvaluation()!.app_plan)
+  : generationRead(retry=>apiRequest<PlanResponse>(`/api/v3/plans${refresh && !retry ? "?refresh=true" : ""}`));
 
 // ---------------------------------------------------------------- developer research inspection (development only)
 export type ResearchCandidate = Record<string, any> & { candidate_id: string; rank: number; name_en?: string; name_ar?: string | null;

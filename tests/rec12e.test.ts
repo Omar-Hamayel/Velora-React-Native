@@ -77,6 +77,11 @@ describe("REC-12E presentation vocabulary", () => {
     expect(measurementDateLabel("2026-12-14T08:00:00", "ar")).toBe("2026-12-14T08:00:00");
     expect(measurementDateLabel("not a timestamp", "ar")).toBe("not a timestamp");
   });
+  it("uses a supplied Arabic portion description without changing grams", () => {
+    const plan = fixture(1).plan;
+    Object.assign(plan.food.plans[0].meals[0].ingredients[0], { portion: "half cup", portion_ar: "نصف كوب" });
+    expect(mealRows(plan, "ar")[0].ingredients[0]).toBe("شوفان · 42.5 غ (نصف كوب)");
+  });
 });
 
 describe.each(Array.from({ length: 16 }, (_, mask) => [mask]))("REC-12E language invariance: disease mask %i", mask => {

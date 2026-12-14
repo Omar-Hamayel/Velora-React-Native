@@ -94,7 +94,7 @@ export function mealRows(plan: AnyObj | null | undefined, lang: Lang, index = 0)
   return (day?.meals ?? []).map((m: AnyObj) => ({
     id: String(m.meal_id), slot: presentationLabel("slot", String(m.meal_type ?? ""), lang), name: pick(m, lang, "name"),
     ingredients: (m.ingredients ?? []).map((i: AnyObj) =>
-      `${pick(i, lang, "name")} · ${i.grams} ${presentationLabel("unit", "g", lang)}${i.portion ? ` (${i.portion})` : ""}`),
+      `${pick(i, lang, "name")} · ${i.grams} ${presentationLabel("unit", "g", lang)}${i.portion ? ` (${lang === "ar" && i.portion_ar || i.portion})` : ""}`),
     nutrients: m.nutrients ?? null }));
 }
 

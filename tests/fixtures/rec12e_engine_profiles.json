@@ -1,0 +1,3095 @@
+{
+  "BLIND-P001": {
+    "fictional": true,
+    "combination_mask": 0,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "male",
+        "diagnosed_conditions": [],
+        "medications": [],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [],
+        "allergies": []
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 160,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 62,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 5.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 0,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [],
+        "available_minutes_per_day": 15,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "clear",
+        "temperature_c": 22,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P002": {
+    "fictional": true,
+    "combination_mask": 1,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "female",
+        "diagnosed_conditions": [
+          "type_2_diabetes"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "biguanide",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [],
+        "allergies": []
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 168,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 78,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 7.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 60,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "vegetarian",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "chair",
+          "mat"
+        ],
+        "available_minutes_per_day": 30,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "rain",
+        "temperature_c": 12,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P003": {
+    "fictional": true,
+    "combination_mask": 2,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "female",
+        "diagnosed_conditions": [
+          "hypertension"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "beta_blocker",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [],
+        "allergies": []
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 175,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 92,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 9,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 150,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "resistance bands"
+        ],
+        "available_minutes_per_day": 60,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "hot",
+        "temperature_c": 38,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P004": {
+    "fictional": true,
+    "combination_mask": 3,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "male",
+        "diagnosed_conditions": [
+          "type_2_diabetes",
+          "hypertension"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "biguanide",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "ccb",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "unknown",
+        "medical_clearance": "obtained",
+        "physical_limitations": [],
+        "allergies": []
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 183,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 110,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 5.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 250,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "stationary bike"
+        ],
+        "available_minutes_per_day": 15,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "clear",
+        "temperature_c": 20,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P005": {
+    "fictional": true,
+    "combination_mask": 4,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "female",
+        "diagnosed_conditions": [
+          "hypercholesterolemia"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "statin",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "unknown",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [],
+        "allergies": [
+          "milk"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 160,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 62,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 7.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 0,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "vegetarian",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [],
+        "available_minutes_per_day": 30,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "clear",
+        "temperature_c": 22,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P006": {
+    "fictional": true,
+    "combination_mask": 5,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "female",
+        "diagnosed_conditions": [
+          "type_2_diabetes",
+          "hypercholesterolemia"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "biguanide",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "statin",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [],
+        "allergies": [
+          "milk"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 168,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 78,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 9,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 65,
+          "unit": "mg/dL",
+          "timestamp": "2026-12-06",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 60,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "chair",
+          "mat"
+        ],
+        "available_minutes_per_day": 60,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "rain",
+        "temperature_c": 12,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P007": {
+    "fictional": true,
+    "combination_mask": 6,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "male",
+        "diagnosed_conditions": [
+          "hypertension",
+          "hypercholesterolemia"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "ccb",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "statin",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [],
+        "allergies": [
+          "milk"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 175,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 92,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 5.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 5.2,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 230,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 150,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "resistance bands"
+        ],
+        "available_minutes_per_day": 15,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "hot",
+        "temperature_c": 38,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P008": {
+    "fictional": true,
+    "combination_mask": 7,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "female",
+        "diagnosed_conditions": [
+          "type_2_diabetes",
+          "hypertension",
+          "hypercholesterolemia"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "insulin",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "biguanide",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "ace_inhibitor",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "statin",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [],
+        "allergies": [
+          "milk"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 183,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 110,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 7.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 250,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "vegetarian",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [
+          "walking",
+          "cycling"
+        ],
+        "available_equipment": [
+          "stationary bike"
+        ],
+        "available_minutes_per_day": 30,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "clear",
+        "temperature_c": 20,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P009": {
+    "fictional": true,
+    "combination_mask": 8,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "female",
+        "diagnosed_conditions": [
+          "insulin_resistance"
+        ],
+        "medications": [],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "unknown",
+        "physical_limitations": [
+          "limited_mobility"
+        ],
+        "allergies": [
+          "egg"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 160,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 62,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 9,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 0,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [],
+        "available_minutes_per_day": 60,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "clear",
+        "temperature_c": 22,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P010": {
+    "fictional": true,
+    "combination_mask": 9,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "male",
+        "diagnosed_conditions": [
+          "type_2_diabetes",
+          "insulin_resistance"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "biguanide",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [
+          "limited_mobility"
+        ],
+        "allergies": [
+          "egg"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 168,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 78,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 5.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 60,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "chair",
+          "mat"
+        ],
+        "available_minutes_per_day": 15,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "rain",
+        "temperature_c": 12,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {
+          "EXC-001": {
+            "shown": 5,
+            "declined": 5,
+            "completed": 0
+          }
+        }
+      }
+    }
+  },
+  "BLIND-P011": {
+    "fictional": true,
+    "combination_mask": 10,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "female",
+        "diagnosed_conditions": [
+          "hypertension",
+          "insulin_resistance"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "ace_inhibitor",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [
+          "limited_mobility"
+        ],
+        "allergies": [
+          "egg"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 175,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 92,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 7.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 150,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "vegetarian",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "resistance bands"
+        ],
+        "available_minutes_per_day": 30,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "hot",
+        "temperature_c": 38,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P012": {
+    "fictional": true,
+    "combination_mask": 11,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "female",
+        "diagnosed_conditions": [
+          "type_2_diabetes",
+          "hypertension",
+          "insulin_resistance"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "biguanide",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "beta_blocker",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [
+          "limited_mobility"
+        ],
+        "allergies": [
+          "egg"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 183,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 110,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 9,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 250,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "stationary bike"
+        ],
+        "available_minutes_per_day": 60,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "clear",
+        "temperature_c": 20,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P013": {
+    "fictional": true,
+    "combination_mask": 12,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "male",
+        "diagnosed_conditions": [
+          "hypercholesterolemia",
+          "insulin_resistance"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "statin",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [
+          "limited_mobility"
+        ],
+        "allergies": [
+          "sesame"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 160,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 62,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 5.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2025-11-01",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 0,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [],
+        "available_minutes_per_day": 15,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "clear",
+        "temperature_c": 22,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P014": {
+    "fictional": true,
+    "combination_mask": 13,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "female",
+        "diagnosed_conditions": [
+          "type_2_diabetes",
+          "hypercholesterolemia",
+          "insulin_resistance"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "biguanide",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "statin",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "unknown",
+        "medical_clearance": "obtained",
+        "physical_limitations": [
+          "limited_mobility"
+        ],
+        "allergies": [
+          "sesame"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 168,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 78,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 7.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 60,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "vegetarian",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "chair",
+          "mat"
+        ],
+        "available_minutes_per_day": 30,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "rain",
+        "temperature_c": 12,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P015": {
+    "fictional": true,
+    "combination_mask": 14,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "female",
+        "diagnosed_conditions": [
+          "hypertension",
+          "hypercholesterolemia",
+          "insulin_resistance"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "beta_blocker",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "statin",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "unknown",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [
+          "limited_mobility"
+        ],
+        "allergies": [
+          "sesame"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 175,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 92,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 9,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 148,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 150,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "resistance bands"
+        ],
+        "available_minutes_per_day": 60,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "hot",
+        "temperature_c": 38,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  },
+  "BLIND-P016": {
+    "fictional": true,
+    "combination_mask": 15,
+    "raw": {
+      "reference_date": "2026-12-06",
+      "locale": "en",
+      "medical_profile": {
+        "age": 28,
+        "sex": "male",
+        "diagnosed_conditions": [
+          "type_2_diabetes",
+          "hypertension",
+          "hypercholesterolemia",
+          "insulin_resistance"
+        ],
+        "medications": [
+          {
+            "name": "medication",
+            "class": "biguanide",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "ccb",
+            "source": "user_reported"
+          },
+          {
+            "name": "medication",
+            "class": "statin",
+            "source": "user_reported"
+          }
+        ],
+        "medication_list_status": "complete",
+        "complications": [],
+        "complication_status": "assessed",
+        "medical_clearance": "obtained",
+        "physical_limitations": [
+          "limited_mobility"
+        ],
+        "allergies": [
+          "sesame"
+        ]
+      },
+      "measurements": [
+        {
+          "name": "height",
+          "value": 183,
+          "unit": "cm",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "weight",
+          "value": 110,
+          "unit": "kg",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "sleep_duration",
+          "value": 5.5,
+          "unit": "h/night",
+          "timestamp": "2026-11-06",
+          "source": "profile",
+          "status": "user_reported",
+          "context": "usual sleep"
+        },
+        {
+          "name": "hba1c",
+          "value": 7.8,
+          "unit": "%",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "fasting_glucose",
+          "value": 65,
+          "unit": "mg/dL",
+          "timestamp": "2026-12-06",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "ldl",
+          "value": 145,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "hdl",
+          "value": 38,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "triglycerides",
+          "value": 210,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "total_cholesterol",
+          "value": 225,
+          "unit": "mg/dL",
+          "timestamp": "2026-11-16",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "systolic_bp",
+          "value": 124,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "diastolic_bp",
+          "value": 78,
+          "unit": "mmHg",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "resting_heart_rate",
+          "value": 72,
+          "unit": "bpm",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": "pulse recorded with the blood pressure reading"
+        },
+        {
+          "name": "weekly_activity_minutes",
+          "value": 250,
+          "unit": "min/week",
+          "timestamp": "2026-12-03",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        },
+        {
+          "name": "daily_steps",
+          "value": 4500,
+          "unit": "steps/day",
+          "timestamp": "2026-12-05",
+          "source": "user_entry",
+          "status": "user_reported",
+          "context": null
+        }
+      ],
+      "physical_activity": {
+        "fitness_level": "moderate",
+        "activity_level": "lightly_active"
+      },
+      "lifestyle": {
+        "dietary_pattern": "regular",
+        "dietary_restrictions": [],
+        "food_preferences": [],
+        "exercise_preferences": [],
+        "dislikes": [],
+        "available_equipment": [
+          "stationary bike"
+        ],
+        "available_minutes_per_day": 15,
+        "indoor_outdoor_preference": null,
+        "tobacco_use": null
+      },
+      "environment": {
+        "time_of_day": "morning",
+        "time_zone": "Asia/Jerusalem",
+        "weather": "clear",
+        "temperature_c": 20,
+        "outdoor_available": true,
+        "daylight": true
+      },
+      "history": {
+        "previous_recommendations": [],
+        "previous_activities": [],
+        "previous_meals": [],
+        "confirmed_portions": {},
+        "feedback": {}
+      }
+    }
+  }
+}

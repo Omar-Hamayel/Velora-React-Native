@@ -38,10 +38,15 @@ export function hasEnglishFallback(item: {
   rule_explanations?: { en?: string | null; ar?: string | null }[];
   status_note?: { en?: string | null; ar?: string | null }[];
   restrictions?: { text_en?: string; text_ar?: string }[] | null;
+  guidance?: { timing?: string | null } | null;
+  contraindications?: { restrictions?: { text_en?: string; text_ar?: string }[] }[] | null;
+  exercise_safety?: { stop_criteria?: { criteria?: { en?: string | null; ar?: string | null }[] } | null } | null;
 }): boolean {
   return !!(item.name_en && !item.name_ar || item.description_en && !item.description_ar ||
     [...item.personal_reasons ?? [], ...item.measurement_explanations ?? [], ...item.rule_explanations ?? [],
-      ...item.status_note ?? []].some(x => x.en && !x.ar) || item.restrictions?.some(x => x.text_en && !x.text_ar));
+      ...item.status_note ?? [], ...item.exercise_safety?.stop_criteria?.criteria ?? []].some(x => x.en && !x.ar) ||
+    [...item.restrictions ?? [], ...(item.contraindications ?? []).flatMap(x => x.restrictions ?? [])].some(x => x.text_en && !x.text_ar) ||
+    /[A-Za-z]/.test(item.guidance?.timing ?? "") && !/[\u0600-\u06ff]/.test(item.guidance?.timing ?? ""));
 }
 
 export function planStatusText(status: string | null | undefined, reason: string | null | undefined, lang: Language): string {
@@ -54,7 +59,7 @@ export function planStatusText(status: string | null | undefined, reason: string
 export function planHasEnglishFallback(plan: Record<string, any>): boolean {
   const missing = (x: Record<string, any>, field: string) => !!(x[`${field}_en`] && !x[`${field}_ar`]);
   const food = (plan.food?.plans?.[0]?.meals ?? []).some((m: Record<string, any>) => missing(m, "name") ||
-    (m.ingredients ?? []).some((x: Record<string, any>) => missing(x, "name") || /[A-Za-z]/.test(x.portion ?? "")));
+    (m.ingredients ?? []).some((x: Record<string, any>) => missing(x, "name") || !x.portion_ar && /[A-Za-z]/.test(x.portion ?? "")));
   const exercise = (plan.exercise?.plans?.[0]?.week ?? []).some((d: Record<string, any>) =>
     (d.sessions ?? []).some((x: Record<string, any>) => missing(x, "name") ||
       typeof x.intensity === "string" && /\s/.test(x.intensity) && /[A-Za-z]/.test(x.intensity)));

@@ -1,0 +1,162 @@
+{
+  "engine_commit": "24fe60bacf527fc8711081c27f896f76970f62f5",
+  "fictional_profiles": 16,
+  "locales": [
+    "en",
+    "ar"
+  ],
+  "policies": [
+    "production",
+    "physician_signed_pilot"
+  ],
+  "rows": [
+    {
+      "profile_id": "BLIND-P001",
+      "combination_mask": 0,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P002",
+      "combination_mask": 1,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P003",
+      "combination_mask": 2,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P004",
+      "combination_mask": 3,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P005",
+      "combination_mask": 4,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P006",
+      "combination_mask": 5,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P007",
+      "combination_mask": 6,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P008",
+      "combination_mask": 7,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P009",
+      "combination_mask": 8,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P010",
+      "combination_mask": 9,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P011",
+      "combination_mask": 10,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P012",
+      "combination_mask": 11,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P013",
+      "combination_mask": 12,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P014",
+      "combination_mask": 13,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P015",
+      "combination_mask": 14,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    },
+    {
+      "profile_id": "BLIND-P016",
+      "combination_mask": 15,
+      "equal": {
+        "direct": true,
+        "internal_plan": true,
+        "released_plans": true
+      }
+    }
+  ],
+  "all_equal": true,
+  "seconds": 107.58675699983723,
+  "input_sha256": "1974e5ac091f2cd7409a7bda0d6bc378ad095b3655b1c01bcc2eebe4c29bd658",
+  "scope": "offline unchanged committed engine; actual recommendation IDs/ranks/scores/eligibility and actual internal/released plan quantities; no HTTP or application DB"
+}

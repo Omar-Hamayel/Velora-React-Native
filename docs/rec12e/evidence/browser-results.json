@@ -1,0 +1,120 @@
+{
+  "fixtureOnly": true,
+  "noApplicationDatabase": true,
+  "results": [
+    {
+      "lang": "en",
+      "width": 320,
+      "layout": {
+        "textAlign": "left",
+        "direction": "ltr",
+        "title": {
+          "x": 83,
+          "right": 259,
+          "width": 176
+        },
+        "icon": {
+          "x": 31,
+          "right": 71,
+          "width": 40
+        },
+        "horizontalOverflow": false
+      },
+      "assertions": {
+        "directionCorrect": true,
+        "textAligned": true,
+        "iconOnLeadingEdge": true,
+        "noHorizontalOverflow": true,
+        "noTechnicalTokens": true,
+        "fallbackNotice": true,
+        "localizedPlan": true
+      }
+    },
+    {
+      "lang": "ar",
+      "width": 320,
+      "layout": {
+        "textAlign": "right",
+        "direction": "rtl",
+        "title": {
+          "x": 61,
+          "right": 237,
+          "width": 176
+        },
+        "icon": {
+          "x": 249,
+          "right": 289,
+          "width": 40
+        },
+        "horizontalOverflow": false
+      },
+      "assertions": {
+        "directionCorrect": true,
+        "textAligned": true,
+        "iconOnLeadingEdge": true,
+        "noHorizontalOverflow": true,
+        "noTechnicalTokens": true,
+        "fallbackNotice": true,
+        "localizedPlan": true
+      }
+    },
+    {
+      "lang": "en",
+      "width": 393,
+      "layout": {
+        "textAlign": "left",
+        "direction": "ltr",
+        "title": {
+          "x": 83,
+          "right": 332,
+          "width": 249
+        },
+        "icon": {
+          "x": 31,
+          "right": 71,
+          "width": 40
+        },
+        "horizontalOverflow": false
+      },
+      "assertions": {
+        "directionCorrect": true,
+        "textAligned": true,
+        "iconOnLeadingEdge": true,
+        "noHorizontalOverflow": true,
+        "noTechnicalTokens": true,
+        "fallbackNotice": true,
+        "localizedPlan": true
+      }
+    },
+    {
+      "lang": "ar",
+      "width": 393,
+      "layout": {
+        "textAlign": "right",
+        "direction": "rtl",
+        "title": {
+          "x": 61,
+          "right": 310,
+          "width": 249
+        },
+        "icon": {
+          "x": 322,
+          "right": 362,
+          "width": 40
+        },
+        "horizontalOverflow": false
+      },
+      "assertions": {
+        "directionCorrect": true,
+        "textAligned": true,
+        "iconOnLeadingEdge": true,
+        "noHorizontalOverflow": true,
+        "noTechnicalTokens": true,
+        "fallbackNotice": true,
+        "localizedPlan": true
+      }
+    }
+  ],
+  "errors": [],
+  "unexpectedRequests": []
+}

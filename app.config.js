@@ -21,6 +21,7 @@ const pluginName = (plugin) => (Array.isArray(plugin) ? plugin[0] : plugin);
 
 module.exports = ({ config }) => {
   const added = [
+    ["./plugins/withShortNativePaths.cjs", { ninjaPath: process.env.VELORA_NINJA }],
     [
       "@kingstinct/react-native-healthkit",
       {

@@ -54,14 +54,14 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
 
   return (
     <Card>
-      <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}
+      <TouchableOpacity testID={`recommendation-card-toggle-${item.candidate_id}`} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}
         style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
         <IconBadge icon={CATEGORY_ICON[item.category]} background={bg} color={fg} size={40} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={[s.caption, { color: fg, fontWeight: "700" }]}>{translate(`v3.categories.${item.category}`)}</Text>
-          <Text style={s.h3} contentDirection={lang === "ar" && !item.name_ar ? "ltr" : undefined}>{name}</Text>
+          <Text style={s.h3} contentDirection={lang === "ar" && !/[\u0600-\u06ff]/.test(name) ? "ltr" : undefined}>{name}</Text>
           {!!description && description !== name && <Text style={s.muted} numberOfLines={open ? undefined : 2}
-            contentDirection={lang === "ar" && !item.description_ar ? "ltr" : undefined}>{description}</Text>}
+            contentDirection={lang === "ar" && !/[\u0600-\u06ff]/.test(description) ? "ltr" : undefined}>{description}</Text>}
           <View style={[s.row, { gap: 6, marginTop: 2 }]}>
             {research && <Pill tone="blue" label={translate("experience.research.rankScore", { rank: item.rank, score: scoreText(item.ranking_score) })} />}
             {research && (item as ResearchItem).evidence_tier === "experimental"

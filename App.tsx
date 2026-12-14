@@ -326,7 +326,6 @@ function AppContent() {
             onGoToFoodCamera={RECOMMENDATIONS_V3_ENABLED ? transitionTo("foodCamera") : undefined}
             onGoToHealthProfileV3={RECOMMENDATIONS_V3_ENABLED ? transitionTo("healthProfileV3") : undefined}
             onGoToMyHealth={transitionTo("myHealth")}
-            onGoToResearchProfiles={RECOMMENDATIONS_V3_ENABLED ? transitionTo("researchProfiles") : undefined}
           />
         )}
         {screen === "myHealth" && (

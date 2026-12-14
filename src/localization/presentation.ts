@@ -2,13 +2,29 @@
 import en from "./locales/rec12e.en.json";
 import ar from "./locales/rec12e.ar.json";
 import { i18n, type Language } from "./core";
+import { arabicDisplayText } from "./catalogArabic";
+import { userFacingText } from "./technicalText";
 
 export const presentationResources = { en, ar };
 type Group = "slot" | "day" | "intensity" | "status" | "unit";
+export function measurementName(name: string, lang: Language): string {
+  for (const key of [`v3.measurement.${name}`, `experience.inspector.var.${name}`])
+    if (i18n.exists(key, { lng: lang })) return String(i18n.getFixedT(lang)(key));
+  return presentationResources[lang].unknownLabel;
+}
 export function presentationText(key: "fallbackNotice" | "restrictionUnavailable" | "missingInformation" | "unknownLabel", lang: Language): string {
   return presentationResources[lang][key];
 }
 export function presentationLabel(group: Group, value: string, lang: Language): string {
+  value = userFacingText(value);
+  if (group === "unit" && lang === "ar") {
+    const extra: Record<string,string> = { "kg/m2":"كغ/م²", "index":"مؤشر", "uU/mL":"ميكرووحدة/مل", "count":"إجابة", "score":"درجة", "mg/g":"ملغ/غ", "mL/min/1.73m2":"مل/دقيقة/1.73م²" };
+    if (Object.hasOwn(extra,value)) return extra[value];
+  }
+  if (lang === "ar") {
+    const localized = arabicDisplayText(value);
+    if (localized !== value) return localized;
+  }
   const values = presentationResources[lang][group] as Record<string, string>;
   if (Object.hasOwn(values, value)) return values[value];
   if (group === "unit") return value; // Never replace an unrecognised medical unit or imply conversion.
@@ -42,11 +58,12 @@ export function hasEnglishFallback(item: {
   contraindications?: { restrictions?: { text_en?: string; text_ar?: string }[] }[] | null;
   exercise_safety?: { stop_criteria?: { criteria?: { en?: string | null; ar?: string | null }[] } | null } | null;
 }): boolean {
-  return !!(item.name_en && !item.name_ar || item.description_en && !item.description_ar ||
+  const missing = (en?: string | null, ar?: string | null) => !!(en && !ar && /[A-Za-z]/.test(arabicDisplayText(en)));
+  return !!(missing(item.name_en, item.name_ar) || missing(item.description_en, item.description_ar) ||
     [...item.personal_reasons ?? [], ...item.measurement_explanations ?? [], ...item.rule_explanations ?? [],
-      ...item.status_note ?? [], ...item.exercise_safety?.stop_criteria?.criteria ?? []].some(x => x.en && !x.ar) ||
-    [...item.restrictions ?? [], ...(item.contraindications ?? []).flatMap(x => x.restrictions ?? [])].some(x => x.text_en && !x.text_ar) ||
-    /[A-Za-z]/.test(item.guidance?.timing ?? "") && !/[\u0600-\u06ff]/.test(item.guidance?.timing ?? ""));
+      ...item.status_note ?? [], ...item.exercise_safety?.stop_criteria?.criteria ?? []].some(x => missing(x.en, x.ar)) ||
+    [...item.restrictions ?? [], ...(item.contraindications ?? []).flatMap(x => x.restrictions ?? [])].some(x => missing(x.text_en, x.text_ar)) ||
+    /[A-Za-z]/.test(arabicDisplayText(item.guidance?.timing ?? "")) && !/[\u0600-\u06ff]/.test(item.guidance?.timing ?? ""));
 }
 
 export function planStatusText(status: string | null | undefined, reason: string | null | undefined, lang: Language): string {
@@ -57,7 +74,7 @@ export function planStatusText(status: string | null | undefined, reason: string
 
 /** Inspect only content fields that plan rows display, not internal metadata or withheld content. */
 export function planHasEnglishFallback(plan: Record<string, any>): boolean {
-  const missing = (x: Record<string, any>, field: string) => !!(x[`${field}_en`] && !x[`${field}_ar`]);
+  const missing = (x: Record<string, any>, field: string) => !!(x[`${field}_en`] && !x[`${field}_ar`] && /[A-Za-z]/.test(arabicDisplayText(x[`${field}_en`])));
   const food = (plan.food?.plans?.[0]?.meals ?? []).some((m: Record<string, any>) => missing(m, "name") ||
     (m.ingredients ?? []).some((x: Record<string, any>) => missing(x, "name") || !x.portion_ar && /[A-Za-z]/.test(x.portion ?? "")));
   const exercise = (plan.exercise?.plans?.[0]?.week ?? []).some((d: Record<string, any>) =>

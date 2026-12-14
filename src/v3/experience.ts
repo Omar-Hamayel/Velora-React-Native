@@ -4,7 +4,8 @@
 import { i18n, translate } from "../localization/core";
 import type { CategoryResult, RecommendationItem, RecommendationsResponse } from "../api/v3Api";
 import { pick, type Lang } from "./display";
-import { missingInformationText, presentationLabel } from "../localization/presentation";
+import { measurementName, missingInformationText, presentationLabel } from "../localization/presentation";
+import { arabicDisplayText } from "../localization/catalogArabic";
 
 export type WithheldReason = { type: string; specialist?: string; questions?: string[]; item?: string; reason?: string; rule?: string };
 export type CategoryKind = "available" | "withheld" | "safety" | "information" | "empty" | "unavailable";
@@ -106,7 +107,7 @@ export function instructions(item: RecommendationItem, lang: Lang): string[] {
   if ((item.category === "daily_habits" || item.category === "wellness") && x.guidance?.timing) {
     out.push(translate("experience.instr.timing", { timing: String(x.guidance.timing) }));
   }
-  return out;
+  return lang === "ar" ? out.map(arabicDisplayText) : out;
 }
 
 export type MeasurementLine = { name: string; label: string; value: string; date: string | null };
@@ -116,7 +117,7 @@ export function relevantMeasurements(item: RecommendationItem, lang: Lang): Meas
   const rows = ((item as any).relevant_measurements ?? []) as { name: string; value: number; unit: string; date?: string | null }[];
   const fmt = new Intl.NumberFormat(lang === "ar" ? "ar" : "en", { maximumFractionDigits: 1 });
   return rows.filter(r => r && r.value !== null && r.value !== undefined).map(r => ({
-    name: r.name, label: translate(`v3.measurement.${r.name}`, { defaultValue: r.name.replace(/_/g, " ") }),
+    name: r.name, label: measurementName(r.name, lang),
     value: `${fmt.format(r.value)} ${presentationLabel("unit", r.unit, lang)}`, date: r.date ?? (r as typeof r & { measured_at?: string | null }).measured_at ?? null }));
 }
 
@@ -140,6 +141,11 @@ export function categoryCounts(recs: RecommendationsResponse | null | undefined)
   const out: Record<string, number> = {};
   for (const [k, v] of Object.entries(recs?.categories ?? {})) out[k] = (v?.items ?? []).length;
   return out;
+}
+
+/** Every available category gets a Home preview; only already-released items are used, in their existing order. */
+export function homePicks(recs: RecommendationsResponse | null | undefined): RecommendationItem[] {
+  return (["food", "exercise", "daily_habits", "wellness"] as const).flatMap(c => (recs?.categories[c]?.items ?? []).slice(0, 1));
 }
 
 /** Bilingual safety message list for today's exercise decision. */

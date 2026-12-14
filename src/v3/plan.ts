@@ -5,12 +5,16 @@
 import type { EducationItem, PlanResponse } from "../api/v3Api";
 import { translate } from "../localization/core";
 import { presentationLabel } from "../localization/presentation";
+import { arabicDisplayText } from "../localization/catalogArabic";
+import { userFacingText } from "../localization/technicalText";
 
 export type Lang = "en" | "ar";
 type AnyObj = Record<string, any>;
 
-const pick = (o: AnyObj | null | undefined, lang: Lang, base: string): string =>
-  String((lang === "ar" ? o?.[`${base}_ar`] : null) || o?.[`${base}_en`] || o?.[base] || "");
+const pick = (o: AnyObj | null | undefined, lang: Lang, base: string): string => {
+  const text = String((lang === "ar" ? o?.[`${base}_ar`] : null) || o?.[`${base}_en`] || o?.[base] || "");
+  return userFacingText(lang === "ar" ? arabicDisplayText(text) : text);
+};
 
 export type PlanStatusKind = "withheld" | "withheld_test" | "generated_test" | "production" | "other";
 export function planStatusKind(r: PlanResponse | null | undefined): PlanStatusKind {

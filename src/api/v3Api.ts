@@ -6,6 +6,7 @@ import { debugErrors, describeFailure, parseBody } from "./errorText";
 
 export type Category = "food" | "exercise" | "daily_habits" | "wellness";
 export const CATEGORIES: Category[] = ["food", "exercise", "daily_habits", "wellness"];
+export const getDeploymentInfo = () => apiRequest<{ testing_deployment: boolean }>("/api/v3/deployment");
 
 export type Bilingual = { en?: string | null; ar?: string | null };
 export type Restriction = { code?: string; text_en?: string; text_ar?: string };
@@ -53,6 +54,7 @@ export type CategoryResult = {
 };
 
 export type RecommendationsResponse = {
+  testing_deployment?: boolean;
   run_id: string; requested_at: string; cached: boolean; mode: string; test_only: boolean; withheld: boolean;
   clinical_rule_version: string; approved_rule_count: number; context_warnings: string[];
   categories: Partial<Record<Category, CategoryResult>>; disclaimer: string;
@@ -117,6 +119,7 @@ export const removeComplicationV3 = (id: number) =>
 export const setMedicationClassV3 = (id: number, medicationClass: string | null) =>
   apiRequest(`/api/v3/health-profile/medications/${id}/class`, { method: "PUT", body: JSON.stringify({ medicationClass }) });
 export const MEASUREMENT_UNITS: Record<string, string> = {
+  mscoff_yes: "count", paid5_total: "score",
   daily_steps: "steps/day", resting_heart_rate: "bpm", exercise_heart_rate: "bpm", weekly_activity_minutes: "min/week",
   sedentary_minutes: "min/day", sleep_duration: "h/night", waist_circumference: "cm", weight: "kg", random_glucose: "mg/dL",
   // REC-08 (Q15): kidney and potassium results (lab report, entered with the test date)
@@ -248,6 +251,7 @@ export const getEducationV3 = (categories: Category[] = CATEGORIES) =>
 
 // ---------------------------------------------------------------- generated lifestyle plan
 export type PlanResponse = {
+  testing_deployment?: boolean;
   run_id: string; requested_at: string; cached: boolean; mode: string; test_only: boolean; approved_rule_count: number;
   status: "withheld_pending_rule_approval" | "withheld_test_only" | "generated_test_only" | string; reason?: string | null;
   plan_version?: number | null; changed_components?: string[] | null; plan?: Record<string, any> | null; warnings?: string[];

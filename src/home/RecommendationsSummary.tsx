@@ -13,7 +13,7 @@ import { ApiError } from "../api/authApi";
 import { CATEGORIES, getPlanV3, getRecommendationsV3, sendRecommendationFeedback, type Category, type FeedbackAction,
   type PlanResponse, type RecommendationsResponse } from "../api/v3Api";
 import { itemName, reasons, type Lang } from "../v3/display";
-import { categoryView, todayMessages, updatedLine } from "../v3/experience";
+import { categoryView, homePicks, todayMessages, updatedLine } from "../v3/experience";
 import { planStatusKind, todayRows } from "../v3/plan";
 import { CATEGORY_COLOR, CATEGORY_ICON } from "../v3/RecommendationCard";
 import { Card, COLORS, IconButton, Pill, s, SectionHeader } from "../v3/ui";
@@ -58,7 +58,7 @@ export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (ta
     try { await sendRecommendationFeedback(id, a); setSent(x => ({ ...x, [id]: a })); } catch (e) { setError((e as Error).message); }
   };
 
-  const picks = recs ? CATEGORIES.flatMap(c => (recs.categories[c]?.items ?? []).slice(0, c === "food" || c === "exercise" ? 2 : 1)).slice(0, 4) : [];
+  const picks = homePicks(recs);
   const kind = planStatusKind(plan);
   const today = kind === "generated_test" || kind === "production" ? todayRows(plan!.plan, lang) : [];
   const safety = todayMessages(recs, lang);
@@ -66,6 +66,9 @@ export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (ta
 
   return (
     <View style={{ gap: 10 }}>
+      {recs?.testing_deployment && <Text style={s.caption} testID="testing-build-notice">{lang === "ar"
+        ? "نسخة خاصة لاختبار مشروع التخرج. استخدم بيانات صحية للاختبار فقط؛ ليست نصيحة طبية."
+        : "Private graduation testing build. Test health records only; not clinical advice."}</Text>}
       <SectionHeader title={translate("experience.home.forYou")} subtitle={updated}
         right={<IconButton icon="refresh" label={translate("v3.refresh")} busy={refreshing} onPress={() => void load(true)} />}
         action={translate("experience.viewAll")} onAction={() => onOpen()} />
@@ -94,9 +97,8 @@ export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (ta
                   : <Pill tone={v.kind === "safety" ? "amber" : v.kind === "withheld" ? "gray" : "blue"}
                       icon={v.kind === "safety" ? "warning-outline" : v.kind === "withheld" ? "hourglass-outline" : "information-circle-outline"}
                       label={translate(`experience.home.short.${v.kind}`)} />}
-                <Text style={[s.caption, { fontSize: 11 }]} numberOfLines={2}>
-                  {v.kind === "available" ? (v.eligible !== null ? translate("experience.home.ofEligible", { eligible: v.eligible }) : " ")
-                    : (v.details[0] ?? v.headline)}</Text>
+                {v.kind !== "available" && <Text style={[s.caption, { fontSize: 11 }]} numberOfLines={2}>
+                  {v.details[0] ?? v.headline}</Text>}
               </TouchableOpacity>);
           })}
         </View>)}

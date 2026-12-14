@@ -67,7 +67,7 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
         {today.allowed && today.before.map((m, i) => <Text key={"b" + i} style={s.text} testID="plan-before-starting">• {m}</Text>)}
       </Card>}
       <Card tone="notice">
-        {production ? <>
+        {data.testing_deployment ? <Text style={s.h2}>{translate("v3.plan.title")}</Text> : production ? <>
           <Text style={s.h2}>{translate("v3.plan.reviewedBanner")}</Text>
           {basis?.verbal && !basis.written && <Text style={s.muted}>{translate("v3.plan.basisVerbal")}</Text>}
           {basis?.written && <Text style={s.muted}>{translate("v3.plan.basisSigned")}</Text>}

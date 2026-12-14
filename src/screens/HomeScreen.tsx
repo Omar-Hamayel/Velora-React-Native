@@ -19,7 +19,6 @@ import WeatherCard from "../home/WeatherCard";
 import RecommendationsSummary from "../home/RecommendationsSummary";
 import HealthOverview from "../home/HealthOverview";
 import UpcomingCard from "../home/UpcomingCard";
-import ResearchEntryCard from "../home/ResearchEntryCard";
 import QuickActions, { type QuickAction } from "../home/QuickActions";
 import { COLORS, useTopInset } from "../v3/ui";
 
@@ -127,7 +126,6 @@ export default function HomeScreen({
             {HOME_LEGACY ? <RecommendationList />
               : onGoToRecommendationsV3 && <RecommendationsSummary key={recsKey} onOpen={tab => openRecs(tab)} onRecs={onRecs} />}
             {onGoToMyHealth && <HealthOverview onOpen={() => onGoToMyHealth(ORIGIN)} />}
-            {onGoToResearchProfiles && <ResearchEntryCard onOpen={() => onGoToResearchProfiles(ORIGIN)} />}
             <UpcomingCard onOpenReminders={() => onGoToReminders?.(ORIGIN)} onOpenKind={openKind} />
             <QuickActions actions={quick} />
           </View>

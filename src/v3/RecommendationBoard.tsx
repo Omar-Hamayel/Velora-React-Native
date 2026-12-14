@@ -35,9 +35,10 @@ export default function RecommendationBoard({ data, category, lang, marks, onFee
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={s.h2}>{translate(`v3.categories.${category}`)}</Text>
             <Text style={[s.muted, view.kind !== "available" && { color: view.kind === "safety" ? COLORS.amber : COLORS.gray }]}
-              testID={`category-status-${category}`}>{view.headline}</Text>
+              testID={`category-status-${category}`}>{!research && view.kind === "available"
+                ? translate("experience.count", { count: view.returned }) : view.headline}</Text>
           </View>
-          {c?.release_label && c.release_label !== "graduation_research" && <Pill tone="amber" label={translate("experience.pilotLabel")} />}
+          {c?.release_label && c.release_label !== "graduation_research" && !data.testing_deployment && <Pill tone="amber" label={translate("experience.pilotLabel")} />}
         </View>
         {view.details.map((d, i) => <Text key={i} style={s.muted}>• {d}</Text>)}
         {!!view.notice && <Pill tone="blue" icon="language-outline" label={view.notice} />}

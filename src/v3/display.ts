@@ -2,24 +2,29 @@
 // missing information and category status messages. Unit tested in tests/v3.test.ts.
 import type { Bilingual, CategoryResult, RecommendationItem, Restriction } from "../api/v3Api";
 import { presentationText, presentationLabel } from "../localization/presentation";
+import { arabicDisplayText } from "../localization/catalogArabic";
+import { userFacingText } from "../localization/technicalText";
 
 export type Lang = "en" | "ar";
 
 export function pick(text: Bilingual | undefined | null, lang: Lang): string {
   if (!text) return "";
-  return (lang === "ar" ? text.ar || text.en : text.en || text.ar) ?? "";
+  const value = (lang === "ar" ? text.ar || text.en : text.en || text.ar) ?? "";
+  return userFacingText(lang === "ar" ? arabicDisplayText(value) : value);
 }
 
 export function itemName(item: RecommendationItem, lang: Lang): string {
-  return (lang === "ar" && item.name_ar) || item.name_en;
+  return lang === "ar" ? arabicDisplayText(item.name_ar || item.name_en) : item.name_en;
 }
 
 export function itemDescription(item: RecommendationItem, lang: Lang): string {
-  return (lang === "ar" ? item.description_ar || item.description_en : item.description_en || item.description_ar) ?? "";
+  const text = (lang === "ar" ? item.description_ar || item.description_en : item.description_en || item.description_ar) ?? "";
+  return lang === "ar" ? arabicDisplayText(text) : text;
 }
 
 export function restrictionText(r: Restriction, lang: Lang): string {
-  return (lang === "ar" ? r.text_ar || r.text_en : r.text_en || r.text_ar) || presentationText("restrictionUnavailable", lang);
+  const text = (lang === "ar" ? r.text_ar || r.text_en : r.text_en || r.text_ar) || presentationText("restrictionUnavailable", lang);
+  return lang === "ar" ? arabicDisplayText(text) : text;
 }
 
 /** Reasons shown under "why this suits you": preferences first, then measurements, then rules. */

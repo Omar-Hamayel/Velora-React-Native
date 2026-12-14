@@ -140,10 +140,12 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile }: { onB
         {research && category !== "plan" && category !== "activity" && <ResearchView key={category} category={category} lang={lang} />}
         {category === "activity" && <ActivityList entries={activity} lang={lang} />}
         {!loading && category === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} />}
-        {!loading && today && today.messages.length > 0 && (
-          <Card tone={today.allowed ? "default" : "notice"}>
+        {!loading && today && (today.messages.length > 0 || today.before.length > 0) && (
+          <Card tone={today.allowed && today.before.length === 0 ? "default" : "notice"}>
             <Text style={s.h2}>{translate("v3.plan.todaySafetyTitle")}</Text>
             {today.messages.map((m, i) => <Text key={i} style={s.text}>• {m}</Text>)}
+            {today.allowed && today.before.length > 0 && <Text style={s.label}>{translate("v3.plan.beforeStarting")}</Text>}
+            {today.allowed && today.before.map((m, i) => <Text key={"b" + i} style={s.text} testID="today-before-starting">• {m}</Text>)}
           </Card>)}
         {!loading && current?.release_label && <Text style={[s.muted, { color: COLORS.amber }]}>{translate("v3.plan.pilotBanner")}</Text>}
         {!loading && category !== "plan" && category !== "activity" && message && (

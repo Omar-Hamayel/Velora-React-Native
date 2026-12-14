@@ -56,11 +56,13 @@ export function pendingSpecialists(plan: AnyObj | null | undefined, c: PlanCompo
 }
 
 /** REC-08: today's exercise safety decision (always delivered, whatever the release status). */
-export function todaySafety(plan: AnyObj | null | undefined, lang: Lang): { status: string; allowed: boolean; messages: string[] } | null {
+export function todaySafety(plan: AnyObj | null | undefined, lang: Lang): { status: string; allowed: boolean; messages: string[]; before: string[] } | null {
   const t = plan?.release?.safety?.exercise_today;
   if (!t) return null;
-  return { status: String(t.status), allowed: t.allowed !== false,
-           messages: (t.messages ?? []).map((m: AnyObj) => String((lang === "ar" ? m.ar : m.en) || m.en || "")) };
+  const text = (m: AnyObj) => String((lang === "ar" ? m.ar : m.en) || m.en || "");
+  return { status: String(t.status), allowed: t.allowed !== false, messages: (t.messages ?? []).map(text),
+           // REC-11: unmet checks a session needs first (e.g. signed Q05: glucose within 30 minutes on insulin)
+           before: [...new Set<string>((t.before_starting ?? []).filter((c: AnyObj) => c && c.satisfied !== true).map(text).filter(Boolean))] };
 }
 
 /** REC-07: the stop criteria every session carries (the same list on every session), in the selected language. */

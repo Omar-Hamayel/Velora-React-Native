@@ -57,11 +57,13 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
         {safety.map((m, i) => <Text key={i} style={s.text}>• {lang === "en" ? m.text : translate(`v3.plan.withheldStatus.${m.status}`,
           { defaultValue: m.text })}</Text>)}
       </Card>}
-      {today && (!today.allowed || today.messages.length > 0) && <Card tone="notice">
+      {today && (!today.allowed || today.messages.length > 0 || today.before.length > 0) && <Card tone="notice">
         <Text style={[s.h2, { color: COLORS.amber }]}>{translate("v3.plan.todaySafetyTitle")}</Text>
         {!today.allowed && <Text style={s.text}>{translate(`v3.plan.withheldStatus.${today.status}`,
           { defaultValue: translate("v3.status.postponedToday") })}</Text>}
         {today.messages.map((m, i) => <Text key={i} style={s.text}>• {m}</Text>)}
+        {today.allowed && today.before.length > 0 && <Text style={s.label}>{translate("v3.plan.beforeStarting")}</Text>}
+        {today.allowed && today.before.map((m, i) => <Text key={"b" + i} style={s.text} testID="plan-before-starting">• {m}</Text>)}
       </Card>}
       <Card tone="notice">
         {production ? <>

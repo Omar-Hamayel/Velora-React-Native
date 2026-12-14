@@ -8,7 +8,7 @@ export function useWearableForegroundSync(enabled: boolean): void {
     if (!enabled || Platform.OS === "web") return;
     let cancelled = false;
     const run = () => {
-      void import("./appHealthSync").then(m => { if (!cancelled) return m.healthSync().autoSync(); }).catch(() => undefined);
+      void import("./appHealthSync").then(m => { if (!cancelled && m.healthCapability() === "native") return m.healthSync().autoSync(); }).catch(() => undefined);
     };
     run();
     const subscription = AppState.addEventListener("change", state => { if (state === "active") run(); });

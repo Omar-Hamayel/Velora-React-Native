@@ -12,7 +12,9 @@ const AUTO_SYNC_INTERVAL_MS = 15 * 60 * 1000;
 /** Maps an error to a short, user-safe status code shown by the screen. */
 export function errorCode(error) {
   const m = error?.message ?? "";
-  if (m === "permission" || m === "unavailable" || m === "account_mismatch") return m;
+  if (m === "permission" || m === "unavailable" || m === "expo_go" || m === "account_mismatch") return m;
+  // a development build without the native module linked (the libraries' own linking errors)
+  if (/doesn't seem to be linked|not linked|NitroModules|TurboModuleRegistry/i.test(m)) return "unavailable";
   if (m.startsWith("queue_")) return "storage";
   if (["unauthorized", "authentication_required", "invalid_identity"].includes(m) || error?.status === 401) return "auth";
   if (["consent_changed", "consent_scope_changed", "consent_withdrawn", "type_not_consented", "record_revision_conflict",

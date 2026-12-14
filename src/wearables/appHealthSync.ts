@@ -12,6 +12,13 @@ export function platformProviderName(): string | null {
   return Platform.OS === "android" ? "Health Connect" : Platform.OS === "ios" ? "Apple Health" : null;
 }
 
+/** REC-11: "expo_go" inside Expo Go (no HealthKit or Health Connect), "native" in a VeLora build, "unavailable" on web. */
+export function healthCapability(): "expo_go" | "native" | "unavailable" {
+  if (!platformProviderName()) return "unavailable";
+  const { nativeHealthCapability } = require("../../wearables/native");
+  return nativeHealthCapability();
+}
+
 export function healthSync(): HealthSync {
   if (instance) return instance;
   const { secureQueue } = require("../../wearables/secureQueue");

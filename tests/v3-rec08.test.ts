@@ -55,7 +55,7 @@ describe("REC-08 plan release", () => {
     expect(withheldComponent(plan, "food")).toEqual({ status: "withheld", reason: "waiting for specialist sign-off" });
   });
   it("delivers today's safety decision in the selected language", () => {
-    expect(todaySafety(plan, "ar")).toEqual({ status: "no_exercise_today", allowed: false, messages: ["لا رياضة اليوم."] });
+    expect(todaySafety(plan, "ar")).toEqual({ status: "no_exercise_today", allowed: false, messages: ["لا رياضة اليوم."], before: [] });
     expect(todaySafety({}, "en")).toBeNull();
   });
   it("names the new direct-recommendation statuses in both languages", () => {
@@ -84,7 +84,7 @@ describe("REC-08 direct recommendations", () => {
     expect(stopCriteria(item, "en")).toEqual(["Stop. Call 101 now", "Stop and call your doctor"]);
     expect(reasons(item, "en")).toContain("Selected because it passed every safety rule that applies to you");
     expect(directTodaySafety({ safety: { exercise_today: { status: "no_exercise_today", allowed: false,
-      messages: [{ en: "BP 185/100", ar: "لا" }] } } }, "en")).toEqual({ status: "no_exercise_today", allowed: false, messages: ["BP 185/100"] });
+      messages: [{ en: "BP 185/100", ar: "لا" }] } } }, "en")).toEqual({ status: "no_exercise_today", allowed: false, messages: ["BP 185/100"], before: [] });
     expect(directTodaySafety({}, "en")).toBeNull();
   });
 });

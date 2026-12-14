@@ -35,11 +35,20 @@ export function stopCriteria(item: RecommendationItem, lang: Lang): string[] {
 }
 
 /** REC-08: today's exercise decision from a recommendations response (null when there is none). */
+export type BeforeStartingCheck = Bilingual & { question?: string; check?: string; satisfied?: boolean };
+
+/** REC-11: the checks a session needs first (signed Q05 glucose within 30 minutes for insulin or secretagogue users,
+ *  blood pressure before moderate activity, ...). Only the unmet ones are shown: they are a request, not a status. */
+export function beforeStarting(checks: BeforeStartingCheck[] | null | undefined, lang: Lang): string[] {
+  return [...new Set((checks ?? []).filter(c => c && c.satisfied !== true).map(c => pick(c, lang)).filter(Boolean))];
+}
+
 export function directTodaySafety(data: { safety?: { exercise_today?: { status: string; allowed: boolean;
-    messages?: Bilingual[] } | null } | null } | null | undefined, lang: Lang) {
+    messages?: Bilingual[]; before_starting?: BeforeStartingCheck[] | null } | null } | null } | null | undefined, lang: Lang) {
   const t = data?.safety?.exercise_today;
   if (!t) return null;
-  return { status: t.status, allowed: t.allowed, messages: (t.messages ?? []).map(m => pick(m, lang)).filter(Boolean) };
+  return { status: t.status, allowed: t.allowed, messages: (t.messages ?? []).map(m => pick(m, lang)).filter(Boolean),
+           before: beforeStarting(t.before_starting, lang) };
 }
 
 /** Precautions: restrictions, contraindication notes and a medical-clearance requirement (only what rules state). */

@@ -10,7 +10,7 @@ import LocalizedView from "../components/LocalizedView";
 import ErrorBanner from "../components/ErrorBanner";
 import { translate } from "../localization/core";
 import { Button, Card, COLORS, Header, s } from "../v3/ui";
-import { healthSync, platformProviderName } from "../wearables/appHealthSync";
+import { healthCapability, healthSync, platformProviderName } from "../wearables/appHealthSync";
 import { reasonText } from "../wearables/reasonText";
 
 // Metric type codes of the wire contract -> their label keys under "wearables." (REC-10)
@@ -38,6 +38,8 @@ export default function MyHealthScreen({ onBack }: { onBack: () => void }) {
   const { i18n } = useTranslation();
   const locale = i18n.language === "ar" ? "ar" : "en";
   const providerName = platformProviderName();
+  // REC-11: inside Expo Go the phone's health app cannot be read; the server dashboard is still loaded and shown.
+  const expoGo = healthCapability() === "expo_go";
   const [state, setState] = useState<State>({ phase: "loading", error: null, overview: null, queue: null });
 
   useEffect(() => {
@@ -67,6 +69,7 @@ export default function MyHealthScreen({ onBack }: { onBack: () => void }) {
     o?.verifications.find(v => v.kind === kind && v.provider === row.provider && v.source === row.source && (v.device ?? null) === (row.device ?? null)) ?? null;
 
   const statusText = !providerName ? t("provider.none")
+    : expoGo ? t("status.expo_go")
     : state.error ? t("status." + state.error)
     : busy ? t(state.phase === "loading" ? "status.loading" : "status.syncing")
     : connection?.active ? t("status.connected") : connection ? t("status.withdrawn") : t("status.notConnected");
@@ -118,7 +121,8 @@ export default function MyHealthScreen({ onBack }: { onBack: () => void }) {
           {connection?.active && code === "healthkit" && <Text style={s.muted}>{t("appleDenialNote")}</Text>}
           {!!state.queue?.pending && <Text style={s.muted}>{t("pending", { count: state.queue.pending })}</Text>}
           {busy && <ActivityIndicator color={COLORS.teal} />}
-          {providerName && (connection?.active
+          {expoGo && <Text style={s.muted} testID="my-health-expo-go">{t("expoGoNote")}</Text>}
+          {providerName && !expoGo && (connection?.active
             ? <Button label={state.error === "permission" ? t("reviewPermissions") : t("syncNow")} disabled={busy}
                 onPress={() => run(() => state.error === "permission" ? healthSync().connect() : healthSync().syncNow())} />
             : <Button label={t("connect")} disabled={busy} onPress={() => run(() => healthSync().connect())} />)}

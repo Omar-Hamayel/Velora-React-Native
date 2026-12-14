@@ -1,0 +1,26 @@
+{
+  "fallbackNotice": "بعض التفاصيل معروضة بالإنجليزية لعدم توفر ترجمتها.",
+  "restrictionUnavailable": "صياغة ملاحظة احترازية إضافية غير متوفرة.",
+  "missingInformation": "حدّث المعلومات الصحية المطلوبة في ملفك.",
+  "unknownLabel": "معلومات إضافية",
+  "status": {
+    "generated": "جاهزة", "released": "متاحة", "partially_released": "متاحة جزئيًا",
+    "incomplete": "الخطة تحتاج معلومات أو تعديلات إضافية", "unknown": "الحالة غير متوفرة",
+    "withheld": "غير متاحة حاليًا", "withheld_failed_validation": "تعذّر التحقق من الخطة",
+    "information_required": "تحتاج معلومات إضافية", "postponed_today": "مؤجّلة اليوم",
+    "medical_review": "تحتاج مراجعة طبية", "medical_review_required": "تحتاج مراجعة طبية",
+    "referral": "تحتاج مراجعة فريق الرعاية", "emergency": "تحتاج عناية طبية عاجلة",
+    "withheld_test_only": "متاحة في بيئة الاختبار فقط",
+    "withheld_pending_rule_approval": "بانتظار المراجعة السريرية", "generated_test_only": "خطة اختبار",
+    "allowed": "متاحة", "modified": "معدّلة لليوم", "not_generated": "الخطة غير متوفرة"
+  },
+  "slot": {
+    "breakfast": "الفطور", "lunch": "الغداء", "dinner": "العشاء", "snack": "وجبة خفيفة",
+    "morning": "الصباح", "midday": "منتصف النهار", "afternoon": "بعد الظهر", "evening": "المساء", "night": "الليل",
+    "meals": "أوقات الوجبات", "after_meal": "بعد الوجبة", "before_meal": "قبل الوجبة",
+    "work_hours": "خلال العمل", "with_exercise": "مع التمرين", "flexible": "وقت مرن", "anytime": "أي وقت"
+  },
+  "intensity": { "light": "خفيفة", "moderate": "متوسطة", "vigorous": "شديدة", "low": "منخفضة", "high": "مرتفعة" },
+  "day": { "Mon": "الاثنين", "Tue": "الثلاثاء", "Wed": "الأربعاء", "Thu": "الخميس", "Fri": "الجمعة", "Sat": "السبت", "Sun": "الأحد" },
+  "unit": { "g": "غ", "mg": "ملغ", "kg": "كغ", "cm": "سم", "kcal": "سعرة حرارية", "mmHg": "ملم زئبق", "mg/dL": "ملغ/ديسيلتر", "mmol/L": "مليمول/لتر", "%": "٪", "bpm": "نبضة/دقيقة", "steps/day": "خطوة/يوم", "min/week": "دقيقة/أسبوع", "min/day": "دقيقة/يوم", "h/night": "ساعة/ليلة" }
+}

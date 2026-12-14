@@ -10,7 +10,8 @@ import { Text } from "../components/LocalizedText";
 import { translate } from "../localization/core";
 import type { Category, FeedbackAction, RecommendationItem, ResearchItem } from "../api/v3Api";
 import { scoreText } from "./researchModel";
-import { dataRequestLabel, itemDescription, itemName, precautions, reasons, stopCriteria, type Lang } from "./display";
+import { itemDescription, itemName, precautions, reasons, stopCriteria, type Lang } from "./display";
+import { hasEnglishFallback, measurementDateLabel, missingInformationText, presentationText } from "../localization/presentation";
 import { conditionLabels, instructions, relevantMeasurements } from "./experience";
 import { Card, COLORS, IconBadge, Pill, s, type IconName } from "./ui";
 
@@ -58,8 +59,9 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
         <IconBadge icon={CATEGORY_ICON[item.category]} background={bg} color={fg} size={40} />
         <View style={{ flex: 1, gap: 3 }}>
           <Text style={[s.caption, { color: fg, fontWeight: "700" }]}>{translate(`v3.categories.${item.category}`)}</Text>
-          <Text style={s.h3}>{name}</Text>
-          {!!description && description !== name && <Text style={s.muted} numberOfLines={open ? undefined : 2}>{description}</Text>}
+          <Text style={s.h3} contentDirection={lang === "ar" && !item.name_ar ? "ltr" : undefined}>{name}</Text>
+          {!!description && description !== name && <Text style={s.muted} numberOfLines={open ? undefined : 2}
+            contentDirection={lang === "ar" && !item.description_ar ? "ltr" : undefined}>{description}</Text>}
           <View style={[s.row, { gap: 6, marginTop: 2 }]}>
             {research && <Pill tone="blue" label={translate("experience.research.rankScore", { rank: item.rank, score: scoreText(item.ranking_score) })} />}
             {research && (item as ResearchItem).evidence_tier === "experimental"
@@ -73,6 +75,7 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
       </TouchableOpacity>
 
       {!open && why.length > 0 && <Text style={s.caption} numberOfLines={2}>{why[0]}</Text>}
+      {lang === "ar" && hasEnglishFallback(item) && <Text style={s.caption}>{presentationText("fallbackNotice", lang)}</Text>}
 
       {open && (
         <View style={{ gap: 4 }}>
@@ -83,8 +86,8 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
               {values.map(v => (
                 <View key={v.name} style={{ backgroundColor: "#F5F8F7", borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 }}>
                   <Text style={s.caption}>{v.label}</Text>
-                  <Text style={[s.h3, { fontSize: 13 }]} contentDirection="ltr">{v.value}</Text>
-                  {!!v.date && <Text style={[s.caption, { fontSize: 11 }]}>{v.date}</Text>}
+                  <Text style={[s.h3, { fontSize: 13 }]} contentDirection={lang === "ar" ? "rtl" : "ltr"}>{v.value}</Text>
+                  {!!v.date && <Text style={[s.caption, { fontSize: 11 }]}>{measurementDateLabel(v.date, lang)}</Text>}
                 </View>))}
             </View></>}
           {conditions.length > 0 && <>
@@ -94,11 +97,10 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
           {care.length > 0 && <><Text style={s.label}>{translate("v3.precautions")}</Text>{care.map((r, i) => <Text key={i} style={s.text}>• {r}</Text>)}</>}
           {stops.length > 0 && <><Text style={s.label}>{translate("v3.plan.stopCriteria")}</Text>{stops.map((r, i) => <Text key={i} style={s.text}>• {r}</Text>)}</>}
           {(item.missing_information ?? []).length > 0 && <><Text style={s.label}>{translate("v3.missingTitle")}</Text>
-            {item.missing_information!.map((m, i) => <Text key={i} style={s.muted}>• {translate(dataRequestLabel(m).key, { defaultValue: m })}</Text>)}</>}
+            {item.missing_information!.map((m, i) => <Text key={i} style={s.muted}>• {missingInformationText(m, lang)}</Text>)}</>}
           {research && ((item as ResearchItem).experimental_rules ?? []).length > 0 && (
             <Text style={[s.caption, { color: COLORS.amber }]}>{translate("experience.research.experimentalRules",
               { rules: (item as ResearchItem).experimental_rules!.join(", ") })}</Text>)}
-          <Text style={[s.caption, { fontSize: 11 }]}>{translate("v3.scoreMeaning")}</Text>
         </View>)}
 
       {!readOnly && (
@@ -106,10 +108,10 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
           {fb("completed", "checkmark-circle-outline", translate("v3.feedback.done"))}
           {fb("accepted", "thumbs-up-outline", translate("v3.feedback.accept"))}
           {fb("declined", "close-circle-outline", translate("v3.feedback.decline"))}
-          {open && [1, 2, 3, 4, 5].map(n => (
+          {open && <View style={{ flexDirection: "row", gap: 4, flexShrink: 0 }}>{[1, 2, 3, 4, 5].map(n => (
             <TouchableOpacity key={n} accessibilityLabel={translate("v3.feedback.rate", { n })} onPress={() => void send("rated", n)} hitSlop={4}>
               <Ionicons name={sent === "rated" && rating !== null && n <= rating ? "star" : "star-outline"} size={18} color={COLORS.amber} />
-            </TouchableOpacity>))}
+            </TouchableOpacity>))}</View>}
         </View>)}
       {readOnly && !research && <Text style={[s.caption, { color: COLORS.amber }]}>{translate("experience.demo.noFeedback")}</Text>}
     </Card>

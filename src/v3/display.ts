@@ -1,6 +1,7 @@
 // Pure presentation helpers for v3 recommendations (no React): language choice, FITT-VP summary, precautions,
 // missing information and category status messages. Unit tested in tests/v3.test.ts.
 import type { Bilingual, CategoryResult, RecommendationItem, Restriction } from "../api/v3Api";
+import { presentationText, presentationLabel } from "../localization/presentation";
 
 export type Lang = "en" | "ar";
 
@@ -18,7 +19,7 @@ export function itemDescription(item: RecommendationItem, lang: Lang): string {
 }
 
 export function restrictionText(r: Restriction, lang: Lang): string {
-  return (lang === "ar" ? r.text_ar || r.text_en : r.text_en || r.text_ar) ?? r.code ?? "";
+  return (lang === "ar" ? r.text_ar || r.text_en : r.text_en || r.text_ar) || presentationText("restrictionUnavailable", lang);
 }
 
 /** Reasons shown under "why this suits you": preferences first, then measurements, then rules. */
@@ -108,7 +109,7 @@ export function dataRequestLabel(item: string): { key: string; detail: string } 
 
 export function nutrientLine(value: number | null | undefined, unit: string, lang: Lang): string {
   if (value === null || value === undefined) return lang === "ar" ? "غير متوفر" : "not available";
-  return `${Math.round(value * 10) / 10} ${unit}`;
+  return `${Math.round(value * 10) / 10} ${presentationLabel("unit", unit, lang)}`;
 }
 
 /** Parses a grams entry (Arabic-Indic digits allowed); invalid or non-positive -> null (never guessed). */

@@ -1,9 +1,10 @@
 // REC-12B: pure presentation logic for the redesigned Home, Recommendations and Health screens (no React). Unit tested
 // in tests/rec12b.test.ts. Nothing clinical is computed here: statuses, reasons, counts and values come from the
 // Backend; this module only chooses which translated sentence and which stored value to show.
-import { translate } from "../localization/core";
+import { i18n, translate } from "../localization/core";
 import type { CategoryResult, RecommendationItem, RecommendationsResponse } from "../api/v3Api";
 import { pick, type Lang } from "./display";
+import { missingInformationText, presentationLabel } from "../localization/presentation";
 
 export type WithheldReason = { type: string; specialist?: string; questions?: string[]; item?: string; reason?: string; rule?: string };
 export type CategoryKind = "available" | "withheld" | "safety" | "information" | "empty" | "unavailable";
@@ -28,7 +29,7 @@ function specialistName(role: string | undefined): string {
 }
 
 /** Category-specific reasons from ``withheld_because`` (specialist sign-off, missing information, rules, review). */
-export function withheldDetails(reasons: WithheldReason[] | null | undefined): { details: string[]; action: "profile" | null } {
+export function withheldDetails(reasons: WithheldReason[] | null | undefined, lang: Lang = i18n.language === "ar" ? "ar" : "en"): { details: string[]; action: "profile" | null } {
   const details: string[] = [];
   let action: "profile" | null = null;
   const specialists = [...new Set((reasons ?? []).filter(r => r.type === "specialist_signoff").map(r => specialistName(r.specialist)))]
@@ -37,7 +38,7 @@ export function withheldDetails(reasons: WithheldReason[] | null | undefined): {
   for (const r of reasons ?? []) {
     if (r.type === "information_required") {
       const medication = (r.item ?? "").startsWith("complete medication list");
-      details.push(medication ? translate("experience.reasons.medicationList") : translate("experience.reasons.information", { item: r.item ?? "" }));
+      details.push(medication ? translate("experience.reasons.medicationList") : missingInformationText(r.item ?? "", lang));
       action = "profile";
     } else if (r.type === "rule_not_approved") details.push(translate("experience.reasons.ruleNotApproved"));
     else if (r.type === "reviewer_question") details.push(translate("experience.reasons.reviewQuestion"));
@@ -60,7 +61,7 @@ export function categoryView(c: CategoryResult | undefined, lang: Lang = "en"): 
       details: [] };
   }
   if (c.status === "withheld") {
-    const w = withheldDetails(c.withheld_because as WithheldReason[] | null | undefined);
+    const w = withheldDetails(c.withheld_because as WithheldReason[] | null | undefined, lang);
     return { ...base, notice, kind: "withheld", headline: translate("experience.status.withheld"), details: w.details, action: w.action };
   }
   if (SAFETY.has(c.status)) {
@@ -71,7 +72,7 @@ export function categoryView(c: CategoryResult | undefined, lang: Lang = "en"): 
   }
   if (c.status === "information_required") {
     return { ...base, notice, kind: "information", headline: translate("v3.status.informationRequired"),
-      details: (c.data_requests ?? []).map(d => translate(`v3.measurement.${d.item.split(":")[0].trim()}`, { defaultValue: d.item })), action: "profile" };
+      details: (c.data_requests ?? []).map(d => missingInformationText(d.item, lang)), action: "profile" };
   }
   if (c.status === "withheld_test_only") return { ...base, kind: "withheld", headline: translate("v3.status.withheld"), details: [], action: null };
   if (c.status === "no_approved_recommendation" || c.status === "recommendations_available")
@@ -116,7 +117,7 @@ export function relevantMeasurements(item: RecommendationItem, lang: Lang): Meas
   const fmt = new Intl.NumberFormat(lang === "ar" ? "ar" : "en", { maximumFractionDigits: 1 });
   return rows.filter(r => r && r.value !== null && r.value !== undefined).map(r => ({
     name: r.name, label: translate(`v3.measurement.${r.name}`, { defaultValue: r.name.replace(/_/g, " ") }),
-    value: `${fmt.format(r.value)} ${r.unit}`, date: r.date ?? null }));
+    value: `${fmt.format(r.value)} ${presentationLabel("unit", r.unit, lang)}`, date: r.date ?? (r as typeof r & { measured_at?: string | null }).measured_at ?? null }));
 }
 
 export function conditionLabels(item: RecommendationItem): string[] {

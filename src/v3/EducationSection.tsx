@@ -5,7 +5,7 @@ import { View } from "react-native";
 import { Text } from "../components/LocalizedText";
 import { translate } from "../localization/core";
 import type { EducationCategory } from "../api/v3Api";
-import { dataRequestLabel } from "./display";
+import { missingInformationText } from "../localization/presentation";
 import { educationText, type Lang } from "./plan";
 import { Card, COLORS, s } from "./ui";
 
@@ -19,7 +19,7 @@ export default function EducationSection({ data, lang }: { data: EducationCatego
         <Card tone="notice">
           <Text style={s.text}>{translate("v3.education.missing")}</Text>
           {data.missing_clinical_information.map((m, i) => (
-            <Text key={i} style={s.muted}>• {translate(dataRequestLabel(m).key, { defaultValue: m })}</Text>))}
+            <Text key={i} style={s.muted}>• {missingInformationText(m, lang)}</Text>))}
         </Card>)}
       {data.items.length === 0 && <Text style={s.muted}>{translate("v3.education.none")}</Text>}
       {data.items.map(item => {
@@ -28,7 +28,7 @@ export default function EducationSection({ data, lang }: { data: EducationCatego
         return (
           <Card key={item.education_id} tone={safety ? "notice" : "default"}>
             {safety && <Text style={[s.label, { color: COLORS.amber }]}>{translate("v3.education.safety")}</Text>}
-            <Text style={s.text}>{text}</Text>
+            <Text style={s.text} contentDirection={englishOnly ? "ltr" : undefined}>{text}</Text>
             {englishOnly && <Text style={[s.muted, { fontSize: 11 }]}>{translate("v3.education.englishOnly")}</Text>}
             {translationPending && <Text style={[s.muted, { fontSize: 11 }]}>{translate("v3.education.translationPending")}</Text>}
             {!!population && <Text style={s.muted}>{translate("v3.education.population", { population })}</Text>}

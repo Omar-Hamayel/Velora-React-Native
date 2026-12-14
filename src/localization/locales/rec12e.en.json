@@ -1,0 +1,26 @@
+{
+  "fallbackNotice": "Some details are shown in English because a translation is unavailable.",
+  "restrictionUnavailable": "The wording of an additional precaution is unavailable.",
+  "missingInformation": "Update the requested health information in your profile.",
+  "unknownLabel": "Additional information",
+  "status": {
+    "generated": "Ready", "released": "Available", "partially_released": "Partly available",
+    "incomplete": "Plan needs additional information or adjustments", "unknown": "Status unavailable",
+    "withheld": "Not available yet", "withheld_failed_validation": "Plan could not be validated",
+    "information_required": "Additional information needed", "postponed_today": "Postponed today",
+    "medical_review": "Medical review needed", "medical_review_required": "Medical review needed",
+    "referral": "Care-team review needed", "emergency": "Urgent medical attention needed",
+    "withheld_test_only": "Available only in a test environment",
+    "withheld_pending_rule_approval": "Awaiting clinical review", "generated_test_only": "Test plan",
+    "allowed": "Available", "modified": "Adjusted for today", "not_generated": "Plan unavailable"
+  },
+  "slot": {
+    "breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack",
+    "morning": "Morning", "midday": "Midday", "afternoon": "Afternoon", "evening": "Evening", "night": "Night",
+    "meals": "Mealtimes", "after_meal": "After a meal", "before_meal": "Before a meal",
+    "work_hours": "During work", "with_exercise": "With exercise", "flexible": "Flexible time", "anytime": "Any time"
+  },
+  "intensity": { "light": "Light", "moderate": "Moderate", "vigorous": "Vigorous", "low": "Low", "high": "High" },
+  "day": { "Mon": "Mon", "Tue": "Tue", "Wed": "Wed", "Thu": "Thu", "Fri": "Fri", "Sat": "Sat", "Sun": "Sun" },
+  "unit": { "g": "g", "mg": "mg", "kg": "kg", "cm": "cm", "kcal": "kcal", "mmHg": "mmHg", "mg/dL": "mg/dL", "mmol/L": "mmol/L", "%": "%", "bpm": "bpm", "steps/day": "steps/day", "min/week": "min/week", "min/day": "min/day", "h/night": "h/night" }
+}

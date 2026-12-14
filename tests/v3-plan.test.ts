@@ -62,7 +62,7 @@ describe("plan display", () => {
   it("shows meals, grams and nutrients as received and keeps unknown nutrients unknown", () => {
     const m = mealRows(plan, "ar");
     expect(m[0].name).toBe("شوفان + لبن");
-    expect(m[0].ingredients[0]).toBe("شوفان · 40 g (1/2 cup)");
+    expect(m[0].ingredients[0]).toBe("شوفان · 40 غ (1/2 cup)");
     const day = foodDay(plan);
     expect(day.alternatives).toBe(2);
     expect(day.unknown).toEqual(["added_sugars_g"]);
@@ -81,7 +81,7 @@ describe("plan display", () => {
   it("lists routine, wellness and today's timeline", () => {
     expect(habitRows(plan, "ar")[0].text).toBe("راقب السكر.");
     expect(wellnessRows(plan, "en")).toEqual([{ day: "Mon", title: "Seven hours", text: "Aim for 7 h." }]);
-    expect(todayRows(plan, "en")[0]).toEqual({ slot: "breakfast", kind: "meal", title: "Oats + yogurt" });
+    expect(todayRows(plan, "en")[0]).toEqual({ slot: "Breakfast", kind: "meal", title: "Oats + yogurt" });
   });
 });
 

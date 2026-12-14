@@ -8,6 +8,7 @@ import { Text } from "../components/LocalizedText";
 import { translate } from "../localization/core";
 import type { PlanResponse } from "../api/v3Api";
 import { nutrientLine } from "./display";
+import { planHasEnglishFallback, planStatusText, presentationText } from "../localization/presentation";
 import { approvalBasis, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, pendingSpecialists, pilotComponents,
   planStatusKind, safetyMessages, stopCriteria, todayRows, todaySafety, wellnessRows, withheldComponent, type Lang,
   type PlanComponent } from "./plan";
@@ -37,7 +38,7 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
       <Card tone="notice">
         <Text style={s.h2}>{translate("v3.plan.title")}</Text>
         <Text style={s.text}>{translate(kind === "withheld_test" ? "v3.plan.withheldTest" : "v3.plan.withheld")}</Text>
-        {kind === "other" && <Text style={s.muted}>{translate("v3.plan.status", { status: data.status })}</Text>}
+        {kind === "other" && <Text style={s.muted}>{planStatusText(data.status, null, lang)}</Text>}
       </Card>);
   const plan = data.plan!;
   const day = foodDay(plan);
@@ -72,19 +73,19 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
           {basis?.written && <Text style={s.muted}>{translate("v3.plan.basisSigned")}</Text>}
           {pilot.length > 0 && <Text style={[s.muted, { color: COLORS.amber }]}>{translate("v3.plan.pilotBanner")}</Text>}
         </> : <Text style={[s.h2, { color: COLORS.amber }]}>{translate("v3.plan.testBanner")}</Text>}
-        <Text style={s.muted}>{translate("v3.plan.version", { v: data.plan_version ?? "?" })}</Text>
         <Text style={s.muted}>{changed.length ? translate("v3.plan.changed", { parts: changed
           .map(c => translate(`v3.categories.${c}`, { defaultValue: c.replace(/_/g, " ") })).join(lang === "ar" ? "، " : ", ") })
           : translate("v3.plan.unchanged")}</Text>
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.today")}</Text>
+        {lang === "ar" && planHasEnglishFallback(plan) && <Text style={s.caption}>{presentationText("fallbackNotice", lang)}</Text>}
         {todayRows(plan, lang).map((t, i) => <Text key={i} style={s.text}>• {t.slot}: {t.title}</Text>)}
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.meals")}</Text>
         {off("food") ? <Withheld plan={plan} c="food" lang={lang} /> : <>
-        {day.status && day.status !== "generated" && <Text style={s.muted}>{translate("v3.plan.notGenerated", { reason: day.reason ?? day.status })}</Text>}
+        {day.status && day.status !== "generated" && <Text style={s.muted}>{planStatusText(day.status, day.reason, lang)}</Text>}
         {mealRows(plan, lang).map(m => (
           <View key={m.id} style={{ gap: 2, marginTop: 6 }}>
             <Text style={s.label}>{m.slot}</Text>
@@ -93,14 +94,16 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
           </View>))}
         <Text style={s.label}>{translate("v3.plan.dailyTotals")}</Text>
         <Nutrients n={day.totals} lang={lang} />
-        {day.unknown.length > 0 && <Text style={s.muted}>{translate("v3.plan.unknownNutrients", { list: day.unknown.join(", ") })}</Text>}
+        {day.unknown.length > 0 && <Text style={s.muted}>{translate("v3.plan.unknownNutrients", { list: day.unknown
+          .map(key => translate(`v3.nutrients.${key}`, { defaultValue: presentationText("unknownLabel", lang) }))
+          .join(lang === "ar" ? "، " : ", ") })}</Text>}
         {day.alternatives > 0 && <Text style={s.muted}>{translate("v3.plan.alternatives")}: {day.alternatives}</Text>}
         </>}
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.exercise")}</Text>
         {off("exercise") ? <Withheld plan={plan} c="exercise" lang={lang} /> : <>
-        {ex.status !== "generated" && <Text style={s.muted}>{translate("v3.plan.notGenerated", { reason: ex.reason ?? ex.status })}</Text>}
+        {ex.status !== "generated" && <Text style={s.muted}>{planStatusText(ex.status, ex.reason, lang)}</Text>}
         {ex.sessions.map((x, i) => (
           <Text key={i} style={s.text}>• {x.day}: {x.name}
             {x.minutes !== null ? ` · ${translate("v3.plan.minutes", { n: x.minutes })}` : ""}

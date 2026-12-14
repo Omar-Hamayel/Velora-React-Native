@@ -121,7 +121,6 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
         {!loading && isCategory && data && (data.categories[tab as Category]?.items ?? []).length === 0 &&
           <EducationSection data={education?.categories[tab as Category]} lang={lang} />}
         {!!data && <Text style={s.caption}>{translate("v3.disclaimer")}</Text>}
-        {!!data && <Text style={[s.caption, { fontSize: 11 }]}>{translate("v3.versions", { rules: data.clinical_rule_version, approved: data.approved_rule_count })}</Text>}
       </ScrollView>
     </LocalizedView>
   );

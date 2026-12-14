@@ -4,6 +4,7 @@
 // marks as pending or unknown stays pending or unknown.
 import type { EducationItem, PlanResponse } from "../api/v3Api";
 import { translate } from "../localization/core";
+import { presentationLabel } from "../localization/presentation";
 
 export type Lang = "en" | "ar";
 type AnyObj = Record<string, any>;
@@ -91,9 +92,9 @@ export type MealRow = { id: string; slot: string; name: string; ingredients: str
 export function mealRows(plan: AnyObj | null | undefined, lang: Lang, index = 0): MealRow[] {
   const day = plan?.food?.plans?.[index];
   return (day?.meals ?? []).map((m: AnyObj) => ({
-    id: String(m.meal_id), slot: String(m.meal_type ?? ""), name: pick(m, lang, "name"),
+    id: String(m.meal_id), slot: presentationLabel("slot", String(m.meal_type ?? ""), lang), name: pick(m, lang, "name"),
     ingredients: (m.ingredients ?? []).map((i: AnyObj) =>
-      `${pick(i, lang, "name")} · ${i.grams} g${i.portion ? ` (${i.portion})` : ""}`),
+      `${pick(i, lang, "name")} · ${i.grams} ${presentationLabel("unit", "g", lang)}${i.portion ? ` (${i.portion})` : ""}`),
     nutrients: m.nutrients ?? null }));
 }
 
@@ -115,25 +116,25 @@ export function exerciseWeek(plan: AnyObj | null | undefined, lang: Lang): { sta
   const sessions: SessionRow[] = [];
   for (const d of p?.week ?? [])
     for (const x of d.sessions ?? [])
-      sessions.push({ day: lang === "ar" ? (d.day_ar || d.day) : d.day, name: pick(x, lang, "name"), type: String(x.type ?? ""),
+      sessions.push({ day: lang === "ar" ? (d.day_ar || presentationLabel("day", d.day, lang)) : d.day, name: pick(x, lang, "name"), type: String(x.type ?? ""),
         minutes: typeof x.duration_min === "number" ? x.duration_min : null,
-        intensity: typeof x.intensity === "string" && !isPending(x.intensity) ? x.intensity : null });
+        intensity: typeof x.intensity === "string" && !isPending(x.intensity) ? presentationLabel("intensity", x.intensity, lang) : null });
   return { status: String(p?.status ?? ex.status ?? "unknown"), reason: (p?.reason ?? ex.reason ?? null) as string | null, sessions,
            explanations: (p?.explanations ?? []).map((e: AnyObj) => String((lang === "ar" ? e.ar : e.en) || e.en || "")) };
 }
 
 export function habitRows(plan: AnyObj | null | undefined, lang: Lang): { slot: string; time: string | null; text: string }[] {
-  return (plan?.daily_habits?.daily_schedule ?? []).map((h: AnyObj) => ({ slot: String(h.slot ?? ""), time: h.time ?? null,
+  return (plan?.daily_habits?.daily_schedule ?? []).map((h: AnyObj) => ({ slot: presentationLabel("slot", String(h.slot ?? ""), lang), time: h.time ?? null,
     text: pick(h, lang, "action") }));
 }
 
 export function wellnessRows(plan: AnyObj | null | undefined, lang: Lang): { day: string; title: string; text: string }[] {
   return (plan?.wellness?.week ?? []).filter((d: AnyObj) => d.focus).map((d: AnyObj) => ({
-    day: lang === "ar" ? (d.day_ar || d.day) : d.day, title: pick(d.focus, lang, "title"), text: pick(d.focus, lang, "action") }));
+    day: lang === "ar" ? (d.day_ar || presentationLabel("day", d.day, lang)) : d.day, title: pick(d.focus, lang, "title"), text: pick(d.focus, lang, "action") }));
 }
 
 export function todayRows(plan: AnyObj | null | undefined, lang: Lang): { slot: string; kind: string; title: string }[] {
-  return (plan?.integrated?.daily_plan?.timeline ?? []).map((t: AnyObj) => ({ slot: String(t.slot ?? ""), kind: String(t.kind ?? ""),
+  return (plan?.integrated?.daily_plan?.timeline ?? []).map((t: AnyObj) => ({ slot: presentationLabel("slot", String(t.slot ?? ""), lang), kind: String(t.kind ?? ""),
     title: pick(t, lang, "title") }));
 }
 

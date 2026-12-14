@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { Text } from "../components/LocalizedText";
+import LocalizedView from "../components/LocalizedView";
 
 export const COLORS = {
   teal: "#14919B", tealDark: "#0F7A82", tealTint: "#E3F7F1", green: "#56BB54", greenTint: "#EAF7E9",
@@ -50,9 +51,9 @@ export function Header({ title, onBack, right }: { title: string; onBack: () => 
 
 export function Card({ children, tone = "default", style }: { children: React.ReactNode; tone?: "default" | "notice" | "danger" | "soft";
   style?: ViewStyle }) {
-  return <View style={[s.card, tone === "notice" && { backgroundColor: COLORS.amberTint, borderColor: "#F6E0B5" },
+  return <LocalizedView style={[s.card, tone === "notice" && { backgroundColor: COLORS.amberTint, borderColor: "#F6E0B5" },
     tone === "danger" && { backgroundColor: COLORS.redTint, borderColor: "#F5C2C2" },
-    tone === "soft" && { backgroundColor: COLORS.tealTint, borderColor: "#CBEDE4" }, style]}>{children}</View>;
+    tone === "soft" && { backgroundColor: COLORS.tealTint, borderColor: "#CBEDE4" }, style]}>{children}</LocalizedView>;
 }
 
 export function Chip({ label, active, onPress, icon, count }: { label: string; active?: boolean; onPress?: () => void; icon?: IconName;

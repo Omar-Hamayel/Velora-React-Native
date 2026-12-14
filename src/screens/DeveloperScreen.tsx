@@ -2,6 +2,8 @@
 //  - Demonstration: fictional, clearly labelled profiles run through the current recommendation engine under the
 //    physician-signed pilot release. Nothing is read from or written to the signed-in user's records; the Backend
 //    serves it only on the local development stack with AiV3:DemoScenariosEnabled and a Developer token.
+//  - Rule inspector (REC-12C): the same fictional profiles with measurement changes, Top-5..All, the real-user decision
+//    and the rule trace (which rules fired, thresholds used, every withheld candidate with its reason).
 //  - Research inspection: the earlier developer research view (only when the Agent runs in a research mode).
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, ScrollView, View } from "react-native";
@@ -15,10 +17,11 @@ import type { Lang } from "../v3/display";
 import { categoryView } from "../v3/experience";
 import RecommendationBoard from "../v3/RecommendationBoard";
 import ResearchView from "../v3/ResearchView";
+import RuleInspector from "../v3/RuleInspector";
 import { CATEGORY_ICON } from "../v3/RecommendationCard";
 import { Card, Chip, COLORS, Header, IconBadge, Pill, s, SectionHeader, useBottomInset } from "../v3/ui";
 
-type Mode = "demo" | "research";
+type Mode = "demo" | "inspector" | "research";
 
 export default function DeveloperScreen({ onBack }: { onBack: () => void }) {
   const { i18n } = useTranslation();
@@ -49,10 +52,15 @@ export default function DeveloperScreen({ onBack }: { onBack: () => void }) {
     <View style={{ flex: 1, backgroundColor: COLORS.background }}>
       <Header title={translate("experience.developer.title")} onBack={onBack} />
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 + bottom }}>
-        <View style={{ flexDirection: "row", gap: 8 }}>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           <Chip label={translate("experience.developer.demo")} icon="people-outline" active={mode === "demo"} onPress={() => setMode("demo")} />
+          <Chip label={translate("experience.developer.inspector")} icon="git-network-outline" active={mode === "inspector"} onPress={() => setMode("inspector")} />
           <Chip label={translate("experience.developer.research")} icon="flask-outline" active={mode === "research"} onPress={() => setMode("research")} />
         </View>
+
+        {mode === "inspector" && (off ? <Card><Text style={s.text}>{off}</Text></Card>
+          : scenarios === null ? <ActivityIndicator color={COLORS.teal} />
+          : <RuleInspector scenarios={scenarios} lang={lang} />)}
 
         {mode === "research" && (
           <View style={{ gap: 10 }}>

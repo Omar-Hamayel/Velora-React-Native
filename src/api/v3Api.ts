@@ -299,3 +299,35 @@ export function tokenHasRole(role: string, token: string | null = getAuthToken()
     return ROLE_CLAIMS.some(k => ([] as string[]).concat(claims[k] ?? []).includes(role));
   } catch { return false; }
 }
+
+/** REC-12C: the Developer rule inspector (Developer accounts on the local development stack only). */
+export const TOP_CHOICES = ["5", "10", "20", "50", "100", "all"] as const;
+export type TopChoice = (typeof TOP_CHOICES)[number];
+export type RuleRow = { rule_id: string; name: string; family: string; activation_status: string; release_scope?: string;
+  question?: string | null; inputs?: string[]; inactive_reason?: string; effect?: string;
+  thresholds?: { name: string; value: unknown; unit?: string | null; source?: string | null; kind?: string; status?: string }[] };
+export type RuleCounts = { total: number; running: number; active_real_users: number; active_category_withheld: number;
+  conditional: number; not_active: number; needs_owner_decision: number; needs_clinical_confirmation: number;
+  not_implemented: number; legacy_frozen: number; superseded: number; by_status: Record<string, number>;
+  by_family: Record<string, number> };
+export type RuleInventory = { version: string; counts: RuleCounts; statuses: string[]; rules: RuleRow[]; top_choices: string[] };
+export const getRuleInventory = () => apiRequest<RuleInventory>("/api/v3/demo/rules");
+export type TraceRow = { rule_id: string; name: string; family: string; activation_status: string; state: string;
+  effects: string[]; question?: string | null };
+export type RuleTrace = { version: string; inventory_counts: RuleCounts; profile_counts: Record<string, number>;
+  triggered: string[]; evaluated_not_triggered: string[]; not_applicable: string[]; excluding: string[]; ranking: string[];
+  plan: string[]; safety: string[]; information: string[]; release: string[]; restriction: string[];
+  missing_measurements: { item: string; reason?: string | null; required_by?: string | null }[];
+  thresholds_used: { rule_id: string; name: string; value: unknown; unit?: string | null; source?: string | null }[];
+  rules?: TraceRow[]; seconds?: number };
+export type WithheldCandidate = { candidate_id: string; name_en: string; status: string; reason: string };
+export type InspectRequest = { scenario: number; top?: TopChoice; categories?: Category[]; include_rules?: boolean;
+  measurements?: Record<string, number | null | { value: number; unit?: string; context?: string; minutes_ago?: number }>;
+  profile?: Record<string, Record<string, unknown>> };
+export type InspectResponse = DemoRecommendations & { top: number | string;
+  production_decision: Partial<Record<Category, { released: boolean; withheld_because: { type: string; specialist?: string;
+    questions?: string[]; reason?: string; item?: string }[]; english_only?: boolean }>>;
+  rule_trace: RuleTrace; context_summary?: Record<string, unknown>;
+  categories: Partial<Record<Category, CategoryResult & { withheld_all?: WithheldCandidate[] }>> };
+export const inspectRules = (body: InspectRequest) =>
+  apiRequest<InspectResponse>("/api/v3/demo/inspect", { method: "POST", body: JSON.stringify(body) });

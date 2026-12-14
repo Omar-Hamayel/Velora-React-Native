@@ -1603,7 +1603,8 @@
       "open": "Open developer settings",
       "demo": "Demonstration",
       "research": "Research",
-      "researchNote": "Research models are inactive and never shown to users. This view only works when the Agent runs in a research mode."
+      "researchNote": "Research models are inactive and never shown to users. This view only works when the Agent runs in a research mode.",
+      "inspector": "Rule inspector"
     },
     "demo": {
       "notice": "Fictional demonstration profiles. Nothing here is your data, nothing is saved, and the results use the pilot release, not the production release.",
@@ -1616,6 +1617,80 @@
       "noFeedback": "Feedback is off in the demonstration.",
       "off404": "The demonstration is not enabled on this server. It runs only on the local development stack.",
       "off403": "The demonstration is for developer accounts only."
+    },
+    "inspector": {
+      "notice": "Fictional profiles only. Change measurements, conditions, allergies or temperature and see which rules fire. The real-user decision shows what a real user with these values would receive; the lists use the pilot labelling.",
+      "countsTitle": "Rule inventory",
+      "count": {
+        "total": "Total rules",
+        "activeReal": "Active for real users",
+        "categoryWithheld": "Active, category withheld until specialist sign-off",
+        "conditional": "Conditional (stricter option or category withheld)",
+        "notActive": "Not active (decision needed or not implemented)",
+        "owner": "Needs an owner decision",
+        "clinical": "Needs clinical confirmation",
+        "notImplemented": "Not implemented (signed as optional)",
+        "legacy": "Legacy engine (frozen routes)",
+        "superseded": "Superseded development engine"
+      },
+      "profile": "Fictional profile",
+      "conditions": "Conditions",
+      "measurements": "Measurements",
+      "measurementHint": "Leave a field empty to keep the profile's value; type - to remove it.",
+      "none": "none",
+      "preExercise": "Blood pressure and glucose taken 10 minutes before exercise",
+      "allergies": "Allergies (comma separated)",
+      "temperature": "Temperature (°C)",
+      "top": "List size",
+      "all": "All",
+      "run": "Inspect",
+      "reset": "Reset changes",
+      "traceTitle": "Rules for this profile",
+      "state": {
+        "triggered": "Triggered",
+        "evaluated_not_triggered": "Evaluated, not triggered",
+        "not_applicable": "Not applicable to this profile",
+        "not_executed": "Not executed (inactive, legacy or superseded)"
+      },
+      "effect": {
+        "safety": "Safety today",
+        "excluding": "Excluding candidates",
+        "ranking": "Affecting ranking",
+        "plan": "Affecting plans",
+        "information": "Asking for information",
+        "release": "Release decision"
+      },
+      "thresholds": "Thresholds used",
+      "missing": "Missing or outdated measurements",
+      "realUser": "Real-user decision",
+      "released": "Released to real users",
+      "withheld": "Withheld for real users",
+      "withheldTitle": "Withheld candidates ({{n}})",
+      "showAll": "Show every withheld candidate",
+      "hide": "Hide the list",
+      "var": {
+        "systolic_bp": "Systolic BP",
+        "diastolic_bp": "Diastolic BP",
+        "hba1c": "HbA1c",
+        "fasting_glucose": "Fasting glucose",
+        "premeal_glucose": "Pre-meal glucose",
+        "postmeal_glucose": "Post-meal glucose",
+        "random_glucose": "Random glucose",
+        "fasting_insulin": "Fasting insulin",
+        "homa_ir": "HOMA-IR",
+        "ldl": "LDL",
+        "hdl": "HDL",
+        "non_hdl": "Non-HDL",
+        "total_cholesterol": "Total cholesterol",
+        "triglycerides": "Triglycerides",
+        "height": "Height",
+        "weight": "Weight",
+        "bmi": "BMI",
+        "daily_steps": "Daily steps",
+        "weekly_activity_minutes": "Weekly activity",
+        "resting_heart_rate": "Resting heart rate",
+        "sleep_duration": "Sleep"
+      }
     }
   }
 }

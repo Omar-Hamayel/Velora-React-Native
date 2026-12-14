@@ -21,11 +21,11 @@ export const CATEGORY_COLOR: Record<Category, [string, string]> = {
   food: ["#FFF3E6", "#C05621"], exercise: [COLORS.tealTint, COLORS.tealDark], daily_habits: [COLORS.blueTint, COLORS.blue],
   wellness: [COLORS.purpleTint, COLORS.purple] };
 
-export default function RecommendationCard({ item, lang, previous, onFeedback, readOnly, initiallyOpen, research }: {
+export default function RecommendationCard({ item, lang, previous, onFeedback, readOnly, initiallyOpen, research, transient }: {
   item: RecommendationItem; lang: Lang; previous?: FeedbackAction | null; readOnly?: boolean; initiallyOpen?: boolean;
   onFeedback?: (a: FeedbackAction, rating?: number) => Promise<boolean>;
   /** REC-12D research profiles: show rank, ranking score and whether a signed or an experimental rule produced it. */
-  research?: boolean }) {
+  research?: boolean; transient?: boolean }) {
   const [open, setOpen] = useState(!!initiallyOpen);
   const [sent, setSent] = useState<FeedbackAction | null>(previous ?? null);
   const [rating, setRating] = useState<number | null>(null);
@@ -113,7 +113,7 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
               <Ionicons name={sent === "rated" && rating !== null && n <= rating ? "star" : "star-outline"} size={18} color={COLORS.amber} />
             </TouchableOpacity>))}</View>}
         </View>)}
-      {readOnly && !research && <Text style={[s.caption, { color: COLORS.amber }]}>{translate("experience.demo.noFeedback")}</Text>}
+      {readOnly && !research && !transient && <Text style={[s.caption, { color: COLORS.amber }]}>{translate("experience.demo.noFeedback")}</Text>}
     </Card>
   );
 }

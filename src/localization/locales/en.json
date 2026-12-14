@@ -964,7 +964,7 @@
       "version": "Plan version {{v}}",
       "changed": "Updated parts: {{parts}}",
       "unchanged": "Reused: nothing relevant changed since the last version.",
-      "today": "Today",
+      "today": "Today's plan",
       "meals": "Meals",
       "exercise": "Exercise",
       "habits": "Daily routine",

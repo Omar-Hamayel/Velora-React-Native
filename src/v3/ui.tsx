@@ -56,10 +56,10 @@ export function Card({ children, tone = "default", style }: { children: React.Re
     tone === "soft" && { backgroundColor: COLORS.tealTint, borderColor: "#CBEDE4" }, style]}>{children}</LocalizedView>;
 }
 
-export function Chip({ label, active, onPress, icon, count }: { label: string; active?: boolean; onPress?: () => void; icon?: IconName;
-  count?: number | null }) {
+export function Chip({ label, active, onPress, icon, count, testID }: { label: string; active?: boolean; onPress?: () => void; icon?: IconName;
+  count?: number | null; testID?: string }) {
   return (
-    <TouchableOpacity accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={onPress}
+    <TouchableOpacity testID={testID} accessibilityRole="button" accessibilityState={{ selected: !!active }} onPress={onPress}
       style={[s.chip, active && { backgroundColor: COLORS.teal, borderColor: COLORS.teal }]}>
       {icon && <Ionicons name={icon} size={14} color={active ? COLORS.white : COLORS.teal} />}
       <Text style={[s.chipText, active && { color: COLORS.white }]}>{label}</Text>

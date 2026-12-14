@@ -76,10 +76,10 @@ export function planStatusText(status: string | null | undefined, reason: string
 export function planHasEnglishFallback(plan: Record<string, any>): boolean {
   const missing = (x: Record<string, any>, field: string) => !!(x[`${field}_en`] && !x[`${field}_ar`] && /[A-Za-z]/.test(arabicDisplayText(x[`${field}_en`])));
   const food = (plan.food?.plans?.[0]?.meals ?? []).some((m: Record<string, any>) => missing(m, "name") ||
-    (m.ingredients ?? []).some((x: Record<string, any>) => missing(x, "name") || !x.portion_ar && /[A-Za-z]/.test(x.portion ?? "")));
+      (m.ingredients ?? []).some((x: Record<string, any>) => missing(x, "name") || /[A-Za-z]/.test(arabicDisplayText(x.portion_ar || x.portion || ""))));
   const exercise = (plan.exercise?.plans?.[0]?.week ?? []).some((d: Record<string, any>) =>
     (d.sessions ?? []).some((x: Record<string, any>) => missing(x, "name") ||
-      typeof x.intensity === "string" && /\s/.test(x.intensity) && /[A-Za-z]/.test(x.intensity)));
+      typeof x.intensity === "string" && /\s/.test(x.intensity) && /[A-Za-z]/.test(presentationLabel("intensity",x.intensity,"ar"))));
   return food || exercise || (plan.daily_habits?.daily_schedule ?? []).some((x: Record<string, any>) => missing(x, "action")) ||
     (plan.wellness?.week ?? []).some((x: Record<string, any>) => x.focus && (missing(x.focus, "title") || missing(x.focus, "action"))) ||
     (plan.integrated?.daily_plan?.timeline ?? []).some((x: Record<string, any>) => missing(x, "title"));

@@ -3,10 +3,11 @@
 import { ApiError, apiBaseUrl, apiRequest, getAuthToken } from "./authApi";
 import { translate } from "./v3Errors";
 import { debugErrors, describeFailure, parseBody } from "./errorText";
+import { currentEvaluation } from "./evaluationSession";
 
 export type Category = "food" | "exercise" | "daily_habits" | "wellness";
 export const CATEGORIES: Category[] = ["food", "exercise", "daily_habits", "wellness"];
-export const getDeploymentInfo = () => apiRequest<{ testing_deployment: boolean }>("/api/v3/deployment");
+export const getDeploymentInfo = () => apiRequest<{ testing_deployment: boolean; evaluation_available?: boolean }>("/api/v3/deployment");
 
 export type Bilingual = { en?: string | null; ar?: string | null };
 export type Restriction = { code?: string; text_en?: string; text_ar?: string };
@@ -54,6 +55,7 @@ export type CategoryResult = {
 };
 
 export type RecommendationsResponse = {
+  transient?: boolean;
   testing_deployment?: boolean;
   run_id: string; requested_at: string; cached: boolean; mode: string; test_only: boolean; withheld: boolean;
   clinical_rule_version: string; approved_rule_count: number; context_warnings: string[];
@@ -75,12 +77,15 @@ export const getDemoRecommendations = (scenario: number) =>
   apiRequest<DemoRecommendations>(`/api/v3/demo/recommendations?scenario=${encodeURIComponent(String(scenario))}`);
 
 export function getRecommendationsV3(categories: Category[] = CATEGORIES, refresh = false): Promise<RecommendationsResponse> {
+  const evaluation = currentEvaluation();
+  if (evaluation) return Promise.resolve(evaluation.app_recommendations);
   const q = new URLSearchParams({ categories: categories.join(","), ...(refresh ? { refresh: "true" } : {}) });
   return apiRequest(`/api/v3/recommendations?${q.toString()}`);
 }
 
 export type FeedbackAction = "accepted" | "declined" | "completed" | "rated";
 export function sendRecommendationFeedback(itemId: string, action: FeedbackAction, rating?: number, comment?: string) {
+  if (currentEvaluation()) return Promise.reject(new ApiError("Feedback is unavailable for transient evaluation results.",400));
   return apiRequest<{ item_id: string; action: string; note: string }>(`/api/v3/recommendations/items/${encodeURIComponent(itemId)}/feedback`,
     { method: "POST", body: JSON.stringify({ action, rating, comment }) });
 }
@@ -88,7 +93,7 @@ export function sendRecommendationFeedback(itemId: string, action: FeedbackActio
 /** REC-10: the signed-in user's own feedback, newest first (never test-only items). */
 export type FeedbackEntry = { item_id: string; category: Category; candidate_id: string; name_en: string; name_ar?: string | null;
   action: FeedbackAction; rating?: number | null; recorded_at: string };
-export const getFeedbackHistoryV3 = (take = 50) =>
+export const getFeedbackHistoryV3 = (take = 50) => currentEvaluation() ? Promise.resolve({feedback:[] as FeedbackEntry[]}) :
   apiRequest<{ feedback: FeedbackEntry[] }>(`/api/v3/recommendations/feedback?take=${take}`);
 
 /** Latest action per item, for marking the current cards (the list is newest first). */
@@ -251,13 +256,14 @@ export const getEducationV3 = (categories: Category[] = CATEGORIES) =>
 
 // ---------------------------------------------------------------- generated lifestyle plan
 export type PlanResponse = {
+  transient?: boolean;
   testing_deployment?: boolean;
   run_id: string; requested_at: string; cached: boolean; mode: string; test_only: boolean; approved_rule_count: number;
   status: "withheld_pending_rule_approval" | "withheld_test_only" | "generated_test_only" | string; reason?: string | null;
   plan_version?: number | null; changed_components?: string[] | null; plan?: Record<string, any> | null; warnings?: string[];
 };
 /** The Backend rebuilds the context and regenerates only the affected components when the stored record changed. */
-export const getPlanV3 = (refresh = false) => apiRequest<PlanResponse>(`/api/v3/plans${refresh ? "?refresh=true" : ""}`);
+export const getPlanV3 = (refresh = false) => currentEvaluation() ? Promise.resolve(currentEvaluation()!.app_plan) : apiRequest<PlanResponse>(`/api/v3/plans${refresh ? "?refresh=true" : ""}`);
 
 // ---------------------------------------------------------------- developer research inspection (development only)
 export type ResearchCandidate = Record<string, any> & { candidate_id: string; rank: number; name_en?: string; name_ar?: string | null;

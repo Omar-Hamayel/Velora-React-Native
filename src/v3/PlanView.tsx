@@ -67,18 +67,21 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
         {today.allowed && today.before.map((m, i) => <Text key={"b" + i} style={s.text} testID="plan-before-starting">• {m}</Text>)}
       </Card>}
       <Card tone="notice">
-        {data.testing_deployment ? <Text style={s.h2}>{translate("v3.plan.title")}</Text> : production ? <>
+        {data.testing_deployment || plan?.release?.policy === 'general_lifestyle' ? <Text style={s.h2}>{translate("v3.plan.title")}</Text> : production ? <>
           <Text style={s.h2}>{translate("v3.plan.reviewedBanner")}</Text>
           {basis?.verbal && !basis.written && <Text style={s.muted}>{translate("v3.plan.basisVerbal")}</Text>}
           {basis?.written && <Text style={s.muted}>{translate("v3.plan.basisSigned")}</Text>}
           {pilot.length > 0 && <Text style={[s.muted, { color: COLORS.amber }]}>{translate("v3.plan.pilotBanner")}</Text>}
         </> : <Text style={[s.h2, { color: COLORS.amber }]}>{translate("v3.plan.testBanner")}</Text>}
+        {plan?.release?.policy==='general_lifestyle' && <Text style={s.muted}>{lang==='ar'
+          ?'مثال لوجبات وأنشطة تراعي المعلومات المسجّلة. الحصص الغذائية ليست وصفة علاجية؛ ناقش الأهداف العلاجية مع فريق رعايتك.'
+          :'An example of meals and activities using your recorded information. Portions are not a treatment prescription; discuss therapeutic targets with your care team.'}</Text>}
         <Text style={s.muted}>{changed.length ? translate("v3.plan.changed", { parts: changed
           .map(c => translate(`v3.categories.${c}`, { defaultValue: c.replace(/_/g, " ") })).join(lang === "ar" ? "، " : ", ") })
           : translate("v3.plan.unchanged")}</Text>
       </Card>
       <Card>
-        <Text style={s.h2}>{translate("v3.plan.today")}</Text>
+        <Text testID="plan-today-heading" style={s.h2}>{translate("v3.plan.today")}</Text>
         {lang === "ar" && planHasEnglishFallback(plan) && <Text style={s.caption}>{presentationText("fallbackNotice", lang)}</Text>}
         {todayRows(plan, lang).map((t, i) => <Text key={i} style={s.text}>• {t.slot}: {t.title}</Text>)}
       </Card>
@@ -105,9 +108,9 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
         {off("exercise") ? <Withheld plan={plan} c="exercise" lang={lang} /> : <>
         {ex.status !== "generated" && <Text style={s.muted}>{planStatusText(ex.status, ex.reason, lang)}</Text>}
         {ex.sessions.map((x, i) => (
-          <Text key={i} style={s.text}>• {x.day}: {x.name}
-            {x.minutes !== null ? ` · ${translate("v3.plan.minutes", { n: x.minutes })}` : ""}
-            {x.intensity ? ` · ${x.intensity}` : ""}</Text>))}
+          <Text key={i} style={s.text}>• {x.day}: {x.status==='postponed_today'?`${translate('v3.status.postponedToday')} · `:''}{x.name}
+            {x.status!=='postponed_today'&&x.minutes !== null ? ` · ${translate("v3.plan.minutes", { n: x.minutes })}` : ""}
+            {x.status!=='postponed_today'&&x.intensity ? ` · ${x.intensity}` : ""}</Text>))}
         {ex.explanations.map((e, i) => <Text key={i} style={s.muted}>{e}</Text>)}
         {stops.length > 0 && <>
           <Text style={s.label}>{translate("v3.plan.stopTitle")}</Text>

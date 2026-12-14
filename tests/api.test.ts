@@ -7,6 +7,18 @@ import { i18n } from "../src/localization/core";
 const fetchMock=vi.fn();
 const ok=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status});
 beforeEach(async()=>{storage.clear();await api.clearSession();await i18n.changeLanguage("en");vi.stubGlobal("fetch",fetchMock);fetchMock.mockReset();});
+it.each(["/api/v3/evaluation","/api/v3/recommendations?refresh=true","/api/v3/plans?refresh=true"])("allows the bounded engine computation budget for %s without retrying",async path=>{
+  vi.useFakeTimers();let signal:AbortSignal|undefined;
+  fetchMock.mockImplementation((_url:string,options:RequestInit)=>new Promise((_resolve,reject)=>{
+    signal=options.signal as AbortSignal;signal.addEventListener('abort',()=>reject(new Error('aborted')));
+  }));
+  try {
+    const result=api.apiRequest<never>(path).catch(error=>error as api.ApiError);
+    await vi.advanceTimersByTimeAsync(25001);expect(signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(95000);expect(signal?.aborted).toBe(true);
+    expect((await result).status).toBe(408);expect(fetchMock).toHaveBeenCalledTimes(1);
+  }finally{vi.useRealTimers();}
+});
 it("logs in with a real-shaped response, attaches JWT and restores the existing storage session",async()=>{
   fetchMock.mockResolvedValueOnce(ok({token:"synthetic-test-token",userId:"synthetic",fullName:"Synthetic User",email:"test@example.invalid",requiresProfileCompletion:true}));
   await api.login({email:"test@example.invalid",password:"Synthetic1"});

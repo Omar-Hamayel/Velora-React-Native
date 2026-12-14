@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { Text } from "../components/LocalizedText";
 import { translate } from "../localization/core";
 import { ApiError } from "../api/authApi";
+import { useEvaluation, clearEvaluation } from "../api/evaluationSession";
 import { CATEGORIES, getPlanV3, getRecommendationsV3, sendRecommendationFeedback, type Category, type FeedbackAction,
   type PlanResponse, type RecommendationsResponse } from "../api/v3Api";
 import { itemName, reasons, type Lang } from "../v3/display";
@@ -25,6 +26,7 @@ export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (ta
   onRecs?: (r: RecommendationsResponse | null) => void }) {
   const { i18n } = useTranslation();
   const lang: Lang = i18n.language === "ar" ? "ar" : "en";
+  const evaluation = useEvaluation();
   const [recs, setRecs] = useState<RecommendationsResponse | null>(null);
   const [plan, setPlan] = useState<PlanResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,7 +46,7 @@ export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (ta
       setRecs(r); setPlan(p); onRecs?.(r);
     } catch (e) { if (mounted.current) setError((e as Error).message); }
     finally { if (mounted.current) { setLoading(false); setRefreshing(false); } }
-  }, [onRecs]);
+  }, [onRecs, evaluation]);
 
   useEffect(() => {
     mounted.current = true;
@@ -66,9 +68,13 @@ export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (ta
 
   return (
     <View style={{ gap: 10 }}>
-      {recs?.testing_deployment && <Text style={s.caption} testID="testing-build-notice">{lang === "ar"
+      {evaluation && <Card tone="notice"><Text testID="evaluation-preview-notice" style={s.text}>{lang === "ar"?'معاينة مدخلات اختبار فقط؛ النتائج غير محفوظة وليست للقرارات الصحية.':'Test-input preview only. Results are unsaved and not for health decisions.'}</Text>
+        <TouchableOpacity testID="evaluation-exit" onPress={clearEvaluation}><Text style={s.label}>{lang==='ar'?'العودة إلى توصياتي':'Return to my recommendations'}</Text></TouchableOpacity></Card>}
+      {!evaluation && recs?.testing_deployment && <Text style={s.caption} testID="testing-build-notice">{lang === "ar"
         ? "نسخة خاصة لاختبار مشروع التخرج. استخدم بيانات صحية للاختبار فقط؛ ليست نصيحة طبية."
         : "Private graduation testing build. Test health records only; not clinical advice."}</Text>}
+      {!evaluation && Object.values(recs?.categories ?? {}).some(c=>c?.release_label==='general_lifestyle_guidance') && <Text style={s.caption}>
+        {lang==='ar'?'اقتراحات عامة لنمط الحياة تراعي فحوص السلامة المسجّلة؛ وليست خطة علاجية.':'General lifestyle ideas screened against your recorded safety information; not a treatment plan.'}</Text>}
       <SectionHeader title={translate("experience.home.forYou")} subtitle={updated}
         right={<IconButton icon="refresh" label={translate("v3.refresh")} busy={refreshing} onPress={() => void load(true)} />}
         action={translate("experience.viewAll")} onAction={() => onOpen()} />
@@ -127,7 +133,7 @@ export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (ta
                   </View>
                 </TouchableOpacity>
                 <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("v3.feedback.done")} hitSlop={6}
-                  onPress={() => void quick(item.id, "completed")}>
+                  disabled={!!evaluation} onPress={() => void quick(item.id, "completed")}>
                   <Ionicons name={sent[item.id] === "completed" ? "checkmark-circle" : "checkmark-circle-outline"} size={24}
                     color={sent[item.id] === "completed" ? COLORS.green : COLORS.grayLight} />
                 </TouchableOpacity>

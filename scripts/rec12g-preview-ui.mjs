@@ -1,0 +1,84 @@
+// Real normal-account browser flow. Only transient input forms and a temporarily restored language preference.
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {chromium} from '@playwright/test';
+const [state,out]=process.argv.slice(2);
+if(path.basename(state)!=='original')throw Error('Original account state required');
+const base='http://127.0.0.1:5218';
+const store=JSON.parse((await fs.readFile(path.join(state,'accounts.local.json'),'utf8')).replace(/^\uFEFF/,''));
+const a=store.accounts['rec12b-workflow'];
+const login=await(await fetch(base+'/api/Identity/Auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:a.email,password:a.password})})).json();
+if(!login.token)throw Error('Existing login failed');
+const headers={'content-type':'application/json',authorization:'Bearer '+login.token};
+const pref=await(await fetch(base+'/api/User/User/preferences',{headers})).json();
+await fs.mkdir(out,{recursive:true});
+const browser=await chromium.launch({channel:'msedge',headless:true});
+const page=await browser.newPage({viewport:{width:393,height:852}});
+const errors=[],writes=[],evaluations=[];
+const locale=JSON.parse(await fs.readFile('src/localization/locales/ar.json','utf8'));
+page.on('pageerror',e=>errors.push(e.message));
+page.on('request',r=>{const p=new URL(r.url()).pathname;if(r.method()!=='GET'&&/\/api\/(?:User\/(?:LabResult|BloodPressureReading|UserHealthProfile)|v3\/health-profile)/i.test(p))writes.push(p);});
+page.on('response',async r=>{if(new URL(r.url()).pathname==='/api/v3/evaluation'&&r.status()===200)evaluations.push(await r.json());});
+const results={};
+try{
+ await fetch(base+'/api/User/User/preferences',{method:'PATCH',headers,body:JSON.stringify({preferredLanguage:'ar'})});
+ await page.addInitScript(()=>localStorage.setItem('velora.language.v1','ar'));
+ await page.goto('http://localhost:8081/',{waitUntil:'networkidle',timeout:120000});
+ for(let i=0;i<60&&await page.locator('video').count();i++)await page.waitForTimeout(1000);
+ const start=page.getByText(/^(Get Started|ابدأ الآن)$/);if(await start.count())await start.first().click();
+ await page.getByPlaceholder(/Enter your email|أدخل البريد/).fill(a.email);await page.getByPlaceholder(/Enter your password|أدخل كلمة المرور/).fill(a.password);
+ await page.getByText(/^(Continue|متابعة)$/).first().click();
+ await page.getByTestId('home-evaluate-inputs').waitFor({timeout:120000});
+ await page.getByTestId('home-evaluate-inputs').click();
+ await page.getByTestId('evaluation-input-age').waitFor();
+ await page.screenshot({path:path.join(out,'preview-ar-inputs.png')});
+ await page.getByTestId('evaluation-run').getByRole('button').click();
+ await page.getByTestId('evaluation-preview-notice').waitFor({timeout:120000});
+ await page.getByTestId('home-category-grid').waitFor();await page.waitForTimeout(1200);
+ results.baselineCategories=await page.getByTestId('home-category-grid').innerText();
+ await page.screenshot({path:path.join(out,'preview-ar-home.png')});
+ await page.getByTestId('home-category-exercise').click();
+ const cards=page.locator('[data-testid^="recommendation-card-toggle-"]');await cards.first().waitFor();
+ results.renderedExerciseCards=await cards.count();if(results.renderedExerciseCards!==10)throw Error('Expected 10 actually rendered exercises');
+ await cards.first().click();await page.waitForTimeout(500);
+ await page.screenshot({path:path.join(out,'preview-ar-exercise.png')});
+ results.feedbackDisabled=await page.getByRole('button',{name:locale.v3.feedback.done,exact:true}).count()===0;
+ await page.getByTestId('recommendations-plan-tab').click();await page.getByTestId('plan-today-heading').waitFor({timeout:120000});
+ results.planEnglishFragments=(await page.locator('body').innerText()).split('\n').filter(s=>/[A-Za-z]/.test(s));
+ await page.screenshot({path:path.join(out,'preview-ar-plan.png')});
+ for(const [name,label] of [['meal',locale.v3.plan.meals],['exercise-plan',locale.v3.plan.exercise]]){
+  await page.getByText(label,{exact:true}).first().scrollIntoViewIfNeeded();await page.screenshot({path:path.join(out,`preview-ar-${name}.png`)});
+ }
+ await page.getByRole('button',{name:locale.v3.title,exact:true}).first().click();
+ await page.getByTestId('home-evaluate-inputs').click();
+ await page.getByTestId('evaluation-input-systolic_bp').fill('190');await page.getByTestId('evaluation-input-diastolic_bp').fill('120');
+ await page.getByTestId('evaluation-run').getByRole('button').click();
+ await page.getByTestId('evaluation-preview-notice').waitFor({timeout:120000});await page.waitForTimeout(1200);
+ results.highBpCategories=await page.getByTestId('home-category-grid').innerText();
+ await page.screenshot({path:path.join(out,'preview-ar-high-bp.png')});
+ await page.getByTestId('home-evaluate-inputs').click();
+ await page.getByRole('button',{name:'مدخلات اختبار إضافية (للفريق)',exact:true}).click();
+ await page.getByTestId('evaluation-advanced-input').fill('{"questionnaires":{"mscoff_yes":2,"paid5_total":12}}');
+ await page.getByTestId('evaluation-run').getByRole('button').click();
+ await page.getByTestId('evaluation-preview-notice').waitFor({timeout:120000});await page.waitForTimeout(1200);
+ results.questionnaireCategories=await page.getByTestId('home-category-grid').innerText();
+ await page.screenshot({path:path.join(out,'preview-ar-questionnaires.png')});
+ await page.getByTestId('home-category-wellness').click();await page.locator('[data-testid^="recommendation-card-toggle-"]').first().waitFor();
+ results.renderedQuestionnaireWellnessCards=await page.locator('[data-testid^="recommendation-card-toggle-"]').count();
+ await page.locator('[data-testid^="recommendation-card-toggle-"]').first().click();
+ results.questionnaireEnglishFragments=(await page.locator('body').innerText()).split('\n').filter(s=>/[A-Za-z]/.test(s));
+ await page.screenshot({path:path.join(out,'preview-ar-distress.png')});
+ await page.getByRole('button',{name:locale.v3.title,exact:true}).first().click();
+ await page.getByTestId('evaluation-exit').click();await page.getByTestId('evaluation-preview-notice').waitFor({state:'detached'});
+ await page.waitForTimeout(1500);results.returnedToPersonalRecommendations=await page.getByTestId('evaluation-preview-notice').count()===0;
+ results.noHealthRecordWrites=writes.length===0;results.pageErrors=errors;
+}catch(e){await page.screenshot({path:path.join(out,'preview-failure.png')}).catch(()=>{});throw e;}
+finally{
+ await fs.writeFile(path.join(out,'preview-ui-results.json'),JSON.stringify(results,null,2));
+ await fs.writeFile(path.join(out,'preview-api-evidence.private.json'),JSON.stringify(evaluations));
+ await browser.close();await fetch(base+'/api/User/User/preferences',{method:'PATCH',headers,body:JSON.stringify(pref)});
+}
+if(evaluations.length!==3||!results.noHealthRecordWrites||!results.feedbackDisabled||errors.length||results.planEnglishFragments.length||results.questionnaireEnglishFragments.length)throw Error('Preview acceptance failed');
+if(!Object.values(evaluations[0].counts).every(x=>x.returned===10)||evaluations[1].counts.exercise.returned!==0)throw Error('Actual preview outputs incorrect');
+if(evaluations[2].counts.wellness.returned!==11||results.renderedQuestionnaireWellnessCards!==11)throw Error('Questionnaire effect did not reach the rendered app');
+console.log(JSON.stringify(results,null,2));

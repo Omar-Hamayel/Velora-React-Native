@@ -2,7 +2,7 @@
 // top picks, today's plan), the health overview from connected health data, medication reminders and upcoming
 // measurements, and quick actions. Every section reads the signed-in user's real records; nothing is fictional.
 // EXPO_PUBLIC_HOME_RECOMMENDATIONS=legacy still restores the legacy daily list (rollback).
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useState, useEffect } from "react";
 import { ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -15,6 +15,7 @@ import type { ScreenPoint } from "./OnboardingScreen";
 import type { RecommendationsTab } from "./RecommendationsV3Screen";
 import { getCurrentUser, type ReminderKind } from "../api/authApi";
 import type { RecommendationsResponse } from "../api/v3Api";
+import { getDeploymentInfo } from "../api/v3Api";
 import WeatherCard from "../home/WeatherCard";
 import RecommendationsSummary from "../home/RecommendationsSummary";
 import HealthOverview from "../home/HealthOverview";
@@ -44,7 +45,9 @@ export default function HomeScreen({
   onGoToHealthProfileV3,
   onGoToMyHealth,
   onGoToResearchProfiles,
+  onEvaluateInputs,
 }: {
+  onEvaluateInputs?:()=>void;
   onGoToProfile?: (origin: ScreenPoint) => void;
   onGoToLabResults?: (origin: ScreenPoint) => void;
   onGoToBloodPressure?: (origin: ScreenPoint) => void;
@@ -67,6 +70,8 @@ export default function HomeScreen({
   const firstName = (user?.fullName ?? "").trim().split(/\s+/)[0] || null;
   const [situation, setSituation] = useState<Record<string, unknown> | null>(null);
   const [recsKey, setRecsKey] = useState(0);
+  const [evaluationAvailable,setEvaluationAvailable]=useState(false);
+  useEffect(()=>{void getDeploymentInfo().then(x=>setEvaluationAvailable(!!x.evaluation_available)).catch(()=>setEvaluationAvailable(false));},[]);
   const onRecs = useCallback((r: RecommendationsResponse | null) => setSituation(r?.situation ?? null), []);
   const openRecs = (tab?: RecommendationsTab) =>
     onOpenRecommendations ? onOpenRecommendations(tab) : onGoToRecommendationsV3?.(ORIGIN);
@@ -122,6 +127,9 @@ export default function HomeScreen({
           </LinearGradient>
 
           <View style={styles.body}>
+            {evaluationAvailable && onEvaluateInputs && <TouchableOpacity testID="home-evaluate-inputs" accessibilityRole="button" onPress={onEvaluateInputs}
+              style={{padding:12,borderRadius:14,backgroundColor:'#E3F7F1'}}><Text style={{textAlign:lang==='ar'?'right':'left',color:COLORS.tealDark,fontWeight:'700'}}>
+                {lang==='ar'?'تقييم مدخلات اختبار دون تعديل ملفي':'Evaluate test inputs without changing my profile'}</Text></TouchableOpacity>}
             <WeatherCard situation={situation} onChanged={() => setRecsKey(k => k + 1)} />
             {HOME_LEGACY ? <RecommendationList />
               : onGoToRecommendationsV3 && <RecommendationsSummary key={recsKey} onOpen={tab => openRecs(tab)} onRecs={onRecs} />}

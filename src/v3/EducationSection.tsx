@@ -30,7 +30,6 @@ export default function EducationSection({ data, lang }: { data: EducationCatego
             {safety && <Text style={[s.label, { color: COLORS.amber }]}>{translate("v3.education.safety")}</Text>}
             <Text style={s.text} contentDirection={englishOnly ? "ltr" : undefined}>{text}</Text>
             {englishOnly && <Text style={[s.muted, { fontSize: 11 }]}>{translate("v3.education.englishOnly")}</Text>}
-            {translationPending && <Text style={[s.muted, { fontSize: 11 }]}>{translate("v3.education.translationPending")}</Text>}
             {!!population && <Text style={s.muted}>{translate("v3.education.population", { population })}</Text>}
             {!!limitations && <Text style={s.muted}>{translate("v3.education.limitations", { text: limitations })}</Text>}
             <Text style={[s.muted, { fontSize: 11 }]}>

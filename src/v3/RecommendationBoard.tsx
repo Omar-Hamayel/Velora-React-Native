@@ -38,7 +38,7 @@ export default function RecommendationBoard({ data, category, lang, marks, onFee
               testID={`category-status-${category}`}>{!research && view.kind === "available"
                 ? translate("experience.count", { count: view.returned }) : view.headline}</Text>
           </View>
-          {c?.release_label && c.release_label !== "graduation_research" && !data.testing_deployment && <Pill tone="amber" label={translate("experience.pilotLabel")} />}
+          {c?.release_label && !["graduation_research","general_lifestyle_guidance"].includes(c.release_label) && !data.testing_deployment && <Pill tone="amber" label={translate("experience.pilotLabel")} />}
         </View>
         {view.details.map((d, i) => <Text key={i} style={s.muted}>• {d}</Text>)}
         {!!view.notice && <Pill tone="blue" icon="language-outline" label={view.notice} />}
@@ -46,7 +46,7 @@ export default function RecommendationBoard({ data, category, lang, marks, onFee
           <Button kind="ghost" icon="create-outline" label={translate("v3.updateProfile")} onPress={onOpenProfile} />)}
       </Card>
       {(c?.items ?? []).map(item => (
-        <RecommendationCard key={item.id} item={item} lang={lang} previous={marks?.[item.id] ?? null} readOnly={readOnly} research={research}
+        <RecommendationCard key={item.id} item={item} lang={lang} previous={marks?.[item.id] ?? null} readOnly={readOnly} research={research} transient={data.transient}
           onFeedback={onFeedback ? (a, r) => onFeedback(item, a, r) : undefined} />))}
     </View>
   );

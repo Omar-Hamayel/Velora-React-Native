@@ -110,13 +110,16 @@ export function errorKey(status: number): string {
 }
 
 /** Shared authenticated JSON client for feature modules (STEP 5E v3 API). */
-export function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> { return request<T>(path, options); }
+export function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+  const compute = /^\/api\/v3\/(evaluation|recommendations|plans)(?:\?|$)/.test(path);
+  return request<T>(path, options, compute ? 120000 : 25000);
+}
 /** Base URL of the backend (for multipart uploads that cannot use the JSON client). */
 export function apiBaseUrl(): string { return API_BASE_URL; }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, timeoutMs = 25000): Promise<T> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 25000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...options, signal: controller.signal,

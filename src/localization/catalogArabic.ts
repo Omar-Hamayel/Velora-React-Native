@@ -57,13 +57,15 @@ const phrases: Record<string, string> = {
   "light: perceived exertion 9-11 (start at 11) (Borg 6-20), 2 (CR-10); you can talk and sing": "شدة خفيفة: إحساس بالجهد 9–11 (ابدأ عند 11) على مقياس بورغ (6–20)، أو 2 على مقياس الجهد (0–10)؛ تستطيع الكلام والغناء",
   "vigorous: perceived exertion 14-16 (no higher than 16) (Borg 6-20), 5-6 (CR-10); you can say only a few words": "شدة شديدة: إحساس بالجهد 14–16 (دون تجاوز 16) على مقياس بورغ (6–20)، أو 5–6 على مقياس الجهد (0–10)؛ لا تستطيع قول أكثر من كلمات قليلة"
 };
-const ordered = Object.entries(phrases).sort((a, b) => b[0].length - a[0].length);
+import sharedPhrases from "./locales/catalog.ar.json";
+const ordered = Object.entries({ ...phrases, ...sharedPhrases }).sort((a, b) => b[0].length - a[0].length);
 const equipment: Record<string, string> = { "garden tools": "أدوات البستنة", "mat": "حصيرة تمرين", "chair": "كرسي",
   "resistance band": "شريط مقاومة", "resistance bands": "أشرطة مقاومة", "dumbbells": "أثقال يدوية",
   "bicycle": "دراجة", "stationary bike": "دراجة ثابتة", "pool": "مسبح", "stairs": "درج" };
 export function arabicDisplayText(text: string): string {
   let out = text;
-  for (const [source, translated] of ordered) out = out.replaceAll(source, translated);
+  for (const [source, translated] of ordered) out = /^[A-Za-z]+$/.test(source)
+    ? out.replace(new RegExp(`\\b${source}\\b`, 'g'), translated) : out.replaceAll(source, translated);
   out = out.replace(/\b(garden tools|mat|chair|resistance bands?|dumbbells|stationary bike|bicycle|pool|stairs)\b/g,
     word => equipment[word] ?? word);
   out = out.replace(/\(start at (\d+)\)/g, "(ابدأ عند $1)").replace(/\(no higher than (\d+)\)/g, "(دون تجاوز $1)");

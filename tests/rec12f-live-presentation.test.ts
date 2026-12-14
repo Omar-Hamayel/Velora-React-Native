@@ -29,7 +29,7 @@ describe.skipIf(!file)("REC-12F actual normal-account Arabic presentation", () =
       ...wellnessRows(plan,"ar").flatMap(x=>[x.day,x.title,x.text]),
       ...todayRows(plan,"ar").flatMap(x=>[x.slot,x.title]));
     const gaps = [...new Set(strings.filter(x=>/[A-Za-z]/.test(x)))];
-    if(gaps.length) { mkdirSync(".qa",{recursive:true});writeFileSync(`.qa/rec12f-locale-gaps-${record.mask}.json`,JSON.stringify(gaps,null,2)); }
+    { mkdirSync(".qa",{recursive:true});writeFileSync(`.qa/rec12f-locale-gaps-${record.mask}.json`,JSON.stringify(gaps,null,2)); }
     expect(gaps).toEqual([]);
     expect(JSON.stringify(record)).toBe(original);
   });

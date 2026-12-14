@@ -23,6 +23,8 @@ import HealthProfileV3Screen from "./src/screens/HealthProfileV3Screen";
 import MyHealthScreen from "./src/screens/MyHealthScreen";
 import DeveloperScreen from "./src/screens/DeveloperScreen";
 import ResearchProfilesScreen from "./src/screens/ResearchProfilesScreen";
+import EvaluationInputScreen from "./src/screens/EvaluationInputScreen";
+import { clearEvaluation } from "./src/api/evaluationSession";
 import type { RecommendationsTab } from "./src/screens/RecommendationsV3Screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { tokenHasRole } from "./src/api/v3Api";
@@ -68,7 +70,7 @@ type Screen =
   | "bloodPressure"
   | "medication"
   | "exerciseSafety" | "reminders"
-  | "recommendationsV3" | "foodCamera" | "healthProfileV3" | "myHealth" | "developer" | "researchProfiles";
+  | "recommendationsV3" | "foodCamera" | "healthProfileV3" | "myHealth" | "developer" | "researchProfiles" | "evaluationInput";
 
 // The flow branches from "welcome" (to either "signup" or "healthInfo"), so
 // "previous screen" is a lookup rather than a simple linear order. Onboarding
@@ -226,8 +228,10 @@ function AppContent() {
   const handleGoToHome = transitionTo("home");
   // Logout has no press-origin of its own to grow the bubble from — centers
   // it on the visible content area, same as the sign-up "back to login" flow.
-  const handleLogout = () =>
+  const handleLogout = () => {
+    clearEvaluation();
     transitionTo("welcome")({ x: contentLeft + contentWidth / 2, y: windowHeight / 2 });
+  };
 
   // Shared entry point for Lab Results / Blood Pressure / Medication —
   // records which screen (Home or Profile) launched it, so the back button
@@ -315,6 +319,7 @@ function AppContent() {
         )}
         {screen === "home" && (
           <HomeScreen
+            onEvaluateInputs={()=>transitionTo("evaluationInput")({x:contentLeft+30,y:60})}
             onGoToProfile={handleGoToProfile}
             onGoToLabResults={handleGoToLabResults}
             onGoToBloodPressure={handleGoToBloodPressure}
@@ -331,6 +336,7 @@ function AppContent() {
         {screen === "myHealth" && (
           <MyHealthScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />
         )}
+        {screen === "evaluationInput" && <EvaluationInputScreen onBack={()=>transitionTo("home")({x:contentLeft+30,y:60})}/>}
         {screen === "recommendationsV3" && RECOMMENDATIONS_V3_ENABLED && (
           <RecommendationsV3Screen key={recommendationsTab ?? "all"} initialTab={recommendationsTab}
             onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })}

@@ -306,7 +306,10 @@
       "noBloodPressureReadingsYetTapToAddOne": "No blood pressure readings yet. Tap + to add one.",
       "mmhg": "mmHg",
       "pulse": "Pulse:",
-      "bpm": "bpm", "timeMeasured": "Time measured (HH:MM, optional)", "measuredNow": "Measured just now", "timeHint": "A reading with its time can be used for today's exercise check (within 60 minutes)."
+      "bpm": "bpm",
+      "timeMeasured": "Time measured (HH:MM, optional)",
+      "measuredNow": "Measured just now",
+      "timeHint": "A reading with its time can be used for today's exercise check (within 60 minutes)."
     },
     "HealthInfo": {
       "sedentary": "Sedentary",
@@ -567,7 +570,8 @@
       "plan": "Plan",
       "add": "Add",
       "progress": "Progress",
-      "profile": "Profile"
+      "profile": "Profile",
+      "health": "Health"
     },
     "DateInput": {
       "ddMmYyyy": "DD/MM/YYYY",
@@ -714,7 +718,6 @@
     "lightActivityTitle": "Light daily activity options",
     "exerciseReview": "Other recommendations remain available. Current symptoms, measurements or clearance requirements need review before exercise suggestions. Check Exercise safety check.",
     "exerciseCheckNeeded": "Complete the Exercise safety check with today’s answers to see eligible activities.",
-
     "modelVersion": "Recommendation version: {{version}}",
     "experimentalModel": "These recommendations use a preliminary model of profile and catalog compatibility.",
     "weatherPrivacy": "Allow location to adapt recommendations to local weather and time. Approximate coordinates reach the weather provider and remain in server memory for up to 24 hours. Context refreshes every 15 minutes while using the app, with no background tracking.",
@@ -724,20 +727,36 @@
     "weatherOff": "Weather sharing stopped.",
     "weatherUnavailable": "Your location could not be obtained. Enable location services and try again. Recommendations remain available without weather.",
     "weatherTitle": "Local weather",
-    "manageWeather":"Weather settings",
-    "daylight":{"day":"Daytime","night":"Night"},
-    "weatherWaiting":"Current weather is unavailable. Indoor alternatives remain available.",
-    "weatherConditions":{"sunny":"Sunny","clear":"Clear","cloudy":"Cloudy","rainy":"Rainy","hot":"Hot","cold":"Cold"},
-    "times":{"morning":"Morning · daytime","afternoon":"Afternoon · daytime","evening":"Evening","night":"Night","unknown":"Local time"},
-    "exerciseHolds":{
-      "glucose":"Your recorded glucose needs review before exercise suggestions can be shown.",
-      "pressure":"Your recorded blood pressure needs review before exercise suggestions can be shown.",
-      "symptoms":"You reported a symptom such as unusual fatigue. Exercise suggestions are paused; review this with a healthcare professional.",
-      "stale":"Update today's exercise safety check. Earlier answers do not describe your current symptoms.",
-      "incomplete":"Complete the unanswered safety questions. Missing answers are not treated as 'No'.",
-      "conflict":"Some safety answers conflict with your saved profile. Review the check and profile together.",
-      "clearance":"The current screening rule recommends medical review before starting exercise with your reported disease/activity history. Saving the form alone does not satisfy that review.",
-      "restriction":"Your reported medical history, pregnancy, mobility limitation or clinician restriction needs individual review before exercise is offered."
+    "manageWeather": "Weather settings",
+    "daylight": {
+      "day": "Daytime",
+      "night": "Night"
+    },
+    "weatherWaiting": "Current weather is unavailable. Indoor alternatives remain available.",
+    "weatherConditions": {
+      "sunny": "Sunny",
+      "clear": "Clear",
+      "cloudy": "Cloudy",
+      "rainy": "Rainy",
+      "hot": "Hot",
+      "cold": "Cold"
+    },
+    "times": {
+      "morning": "Morning · daytime",
+      "afternoon": "Afternoon · daytime",
+      "evening": "Evening",
+      "night": "Night",
+      "unknown": "Local time"
+    },
+    "exerciseHolds": {
+      "glucose": "Your recorded glucose needs review before exercise suggestions can be shown.",
+      "pressure": "Your recorded blood pressure needs review before exercise suggestions can be shown.",
+      "symptoms": "You reported a symptom such as unusual fatigue. Exercise suggestions are paused; review this with a healthcare professional.",
+      "stale": "Update today's exercise safety check. Earlier answers do not describe your current symptoms.",
+      "incomplete": "Complete the unanswered safety questions. Missing answers are not treated as 'No'.",
+      "conflict": "Some safety answers conflict with your saved profile. Review the check and profile together.",
+      "clearance": "The current screening rule recommends medical review before starting exercise with your reported disease/activity history. Saving the form alone does not satisfy that review.",
+      "restriction": "Your reported medical history, pregnancy, mobility limitation or clinician restriction needs individual review before exercise is offered."
     },
     "weatherSettings": "Open location settings",
     "weatherErrors": {
@@ -958,13 +977,19 @@
       "refresh": "Regenerate plan",
       "minutes": "{{n}} min",
       "status": "Status: {{status}}",
-      "pilotBanner": "Pilot: signed by a physician; specialist review pending", "basisSigned": "Clinical rules reviewed and signed by a physician", "specialistsPending": "Waiting for: {{list}}", "beforeStarting": "Before you start", "todaySafetyTitle": "Today's exercise safety", "stopCriteria": "When to stop",
+      "pilotBanner": "Pilot: signed by a physician; specialist review pending",
+      "basisSigned": "Clinical rules reviewed and signed by a physician",
+      "specialistsPending": "Waiting for: {{list}}",
+      "beforeStarting": "Before you start",
+      "todaySafetyTitle": "Today's exercise safety",
+      "stopCriteria": "When to stop",
       "reviewedBanner": "Your plan uses the clinical rules a physician reviewed. Parts that still wait for written confirmation are not shown.",
       "basisVerbal": "The physician's approval was reported verbally; written confirmation is pending.",
       "safetyTitle": "Needs a medical review",
       "stopTitle": "When to stop",
       "withheldStatus": {
-        "emergency": "Do not exercise. Seek emergency care now if you have these symptoms.", "postponed_today": "Exercise is postponed for today. See the safety message for what to do first.",
+        "emergency": "Do not exercise. Seek emergency care now if you have these symptoms.",
+        "postponed_today": "Exercise is postponed for today. See the safety message for what to do first.",
         "withheld": "Not available yet: this part waits for the reviewer's written confirmation or for information in your record.",
         "referral": "Exercise is paused: please see a specialist first.",
         "medical_review": "Exercise is paused: please talk to your doctor first.",
@@ -1009,7 +1034,12 @@
       "title": "Your recorded responses",
       "empty": "You have not marked any recommendation yet. Use Done, I'll do it or Not for me on a recommendation.",
       "unavailable": "Your activity could not be loaded. Pull refresh to try again.",
-      "actions": { "accepted": "Planned", "completed": "Done", "declined": "Not for me", "rated": "Rated {{n}} of 5" }
+      "actions": {
+        "accepted": "Planned",
+        "completed": "Done",
+        "declined": "Not for me",
+        "rated": "Rated {{n}} of 5"
+      }
     },
     "categories": {
       "food": "Food",
@@ -1019,7 +1049,9 @@
       "plan": "Plan"
     },
     "status": {
-      "emergency": "Do not exercise. Seek emergency care now if you have these symptoms.", "postponedToday": "Exercise is postponed for today. See the safety message for what to do first.", "specialistPending": "Not shown yet: the specialist review required by the signed clinical review is pending.",
+      "emergency": "Do not exercise. Seek emergency care now if you have these symptoms.",
+      "postponedToday": "Exercise is postponed for today. See the safety message for what to do first.",
+      "specialistPending": "Not shown yet: the specialist review required by the signed clinical review is pending.",
       "unavailable": "Personalised recommendations are not available yet.",
       "informationRequired": "A little more information is needed before we can suggest anything here.",
       "medicalReview": "Please check with your clinician first; these options need medical review or clearance.",
@@ -1038,7 +1070,9 @@
       "nutrient": "Some nutrient information is not available"
     },
     "measurement": {
-      "serum_potassium": "Potassium (blood test)", "egfr": "eGFR (kidney function)", "uacr": "Urine albumin-to-creatinine ratio",
+      "serum_potassium": "Potassium (blood test)",
+      "egfr": "eGFR (kidney function)",
+      "uacr": "Urine albumin-to-creatinine ratio",
       "fasting_glucose": "Recent fasting glucose",
       "hba1c": "Recent HbA1c",
       "systolic_bp": "Recent blood pressure",
@@ -1161,7 +1195,8 @@
       "foodTitle": "Food",
       "allergies": "Food allergies",
       "diet": "Eating pattern",
-      "kidneyLabsTitle": "Kidney and potassium results", "labDate": "Test date (DD/MM/YYYY)",
+      "kidneyLabsTitle": "Kidney and potassium results",
+      "labDate": "Test date (DD/MM/YYYY)",
       "listPlaceholder": "Separate items with commas",
       "exerciseTitle": "Exercise",
       "fitness": "Fitness level",
@@ -1230,7 +1265,11 @@
     "title": "My Health",
     "homeEntry": "My Health (devices)",
     "intro": "Bring your steps, activity, sleep, heart rate, weight, blood pressure and glucose from your phone's health app. Records are read only with your permission and stored with your VeLora account.",
-    "provider": { "health_connect": "Health Connect", "healthkit": "Apple Health", "none": "Not available on this device" },
+    "provider": {
+      "health_connect": "Health Connect",
+      "healthkit": "Apple Health",
+      "none": "Not available on this device"
+    },
     "status": {
       "notConnected": "Not connected",
       "connected": "Connected",
@@ -1284,7 +1323,13 @@
     "device": "Device: {{device}}",
     "manual": "Entered manually",
     "measuredAt": "Measured {{time}}",
-    "mealRelation": { "fasting": "fasting", "before_meal": "before a meal", "after_meal": "after a meal", "general": "general", "unknown": "meal timing not recorded" },
+    "mealRelation": {
+      "fasting": "fasting",
+      "before_meal": "before a meal",
+      "after_meal": "after a meal",
+      "general": "general",
+      "unknown": "meal timing not recorded"
+    },
     "unpairedBp": "Some blood pressure values were not recorded as a systolic/diastolic pair and are shown only.",
     "confirmCuff": "This is an upper-arm cuff",
     "confirmCuffText": "Confirm only if these readings come from a validated upper-arm blood pressure cuff. Confirmed paired readings can be used by the safety checks of your recommendations.",
@@ -1295,7 +1340,11 @@
     "recommendationUse": "Use in recommendations",
     "used": "Used",
     "notUsed": "Not used",
-    "useKinds": { "DashboardOnly": "Dashboard only", "Personalization": "Personalization", "ClinicalSafetyAfterVerification": "Safety input after confirmation" },
+    "useKinds": {
+      "DashboardOnly": "Dashboard only",
+      "Personalization": "Personalization",
+      "ClinicalSafetyAfterVerification": "Safety input after confirmation"
+    },
     "blocked": {
       "pilot_policy_real_records": "Imported records are not used for recommendations while the development pilot policy is active. They are shown here only.",
       "release_policy_unavailable": "Imported records are not used for recommendations right now because the recommendation service could not be checked.",
@@ -1328,6 +1377,245 @@
       "appleActivityUnknown": "no activity sample from Apple Health; Apple does not tell apps whether access was allowed, so this week is unknown, not zero",
       "notUsedNow": "not used now: {{reason}}"
     },
-    "units": { "count": "steps", "km": "km", "kcal": "kcal", "min": "min", "bpm": "bpm", "kg": "kg", "mmHg": "mmHg", "mg/dL": "mg/dL", "%": "%", "h": "h" }
+    "units": {
+      "count": "steps",
+      "km": "km",
+      "kcal": "kcal",
+      "min": "min",
+      "bpm": "bpm",
+      "kg": "kg",
+      "mmHg": "mmHg",
+      "mg/dL": "mg/dL",
+      "%": "%",
+      "h": "h"
+    }
+  },
+  "experience": {
+    "close": "Close",
+    "listSeparator": ", ",
+    "viewAll": "View all",
+    "viewPlan": "Open plan",
+    "count_one": "{{count}} recommendation for you",
+    "count_other": "{{count}} recommendations for you",
+    "countOfEligible": "Top {{count}} of {{eligible}} that suit you",
+    "updated": "Updated {{time}}",
+    "cachedNote": "Recalculated when your health information changes. Pull down or tap refresh to check now.",
+    "englishOnly": "Shown in English until the Arabic wording is clinically validated.",
+    "pilotLabel": "Pilot",
+    "changedToday": "Changed for today",
+    "precautionsCount_one": "{{count}} precaution",
+    "precautionsCount_other": "{{count}} precautions",
+    "relevantMeasurements": "Your measurements",
+    "relevantConditions": "For your conditions",
+    "howTo": "How to do it",
+    "partialShort": "Partial day",
+    "profileChanged": "Saved. Your recommendations are recalculated from this change.",
+    "seeUpdated": "See updated recommendations",
+    "status": {
+      "withheld": "Not available yet",
+      "noneEligible": "No recommendation suits your profile today"
+    },
+    "reasons": {
+      "specialist": "Waiting for review by a {{who}}.",
+      "medicationList": "Confirm that your medication list is complete to unlock this.",
+      "information": "Needs: {{item}}",
+      "ruleNotApproved": "A clinical rule for this is not approved yet.",
+      "reviewQuestion": "An open clinical review question applies.",
+      "arabicValidation": "The Arabic wording is waiting for clinical validation."
+    },
+    "instr": {
+      "intensity": "Intensity: {{band}}",
+      "effort": "Effort: {{borg}} on a 6 to 20 scale",
+      "minutes": "{{value}} minutes per session",
+      "frequency": "{{value}} times a week",
+      "warmup": "Warm-up: {{value}}",
+      "portion": "Portion: {{portion}}",
+      "grams": "About {{grams}} g",
+      "sodium": "{{mg}} mg sodium",
+      "timing": "When: {{timing}}",
+      "cooldown": "Cool-down: {{value}}"
+    },
+    "intensity": {
+      "light": "light",
+      "moderate": "moderate",
+      "vigorous": "vigorous"
+    },
+    "conditions": {
+      "type_2_diabetes": "Type 2 diabetes",
+      "hypertension": "High blood pressure",
+      "hypercholesterolemia": "High cholesterol",
+      "insulin_resistance": "Insulin resistance",
+      "prediabetes": "Prediabetes",
+      "obesity": "Obesity",
+      "overweight": "Overweight",
+      "chronic_kidney_disease": "Chronic kidney disease"
+    },
+    "slots": {
+      "morning": "Morning",
+      "breakfast": "Breakfast",
+      "lunch": "Lunch",
+      "dinner": "Dinner",
+      "snack": "Snack",
+      "meals": "Meals",
+      "midday": "Midday",
+      "after_meal": "After meal",
+      "work_hours": "Work hours",
+      "with_exercise": "Exercise",
+      "flexible": "Any time",
+      "evening": "Evening",
+      "night": "Night"
+    },
+    "weather": {
+      "sunny": "Clear",
+      "cloudy": "Cloudy",
+      "rain": "Rain",
+      "snow": "Snow",
+      "fog": "Fog",
+      "storm": "Thunderstorm"
+    },
+    "weatherCard": {
+      "offTitle": "Weather is off",
+      "offText": "Allow location to see the weather and whether outdoor activity suits today.",
+      "unavailableTitle": "Weather unavailable",
+      "unavailableText": "The weather service did not answer. Indoor options are suggested meanwhile.",
+      "errorTitle": "Could not refresh the weather",
+      "loading": "Loading weather…",
+      "enable": "Allow location",
+      "refresh": "Refresh weather",
+      "disable": "Turn off weather",
+      "outdoorYes": "Good for outdoor activity",
+      "outdoorNo": "Prefer indoor activity today ({{why}})"
+    },
+    "home": {
+      "forYou": "For you",
+      "suggestions": "suggestions",
+      "ofEligible": "of {{eligible}} that suit you",
+      "short": {
+        "withheld": "Pending",
+        "safety": "Paused today",
+        "information": "Needs info",
+        "empty": "None today",
+        "unavailable": "Unavailable"
+      },
+      "todayPlan": "Today's plan",
+      "noPlanToday": "Nothing scheduled for today.",
+      "planUnavailable": "Your plan is not available yet.",
+      "more": "+{{count}} more in your plan",
+      "health": "Your health",
+      "synced": "Synced {{time}}",
+      "connectTitle": "Connect {{provider}}",
+      "healthApp": "your health app",
+      "connectText": "Bring in steps, activity, sleep, heart rate, weight, blood pressure and glucose. Nothing is shown until you connect.",
+      "connect": "Connect",
+      "upcoming": "Reminders",
+      "manage": "Manage",
+      "dueToday": "Due today",
+      "loading": "Loading…",
+      "noUpcoming": "No reminders in the next 24 hours.",
+      "quickActions": "Quick actions",
+      "greeting": {
+        "morning": "Good morning, {{name}}",
+        "afternoon": "Good afternoon, {{name}}",
+        "evening": "Good evening, {{name}}"
+      },
+      "greetingNoName": {
+        "morning": "Good morning",
+        "afternoon": "Good afternoon",
+        "evening": "Good evening"
+      }
+    },
+    "quick": {
+      "medication": "Medication",
+      "nutrition": "Nutrition",
+      "exercise": "Exercise",
+      "habits": "Habits",
+      "wellness": "Wellness",
+      "plan": "My plan",
+      "labs": "Lab results",
+      "bloodPressure": "Blood pressure",
+      "healthProfile": "Health profile",
+      "exerciseSafety": "Exercise safety",
+      "reminders": "Reminders"
+    },
+    "add": {
+      "title": "Add",
+      "meal": "Meal photo",
+      "bloodPressure": "Blood pressure",
+      "lab": "Lab result",
+      "medication": "Medication"
+    },
+    "health": {
+      "latest": "Latest",
+      "trends": "Last 7 days",
+      "noWeek": "No data recorded in the last 7 days.",
+      "average": "Average {{value}} {{unit}} over {{days}} recorded days",
+      "devices": "Measuring devices",
+      "showDetails": "Permissions and privacy",
+      "hideDetails": "Hide details"
+    },
+    "effects": {
+      "title": "How your information is used",
+      "kinds": {
+        "safety": "Safety",
+        "eligibility": "Eligibility",
+        "scoring": "Personal ranking",
+        "information": "Required information"
+      },
+      "bloodPressure": {
+        "name": "Blood pressure",
+        "text": "A very high reading stops exercise for today. With high blood pressure, exercise needs a recent reading. Readings also change which habits rank first."
+      },
+      "glucose": {
+        "name": "Blood glucose",
+        "text": "A low reading today postpones exercise. With glucose-lowering medicines, a check before exercising is requested."
+      },
+      "hba1c": {
+        "name": "HbA1c",
+        "text": "Changes which diabetes habits rank first."
+      },
+      "cholesterol": {
+        "name": "Cholesterol",
+        "text": "Shown beside related recommendations. Cholesterol advice follows the high cholesterol condition in your profile."
+      },
+      "weight": {
+        "name": "Weight and BMI",
+        "text": "Changes the ranking of habits and, once food is released, of foods."
+      },
+      "activity": {
+        "name": "Steps and active minutes",
+        "text": "Changes which activity habits and wellness items rank first."
+      },
+      "sleep": {
+        "name": "Sleep",
+        "text": "Short sleep brings sleep habits to the top of wellness."
+      },
+      "medications": {
+        "name": "Medications",
+        "text": "Glucose-lowering medicines add a glucose check before exercise and extra habits. An incomplete list keeps food and exercise on hold."
+      },
+      "conditions": {
+        "name": "Conditions",
+        "text": "Decide which clinical rules apply. High blood pressure, for example, needs a recent reading before exercise."
+      }
+    },
+    "developer": {
+      "title": "Developer settings",
+      "open": "Open developer settings",
+      "demo": "Demonstration",
+      "research": "Research",
+      "researchNote": "Research models are inactive and never shown to users. This view only works when the Agent runs in a research mode."
+    },
+    "demo": {
+      "notice": "Fictional demonstration profiles. Nothing here is your data, nothing is saved, and the results use the pilot release, not the production release.",
+      "fictional": "Fictional",
+      "profile": "Profile {{n}}",
+      "age": "{{age}} years",
+      "run": "Show recommendations",
+      "results": "Recommendations for fictional profile {{n}}",
+      "referenceDate": "Reference date {{date}}",
+      "noFeedback": "Feedback is off in the demonstration.",
+      "off404": "The demonstration is not enabled on this server. It runs only on the local development stack.",
+      "off403": "The demonstration is for developer accounts only."
+    }
   }
 }

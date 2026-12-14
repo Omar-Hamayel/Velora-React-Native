@@ -17,7 +17,13 @@ import { labDateIso } from "../v3/timing";
 
 const splitList = (t: string) => t.split(/[,،]/).map(x => x.trim()).filter(Boolean);
 
-export default function HealthProfileV3Screen({ onBack }: { onBack: () => void }) {
+/** REC-12B: how each kind of information is used by the recommendation engine (verified against the engine with fictional profiles:
+ * docs/ml/v2/rec12b/measurement_effects_s1.md and _s6.md in the Agent repository). Shown so a user knows why a value matters before and after saving it. */
+const EFFECTS: [string, string][] = [["bloodPressure", "safety"], ["glucose", "safety"], ["hba1c", "scoring"],
+  ["cholesterol", "information"], ["weight", "scoring"], ["activity", "scoring"], ["sleep", "scoring"], ["medications", "safety"],
+  ["conditions", "eligibility"]];
+
+export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }: { onBack: () => void; onOpenRecommendations?: () => void }) {
   const [p, setP] = useState<HealthProfileV3 | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -35,6 +41,8 @@ export default function HealthProfileV3Screen({ onBack }: { onBack: () => void }
   const [egfr, setEgfr] = useState("");
   const [uacr, setUacr] = useState("");
   const [labDate, setLabDate] = useState("");
+  const [changed, setChanged] = useState(false);
+  const [showEffects, setShowEffects] = useState(false);
 
   const load = async () => {
     try {
@@ -46,7 +54,7 @@ export default function HealthProfileV3Screen({ onBack }: { onBack: () => void }
   };
   useEffect(() => { void load(); }, []);
   const act = async (fn: () => Promise<unknown>) => { setError(null); setNotice(null);
-    try { await fn(); await load(); setNotice(translate("v3.profile.saved")); } catch (e) { setError((e as Error).message); } };
+    try { await fn(); await load(); setNotice(translate("v3.profile.saved")); setChanged(true); } catch (e) { setError((e as Error).message); } };
 
   if (!p) return <LocalizedView style={s.screen}><Header title={translate("v3.profile.title")} onBack={onBack} />
     {error ? <ErrorBanner message={error} /> : <ActivityIndicator color={COLORS.teal} />}</LocalizedView>;
@@ -57,6 +65,21 @@ export default function HealthProfileV3Screen({ onBack }: { onBack: () => void }
       <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
         {error && <ErrorBanner message={error} />}
         {notice && <ErrorBanner message={notice} tone="success" />}
+        {changed && onOpenRecommendations && (
+          <Card tone="soft">
+            <Text style={s.text}>{translate("experience.profileChanged")}</Text>
+            <Button label={translate("experience.seeUpdated")} icon="sparkles-outline" onPress={onOpenRecommendations} />
+          </Card>)}
+        <Card>
+          <Chip label={translate("experience.effects.title")} icon={showEffects ? "chevron-up" : "information-circle-outline"}
+            active={showEffects} onPress={() => setShowEffects(v => !v)} />
+          {showEffects && EFFECTS.map(([k, kind]) => (
+            <View key={k} style={{ gap: 1 }}>
+              <Text style={s.h3}>{translate(`experience.effects.${k}.name`)} · <Text style={[s.caption, { color: COLORS.tealDark }]}>
+                {translate(`experience.effects.kinds.${kind}`)}</Text></Text>
+              <Text style={s.caption}>{translate(`experience.effects.${k}.text`)}</Text>
+            </View>))}
+        </Card>
         <Card>
           <Text style={s.h2}>{translate("v3.profile.medications")}</Text>
           <Text style={s.muted}>{translate("v3.profile.medicationsHint")}</Text>

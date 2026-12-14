@@ -7,6 +7,7 @@ import { Text, TextInput } from "../components/LocalizedText";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import BottomNav from "../components/BottomNav";
+import { useTopInset } from "../v3/ui";
 import ErrorBanner from "../components/ErrorBanner";
 import UserConditions from "../components/UserConditions";
 import type { ScreenPoint } from "./OnboardingScreen";
@@ -27,7 +28,7 @@ const MAX_CONTENT_WIDTH = 430;
 // No react-native-safe-area-context in this project, so the top/bottom safe
 // insets the header and nav bar need to clear the notch and home indicator
 // are approximated per-platform instead of measured.
-const HEADER_TOP_INSET = Platform.OS === "ios" ? 54 : (StatusBar.currentHeight ?? 24) + 12;
+const HEADER_TOP_INSET = Platform.OS === "ios" ? 54 : (StatusBar.currentHeight ?? 24) + 12; // fallback; the header uses useTopInset
 const BOTTOM_NAV_INSET = Platform.OS === "ios" ? 24 : 10;
 
 // Same teal -> green gradient sampled from assets/images/logo.png, used
@@ -64,10 +65,9 @@ function formatDateOfBirth(iso: string): string {
 type MenuRow = { icon: keyof typeof Ionicons.glyphMap; label: string };
 
 const SETTINGS_MENU: MenuRow[] = [
+  // REC-12B: only rows that open something. Privacy, help and about had no screen behind them and were removed.
   { icon: "notifications-outline", label: "screens.Profile.notifications" },
-  { icon: "shield-checkmark-outline", label: "screens.Profile.privacySecurity" },
-  { icon: "help-circle-outline", label: "screens.Profile.helpSupport" },
-  { icon: "information-circle-outline", label: "screens.Profile.aboutVelora" },
+  { icon: "watch-outline", label: "wearables.homeEntry" },
 ];
 
 const ACTIVITY_EDIT_OPTIONS: { value: ActivityLevel; label: string }[] = [
@@ -112,6 +112,9 @@ export default function ProfileScreen({
   onGoToReminders,
   onLogout,
   onGoToMyHealth,
+  onGoToRecommendationsV3,
+  onGoToFoodCamera,
+  onGoToDeveloper,
 }: {
   onGoToHome?: (origin: ScreenPoint) => void;
   onGoToLabResults?: (origin: ScreenPoint) => void;
@@ -122,8 +125,13 @@ export default function ProfileScreen({
   onGoToReminders?: (origin: ScreenPoint) => void;
   onLogout?: () => void;
   onGoToMyHealth?: (origin: ScreenPoint) => void;
+  onGoToRecommendationsV3?: (origin: ScreenPoint) => void;
+  onGoToFoodCamera?: (origin: ScreenPoint) => void;
+  /** Developer accounts only: developer settings (fictional demonstration, research inspection). */
+  onGoToDeveloper?: (origin: ScreenPoint) => void;
 }) {
   const user = getCurrentUser();
+  const topInset = useTopInset(10);
   const [healthProfile, setHealthProfile] = useState<UserHealthProfileRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -268,7 +276,7 @@ export default function ProfileScreen({
             colors={[COLORS.gradientStart, COLORS.gradientEnd]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
-            style={styles.header}
+            style={[styles.header, { paddingTop: topInset }]}
           >
             <View style={styles.avatarWrap}>
               <View style={styles.avatar}>
@@ -467,7 +475,7 @@ export default function ProfileScreen({
                   key={row.label}
                   accessibilityRole={row.label==="screens.Profile.notifications" ? "button" : undefined}
                   accessibilityLabel={translate(row.label)}
-                  onPress={e=>{if(row.label==="screens.Profile.notifications")onGoToReminders?.({x:e.nativeEvent.pageX,y:e.nativeEvent.pageY});}}
+                  onPress={e=>{const o={x:e.nativeEvent.pageX,y:e.nativeEvent.pageY};if(row.label==="screens.Profile.notifications")onGoToReminders?.(o);else onGoToMyHealth?.(o);}}
                   {...(Platform.OS==="web" ? {dir:"ltr" as const}: {})}
                   activeOpacity={0.7}
                   style={[
@@ -485,6 +493,20 @@ export default function ProfileScreen({
                 </TouchableOpacity>
               ))}
             </View>
+
+            {onGoToDeveloper && (
+              <View style={[styles.card, styles.menuCard]} testID="profile-developer">
+                <Text style={styles.cardTitle}>{translate("experience.developer.title")}</Text>
+                <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("experience.developer.open")}
+                  {...(Platform.OS==="web" ? {dir:"ltr" as const}: {})}
+                  style={[styles.menuRow, Platform.OS!=="web" && {direction:"ltr"}, styles.menuRowLast]}
+                  onPress={e=>onGoToDeveloper({x:e.nativeEvent.pageX,y:e.nativeEvent.pageY})}>
+                  <View style={styles.infoIconBadge}><Ionicons name="code-slash-outline" size={16} color={COLORS.teal}/></View>
+                  {i18n.language==="ar" && <Ionicons name="chevron-back" size={18} color={COLORS.grayLight}/>}
+                  <Text style={styles.menuLabel}>{translate("experience.developer.open")}</Text>
+                  {i18n.language!=="ar" && <Ionicons name="chevron-forward" size={18} color={COLORS.grayLight}/>}
+                </TouchableOpacity>
+              </View>)}
 
             <TouchableOpacity
               activeOpacity={0.8}
@@ -507,8 +529,15 @@ export default function ProfileScreen({
         <BottomNav
           activeKey="profile"
           bottomInset={BOTTOM_NAV_INSET}
+          addActions={[
+            { key: "meal", icon: "camera-outline", onPress: onGoToFoodCamera },
+            { key: "bloodPressure", icon: "speedometer-outline", onPress: onGoToBloodPressure },
+            { key: "lab", icon: "flask-outline", onPress: onGoToLabResults },
+            { key: "medication", icon: "medkit-outline", onPress: onGoToMedication },
+          ]}
           onNavigate={(key, origin) => {
             if (key === "home") onGoToHome?.(origin);
+            if (key === "plan") onGoToRecommendationsV3?.(origin);
             if (key === "progress") onGoToMyHealth?.(origin);
           }}
         />

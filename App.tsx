@@ -21,6 +21,10 @@ import RecommendationsV3Screen from "./src/screens/RecommendationsV3Screen";
 import FoodCameraScreen from "./src/screens/FoodCameraScreen";
 import HealthProfileV3Screen from "./src/screens/HealthProfileV3Screen";
 import MyHealthScreen from "./src/screens/MyHealthScreen";
+import DeveloperScreen from "./src/screens/DeveloperScreen";
+import type { RecommendationsTab } from "./src/screens/RecommendationsV3Screen";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { tokenHasRole } from "./src/api/v3Api";
 import { useWearableForegroundSync } from "./src/wearables/useWearableForegroundSync";
 import { EXERCISE_SAFETY_CHECK_ENABLED, RECOMMENDATIONS_V3_ENABLED } from "./src/config/featureFlags";
 import { loadPersistedSession, mapNextStepToUiStep } from "./src/api/authApi";
@@ -63,7 +67,7 @@ type Screen =
   | "bloodPressure"
   | "medication"
   | "exerciseSafety" | "reminders"
-  | "recommendationsV3" | "foodCamera" | "healthProfileV3" | "myHealth";
+  | "recommendationsV3" | "foodCamera" | "healthProfileV3" | "myHealth" | "developer";
 
 // The flow branches from "welcome" (to either "signup" or "healthInfo"), so
 // "previous screen" is a lookup rather than a simple linear order. Onboarding
@@ -81,12 +85,13 @@ const PREVIOUS_SCREEN: Partial<Record<Screen, Screen>> = {
   foodCamera: "home",
   healthProfileV3: "home",
   myHealth: "home",
+  developer: "profile",
 };
 
 const SWIPE_DISTANCE_THRESHOLD = 80;
 const SWIPE_DIRECTION_TOLERANCE = 60;
 
-export default function App() { return <I18nextProvider i18n={i18n}><AppContent /></I18nextProvider>; }
+export default function App() { return <SafeAreaProvider><I18nextProvider i18n={i18n}><AppContent /></I18nextProvider></SafeAreaProvider>; }
 function AppContent() {
   useTranslation();
   const [initialized, setInitialized] = useState(false);
@@ -194,6 +199,9 @@ function AppContent() {
     });
   };
 
+  // REC-12B: Recommendations can open on one category or the plan (Home tiles, quick actions, "View all").
+  const [recommendationsTab, setRecommendationsTab] = useState<RecommendationsTab | null>(null);
+  const openRecommendations = (tab?: RecommendationsTab) => { setRecommendationsTab(tab ?? null); transitionTo("recommendationsV3")({ x: contentLeft + 30, y: 60 }); };
   const handleGetStarted = transitionTo("welcome");
   const handleSignUp = transitionTo("signup");
   const handleBackToLogin = transitionTo("welcome");
@@ -311,7 +319,8 @@ function AppContent() {
             onGoToMedication={handleGoToMedication}
             onGoToReminders={handleGoToReminders}
             onGoToExerciseSafety={EXERCISE_SAFETY_CHECK_ENABLED ? handleGoToExerciseSafety : undefined}
-            onGoToRecommendationsV3={RECOMMENDATIONS_V3_ENABLED ? transitionTo("recommendationsV3") : undefined}
+            onGoToRecommendationsV3={RECOMMENDATIONS_V3_ENABLED ? (o => { setRecommendationsTab(null); transitionTo("recommendationsV3")(o); }) : undefined}
+            onOpenRecommendations={RECOMMENDATIONS_V3_ENABLED ? openRecommendations : undefined}
             onGoToFoodCamera={RECOMMENDATIONS_V3_ENABLED ? transitionTo("foodCamera") : undefined}
             onGoToHealthProfileV3={RECOMMENDATIONS_V3_ENABLED ? transitionTo("healthProfileV3") : undefined}
             onGoToMyHealth={transitionTo("myHealth")}
@@ -321,14 +330,16 @@ function AppContent() {
           <MyHealthScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />
         )}
         {screen === "recommendationsV3" && RECOMMENDATIONS_V3_ENABLED && (
-          <RecommendationsV3Screen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })}
+          <RecommendationsV3Screen key={recommendationsTab ?? "all"} initialTab={recommendationsTab}
+            onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })}
             onOpenProfile={() => transitionTo("healthProfileV3")({ x: contentLeft + 30, y: 60 })} />
         )}
         {screen === "foodCamera" && RECOMMENDATIONS_V3_ENABLED && (
           <FoodCameraScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />
         )}
         {screen === "healthProfileV3" && RECOMMENDATIONS_V3_ENABLED && (
-          <HealthProfileV3Screen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />
+          <HealthProfileV3Screen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })}
+            onOpenRecommendations={() => openRecommendations()} />
         )}
         {screen === "profile" && (
           <ProfileScreen
@@ -340,6 +351,9 @@ function AppContent() {
             onGoToExerciseSafety={EXERCISE_SAFETY_CHECK_ENABLED ? handleGoToExerciseSafety : undefined}
             onLogout={handleLogout}
             onGoToMyHealth={transitionTo("myHealth")}
+            onGoToRecommendationsV3={RECOMMENDATIONS_V3_ENABLED ? () => openRecommendations() : undefined}
+            onGoToFoodCamera={RECOMMENDATIONS_V3_ENABLED ? transitionTo("foodCamera") : undefined}
+            onGoToDeveloper={tokenHasRole("Developer") ? transitionTo("developer") : undefined}
           />
         )}
         {screen === "labResults" && (
@@ -374,6 +388,7 @@ function AppContent() {
             }
           />
         )}
+        {screen === "developer" && <DeveloperScreen onBack={() => transitionTo("profile")({ x: contentLeft + 30, y: 60 })} />}
         {screen === "reminders" && <RemindersScreen medicationId={reminderMedicationId} onBack={handleRemindersBack}/>}
       </Animated.View>
       </ScreenVisibleContext.Provider>

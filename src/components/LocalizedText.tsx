@@ -1,5 +1,5 @@
 import React from "react";
-import { Platform, Text as NativeText, TextInput as NativeInput, type TextProps, type TextInputProps } from "react-native";
+import { Platform, StyleSheet, Text as NativeText, TextInput as NativeInput, type TextProps, type TextInputProps } from "react-native";
 import { normalizeDigits } from "../localization/core";
 import { useTranslation } from "react-i18next";
 import { localizedTextLayout } from "../localization/layout";
@@ -11,8 +11,10 @@ export function Text({ style, contentDirection, ...props }: TextProps & ContentD
   const writingDirection = contentDirection ?? (rtl ? "rtl" : "ltr");
   // Apply the Arabic policy last so screen-specific left/center styles cannot override it.
   // Content direction is separate: an English fallback can still read LTR while aligned right.
+  // REC-12B: centred labels (tiles, charts, badges) stay centred in Arabic
+  const centred = StyleSheet.flatten(style)?.textAlign === "center";
   return <NativeText {...props} {...(Platform.OS === "web" ? { dir: writingDirection } : {})}
-    style={[{ textAlign: "left" }, style, { writingDirection }, rtl && localizedTextLayout(true, Platform.OS === "web")]} />;
+    style={[{ textAlign: "left" }, style, { writingDirection }, rtl && !centred && localizedTextLayout(true, Platform.OS === "web")]} />;
 }
 export function TextInput({ style, keyboardType, onChangeText, contentDirection, ...props }: TextInputProps & ContentDirection) {
   const { i18n } = useTranslation();

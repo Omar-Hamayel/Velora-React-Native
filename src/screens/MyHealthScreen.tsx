@@ -1,70 +1,46 @@
-// REC-09C: My Health. Connects the phone's health app (Health Connect on Android, Apple Health on iOS) to the signed-in
-// VeLora account, syncs on request and when the app comes to the foreground, and shows the measurements stored on the
-// server: a missing observation reads "No data", a recorded zero reads 0, partial daily totals and older readings are
-// labelled, and every metric says whether it is used for recommendations and why not.
-import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
+// REC-09C / REC-12B: My Health, the health dashboard. A compact connection card (Health Connect on Android, Apple Health
+// on iOS: status, last sync, sync now, permissions, disconnect), a grid of metric cards (icon, name, value and unit,
+// time, availability, source), seven-day charts for steps, active minutes and sleep, the measuring-device
+// confirmations for blood pressure and glucose, and whether each metric is used for recommendations. Values are the
+// observations stored on the server for this account: a missing observation reads "No data", a recorded zero reads 0.
+import React, { useState } from "react";
+import { ActivityIndicator, Alert, ScrollView, TouchableOpacity, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { Text } from "../components/LocalizedText";
 import LocalizedView from "../components/LocalizedView";
 import ErrorBanner from "../components/ErrorBanner";
 import { translate } from "../localization/core";
-import { Button, Card, COLORS, Header, s } from "../v3/ui";
-import { healthCapability, healthSync, platformProviderName } from "../wearables/appHealthSync";
+import { Button, Card, COLORS, Header, IconBadge, IconButton, Pill, s, SectionHeader, useBottomInset } from "../v3/ui";
+import { healthSync } from "../wearables/appHealthSync";
+import { latest, useHealthOverview } from "../wearables/useHealthOverview";
 import { reasonText } from "../wearables/reasonText";
+import MetricTile from "../home/MetricTile";
+import WeekChart from "../home/WeekChart";
+import { formatNumber, metric, type MetricKey } from "../home/metrics";
 
 // Metric type codes of the wire contract -> their label keys under "wearables." (REC-10)
 export const typeLabelKey = (type: string) =>
   type === "systolic" || type === "diastolic" ? "bloodPressure" : type === "sleepSession" ? "sleep" : type;
 
-type Total = { day: string; value: number | null; unit: string; partial: boolean; skipped: number };
-type Latest = { provider: string; type: string; value: number | null; unit: string; end: string; source: string; device?: string | null;
-  recordingMethod?: string | null; mealRelation?: string | null; pairId?: string | null; ageHours: number; stale: boolean };
-type Overview = {
-  today: string; connections: { provider: string; active: boolean; grantedTypes: string[]; lastSuccessfulSync: string | null }[];
-  dailyTotals: { type: string; total: Total }[]; steps: Total[]; activity: Total[]; sleep: { night: string; minutes: number | null; sources: string[] }[];
-  latestDetailed: Latest[]; bloodPressure: { systolic: number; diastolic: number; end: string; provider: string; source: string; device?: string | null } | null;
-  unpairedBloodPressure: boolean; lastSuccessfulSync: string | null;
-  verifications: { id: number; provider: string; source: string; device?: string | null; kind: string }[];
-  sources: { provider: string; source: string; device?: string | null }[];
-  recommendationUse: { allowed: boolean; blockedReason: string | null; metrics: { type: string; use: string; used: boolean; reason: string; readings: number }[] };
-};
-type State = { phase: string; error: string | null; overview: Overview | null; queue: { pending: number } | null };
-
-const PROVIDER_CODE: Record<string, string> = { "Health Connect": "health_connect", "Apple Health": "healthkit" };
 const t = (key: string, options?: Record<string, unknown>) => translate("wearables." + key, options);
+const GRID: MetricKey[][] = [["steps", "activity"], ["walking", "energy"], ["pulse", "resting"], ["sleep", "weight"], ["bloodPressure", "glucose"]];
 
 export default function MyHealthScreen({ onBack }: { onBack: () => void }) {
   const { i18n } = useTranslation();
   const locale = i18n.language === "ar" ? "ar" : "en";
-  const providerName = platformProviderName();
-  // REC-11: inside Expo Go the phone's health app cannot be read; the server dashboard is still loaded and shown.
-  const expoGo = healthCapability() === "expo_go";
-  const [state, setState] = useState<State>({ phase: "loading", error: null, overview: null, queue: null });
-
-  useEffect(() => {
-    if (!providerName) { setState({ phase: "ready", error: "unavailable", overview: null, queue: null }); }
-    const sync = healthSync();
-    const stop = sync.subscribe((next: State) => setState(next));
-    sync.load().catch(() => undefined);
-    return () => { stop(); };
-  }, [providerName]);
+  const bottom = useBottomInset();
+  const { state, providerName, code, connection, capability } = useHealthOverview(true);
+  const expoGo = capability === "expo_go";
+  const [details, setDetails] = useState(false);
 
   const run = (action: () => Promise<unknown>) => { action().catch(() => undefined); };
   const confirm = (title: string, message: string, action: () => Promise<unknown>) =>
     Alert.alert(title, message, [{ text: t("cancel"), style: "cancel" }, { text: t("confirm"), style: "destructive", onPress: () => run(action) }]);
 
   const o = state.overview;
-  const code = providerName ? PROVIDER_CODE[providerName] : null;
-  const connection = o?.connections.find(c => c.provider === code) ?? null;
   const busy = ["loading", "connecting", "syncing", "disconnecting", "deleting", "verifying"].includes(state.phase);
-  const num = (v: number, digits = 1) => new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(v);
-  const unit = (u: string) => t("units." + u);
-  const time = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleString(locale) : "";
-  const valueText = (total: Total | undefined | null, digits = 1) =>
-    total == null || total.value == null ? t("noData") : `${num(total.value, digits)} ${unit(total.unit)}`;
-  const latest = (type: string) => o?.latestDetailed.find(x => x.type === type) ?? null;
-  const daily = (type: string) => o?.dailyTotals.find(x => x.type === type)?.total ?? null;
+  const time = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   const verified = (row: { provider: string; source: string; device?: string | null }, kind: string) =>
     o?.verifications.find(v => v.kind === kind && v.provider === row.provider && v.source === row.source && (v.device ?? null) === (row.device ?? null)) ?? null;
 
@@ -73,153 +49,143 @@ export default function MyHealthScreen({ onBack }: { onBack: () => void }) {
     : state.error ? t("status." + state.error)
     : busy ? t(state.phase === "loading" ? "status.loading" : "status.syncing")
     : connection?.active ? t("status.connected") : connection ? t("status.withdrawn") : t("status.notConnected");
-
-  const Reading = ({ type, label, digits = 1 }: { type: string; label: string; digits?: number }) => {
-    const r = latest(type);
-    return (
-      <View style={{ gap: 2 }}>
-        <Text style={s.h2}>{label}</Text>
-        <Text style={[s.text, { fontSize: 18, color: r ? COLORS.tealDark : COLORS.gray }]}>
-          {r && r.value != null ? `${num(r.value, digits)} ${unit(r.unit)}` : t("noData")}
-        </Text>
-        {r && <Text style={s.muted}>{t("measuredAt", { time: time(r.end) })}{r.stale ? " · " + t("stale") : ""}</Text>}
-        {r && <Text style={s.muted}>{t("source", { source: r.source })}{r.device ? " · " + t("device", { device: r.device }) : ""}
-          {r.recordingMethod === "manual" ? " · " + t("manual") : ""}</Text>}
-        {r?.type === "glucose" && <Text style={s.muted}>{t("mealRelation." + (r.mealRelation ?? "unknown"))}</Text>}
-      </View>
-    );
-  };
+  const statusTone = connection?.active && !state.error ? "green" : state.error ? "amber" : "gray";
 
   type SourceRow = { provider: string; source: string; device?: string | null };
   const Confirmation = ({ row, kind }: { row: SourceRow | null; kind: "bp_upper_arm_cuff" | "glucose_meter" }) => {
     if (!row) return null;
     const v = verified(row, kind);
     if (v) return (
-      <View style={{ gap: 6 }}>
-        <Text style={[s.muted, { color: COLORS.green }]}>{t("confirmed")}</Text>
-        <Button kind="ghost" label={t("removeConfirmation")} disabled={busy} onPress={() => run(() => healthSync().unverify(v.id))} />
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Pill tone="green" icon="checkmark-circle-outline" label={t("confirmed")} />
+        <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => run(() => healthSync().unverify(v.id))}>
+          <Text style={s.link}>{t("removeConfirmation")}</Text></TouchableOpacity>
       </View>);
     const [title, text] = kind === "bp_upper_arm_cuff" ? [t("confirmCuff"), t("confirmCuffText")] : [t("confirmMeter"), t("confirmMeterText")];
-    return <Button kind="ghost" label={title} disabled={busy}
+    return <Button kind="ghost" icon="shield-checkmark-outline" label={title} disabled={busy}
       onPress={() => Alert.alert(title, text, [{ text: t("cancel"), style: "cancel" },
         { text: t("confirm"), onPress: () => run(() => healthSync().verifySource(row, kind)) }])} />;
   };
 
+  const steps = (o?.steps ?? []).map(d => ({ day: d.day, value: d.value }));
+  const activity = (o?.activity ?? []).map(d => ({ day: d.day, value: d.value }));
+  const sleep = (o?.sleep ?? []).map(n => ({ day: n.night, value: n.minutes == null ? null : Math.round(n.minutes / 6) / 10 }));
+  const average = (xs: { value: number | null }[], digits: number, unit: string) => {
+    const v = xs.map(x => x.value).filter((x): x is number => x !== null);
+    return v.length ? translate("experience.health.average", { value: formatNumber(v.reduce((a, b) => a + b, 0) / v.length, locale, digits),
+      unit, days: v.length }) : null;
+  };
+
   return (
     <LocalizedView style={s.screen}>
-      <Header title={t("title")} onBack={onBack} />
-      <ScrollView contentContainerStyle={s.body} testID="my-health">
+      <Header title={t("title")} onBack={onBack}
+        right={providerName && !expoGo && connection?.active
+          ? <IconButton icon="sync-outline" label={t("syncNow")} busy={busy} onPress={() => run(() => healthSync().syncNow())} /> : undefined} />
+      <ScrollView contentContainerStyle={[s.body, { paddingBottom: 28 + bottom }]} testID="my-health">
+        {/* Connection */}
         <Card>
-          <Text style={s.text}>{t("intro")}</Text>
-          <Text style={s.h2}>{providerName ?? t("provider.none")}</Text>
-          <Text style={s.text} testID="my-health-status">{statusText}</Text>
-          <Text style={s.muted}>{o?.lastSuccessfulSync ? t("lastSync", { time: time(o.lastSuccessfulSync) }) : t("neverSynced")}</Text>
-          {connection?.active && <Text style={s.muted} testID="my-health-permissions">{connection.grantedTypes.length
-            ? t(code === "healthkit" ? "permissionsApple" : "permissions",
-                { types: [...new Set(connection.grantedTypes.map(x => t(typeLabelKey(x))))].join(locale === "ar" ? "، " : ", ") })
-            : t("noPermissions")}</Text>}
-          {connection?.active && code === "healthkit" && <Text style={s.muted}>{t("appleDenialNote")}</Text>}
-          {!!state.queue?.pending && <Text style={s.muted}>{t("pending", { count: state.queue.pending })}</Text>}
-          {busy && <ActivityIndicator color={COLORS.teal} />}
-          {expoGo && <Text style={s.muted} testID="my-health-expo-go">{t("expoGoNote")}</Text>}
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <IconBadge icon={code === "healthkit" ? "heart-circle-outline" : "fitness-outline"} size={42} />
+            <View style={{ flex: 1, gap: 3 }}>
+              <Text style={s.h3}>{providerName ?? t("provider.none")}</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+                <Pill tone={statusTone} label={statusText} />
+                {!!state.queue?.pending && <Pill tone="amber" icon="cloud-upload-outline" label={t("pending", { count: state.queue.pending })} />}
+              </View>
+              <Text style={s.caption} testID="my-health-status">
+                {o?.lastSuccessfulSync ? t("lastSync", { time: time(o.lastSuccessfulSync) }) : t("neverSynced")}</Text>
+            </View>
+            {busy && <ActivityIndicator color={COLORS.teal} />}
+          </View>
+          {expoGo && <Text style={s.caption} testID="my-health-expo-go">{t("expoGoNote")}</Text>}
           {providerName && !expoGo && (connection?.active
-            ? <Button label={state.error === "permission" ? t("reviewPermissions") : t("syncNow")} disabled={busy}
-                onPress={() => run(() => state.error === "permission" ? healthSync().connect() : healthSync().syncNow())} />
-            : <Button label={t("connect")} disabled={busy} onPress={() => run(() => healthSync().connect())} />)}
-          {connection?.active && <Button kind="ghost" label={t("disconnect")} disabled={busy}
-            onPress={() => confirm(t("disconnect"), t("disconnectConfirm"), () => healthSync().disconnect())} />}
-          <Text style={s.muted}>{t("consentNote")}</Text>
+            ? (state.error === "permission"
+              ? <Button label={t("reviewPermissions")} icon="key-outline" disabled={busy} onPress={() => run(() => healthSync().connect())} />
+              : null)
+            : <Button label={t("connect")} icon="link-outline" disabled={busy} onPress={() => run(() => healthSync().connect())} />)}
+          <TouchableOpacity accessibilityRole="button" onPress={() => setDetails(v => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Text style={s.link}>{translate(details ? "experience.health.hideDetails" : "experience.health.showDetails")}</Text>
+            <Ionicons name={details ? "chevron-up" : "chevron-down"} size={14} color={COLORS.teal} />
+          </TouchableOpacity>
+          {details && (
+            <View style={{ gap: 6 }}>
+              <Text style={s.caption}>{t("intro")}</Text>
+              {connection?.active && <Text style={s.caption} testID="my-health-permissions">{connection.grantedTypes.length
+                ? t(code === "healthkit" ? "permissionsApple" : "permissions",
+                    { types: [...new Set(connection.grantedTypes.map(x => t(typeLabelKey(x))))].join(locale === "ar" ? "، " : ", ") })
+                : t("noPermissions")}</Text>}
+              {connection?.active && code === "healthkit" && <Text style={s.caption}>{t("appleDenialNote")}</Text>}
+              <Text style={s.caption}>{t("consentNote")}</Text>
+              {connection?.active && <Button kind="ghost" icon="unlink-outline" label={t("disconnect")} disabled={busy}
+                onPress={() => confirm(t("disconnect"), t("disconnectConfirm"), () => healthSync().disconnect())} />}
+            </View>)}
         </Card>
 
         {o && !o.recommendationUse.allowed && o.recommendationUse.blockedReason && (
           <ErrorBanner tone="warning" message={t("blocked." + o.recommendationUse.blockedReason)} />)}
 
-        {o && (<>
-          <Card>
-            <Text style={s.label}>{t("today")}</Text>
-            {(["steps", "activity", "walking", "energy"] as const).map(type => {
-              const total = daily(type);
-              return (
-                <View key={type} style={{ gap: 2 }}>
-                  <Text style={s.h2}>{t(type)}</Text>
-                  <Text style={[s.text, { fontSize: 18, color: total?.value == null ? COLORS.gray : COLORS.tealDark }]}>
-                    {valueText(total, type === "steps" ? 0 : 1)}</Text>
-                  {total?.value != null && total.partial && <Text style={s.muted}>{t("partial")}</Text>}
-                </View>);
-            })}
-          </Card>
+        {/* Metric grid */}
+        <SectionHeader title={translate("experience.health.latest")} />
+        <View style={{ gap: 10 }} testID="my-health-grid">
+          {GRID.map((row, i) => (
+            <View key={i} style={{ flexDirection: "row", gap: 10 }}>
+              {row.map(k => {
+                const m = metric(k, o, locale);
+                return <MetricTile key={k} icon={m.icon} color={m.color} background={m.background} label={m.label} value={m.value}
+                  unit={m.unit} time={m.time} note={m.note} source={m.source} testID={`metric-${k}`} />;
+              })}
+            </View>))}
+        </View>
 
-          <Card>
-            <Text style={s.label}>{t("steps")} · {t("lastSevenDays")}</Text>
-            {o.steps.map(d => {
-              const active = o.activity.find(a => a.day === d.day);      // matched by day, never by position
-              return (
-              <View key={d.day} style={[s.row, { justifyContent: "space-between" }]}>
-                <Text style={s.text}>{new Date(d.day + "T12:00:00").toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}</Text>
-                <Text style={[s.text, d.value == null && { color: COLORS.gray }]}>{valueText(d, 0)}
-                  {active?.value != null ? ` · ${num(active.value, 0)} ${unit("min")}` : ""}
-                  {(d.value != null && d.partial) || (active?.value != null && active.partial) ? " · " + t("partial") : ""}</Text>
-              </View>);
-            })}
-          </Card>
+        {/* Seven-day charts */}
+        <SectionHeader title={translate("experience.health.trends")} />
+        <WeekChart title={t("steps")} icon="footsteps-outline" color={COLORS.teal} background={COLORS.tealTint} days={steps}
+          unit={null} lang={locale} testID="chart-steps" summary={average(steps, 0, "")} />
+        <WeekChart title={t("activity")} icon="flame-outline" color="#DD6B20" background="#FFF3E6" days={activity}
+          unit={t("units.min")} lang={locale} testID="chart-activity" summary={average(activity, 0, t("units.min"))} />
+        <WeekChart title={t("sleep")} icon="moon-outline" color={COLORS.purple} background={COLORS.purpleTint} days={sleep}
+          unit={t("units.h")} lang={locale} digits={1} testID="chart-sleep" summary={average(sleep, 1, t("units.h"))} />
 
+        {/* Measuring devices */}
+        {o && (o.bloodPressure || latest(o, "glucose") || o.unpairedBloodPressure) && (
           <Card>
-            <Text style={s.label}>{t("sleep")} · {t("lastSevenNights")}</Text>
-            {o.sleep.map(n => (
-              <View key={n.night} style={[s.row, { justifyContent: "space-between" }]}>
-                <Text style={s.text}>{new Date(n.night + "T12:00:00").toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}</Text>
-                <Text style={[s.text, n.minutes == null && { color: COLORS.gray }]}>
-                  {n.minutes == null ? t("noData") : `${num(n.minutes / 60, 1)} ${unit("h")}`}</Text>
-              </View>))}
-          </Card>
+            <Text style={s.h3}>{translate("experience.health.devices")}</Text>
+            {o.bloodPressure && <>
+              <Text style={s.caption}>{t("bloodPressure")} · {t("source", { source: o.bloodPressure.source })}
+                {o.bloodPressure.device ? " · " + t("device", { device: o.bloodPressure.device }) : ""}</Text>
+              <Confirmation row={o.bloodPressure} kind="bp_upper_arm_cuff" />
+            </>}
+            {o.unpairedBloodPressure && <Text style={s.caption}>{t("unpairedBp")}</Text>}
+            {latest(o, "glucose") && <>
+              <Text style={s.caption}>{t("glucose")} · {t("mealRelation." + (latest(o, "glucose")!.mealRelation ?? "unknown"))}</Text>
+              <Confirmation row={latest(o, "glucose")} kind="glucose_meter" />
+            </>}
+          </Card>)}
 
+        {/* Use in recommendations */}
+        {o && o.recommendationUse.metrics.length > 0 && (
           <Card>
-            <Reading type="pulse" label={t("pulse")} digits={0} />
-            <Reading type="resting" label={t("resting")} digits={0} />
-            <Reading type="weight" label={t("weight")} />
-          </Card>
-
-          <Card>
-            <Text style={s.h2}>{t("bloodPressure")}</Text>
-            {o.bloodPressure
-              ? <>
-                  <Text style={[s.text, { fontSize: 18, color: COLORS.tealDark }]}>
-                    {`${num(o.bloodPressure.systolic, 0)}/${num(o.bloodPressure.diastolic, 0)} ${unit("mmHg")}`}</Text>
-                  <Text style={s.muted}>{t("measuredAt", { time: time(o.bloodPressure.end) })}</Text>
-                  <Text style={s.muted}>{t("source", { source: o.bloodPressure.source })}
-                    {o.bloodPressure.device ? " · " + t("device", { device: o.bloodPressure.device }) : ""}</Text>
-                  <Confirmation row={o.bloodPressure} kind="bp_upper_arm_cuff" />
-                </>
-              : <Text style={[s.text, { color: COLORS.gray }]}>{t("noData")}</Text>}
-            {o.unpairedBloodPressure && <Text style={s.muted}>{t("unpairedBp")}</Text>}
-          </Card>
-
-          <Card>
-            <Reading type="glucose" label={t("glucose")} digits={0} />
-            <Confirmation row={latest("glucose")} kind="glucose_meter" />
-          </Card>
-
-          <Card>
-            <Text style={s.label}>{t("recommendationUse")}</Text>
+            <Text style={s.h3}>{t("recommendationUse")}</Text>
             {o.recommendationUse.metrics.filter(m => m.type !== "diastolic").map(m => (
-              <View key={m.type} style={{ gap: 1 }}>
-                <Text style={s.text}>{t(typeLabelKey(m.type))}
-                  {" · "}{m.used ? t("used") : t("notUsed")}</Text>
-                <Text style={s.muted}>{t("useKinds." + m.use)} · {reasonText(m.reason)}</Text>
+              <View key={m.type} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+                <Ionicons name={m.used ? "checkmark-circle" : "ellipse-outline"} size={16} color={m.used ? COLORS.green : COLORS.grayLight} style={{ marginTop: 2 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={s.text}>{t(typeLabelKey(m.type))} · {m.used ? t("used") : t("notUsed")}</Text>
+                  <Text style={s.caption}>{t("useKinds." + m.use)} · {reasonText(m.reason)}</Text>
+                </View>
               </View>))}
-          </Card>
+          </Card>)}
 
-          {o.sources.length > 0 && (
-            <Card>
-              <Text style={s.label}>{t("sources")}</Text>
-              {o.sources.map(src => <Text key={src.provider + src.source + (src.device ?? "")} style={s.muted}>
-                {t("provider." + src.provider)} · {src.source}{src.device ? " · " + src.device : ""}</Text>)}
-            </Card>)}
+        {o && o.sources.length > 0 && (
+          <Card>
+            <Text style={s.h3}>{t("sources")}</Text>
+            {o.sources.map(src => <Text key={src.provider + src.source + (src.device ?? "")} style={s.caption}>
+              {t("provider." + src.provider)} · {src.source}{src.device ? " · " + src.device : ""}</Text>)}
+          </Card>)}
 
-          {(o.connections.length > 0 || o.sources.length > 0) &&
-            <Button kind="ghost" label={t("deleteAll")} disabled={busy}
-              onPress={() => confirm(t("deleteAll"), t("deleteAllConfirm"), () => healthSync().purge())} />}
-        </>)}
+        {o && (o.connections.length > 0 || o.sources.length > 0) &&
+          <Button kind="ghost" icon="trash-outline" label={t("deleteAll")} disabled={busy}
+            onPress={() => confirm(t("deleteAll"), t("deleteAllConfirm"), () => healthSync().purge())} />}
       </ScrollView>
     </LocalizedView>
   );

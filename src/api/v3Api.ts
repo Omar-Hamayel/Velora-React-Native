@@ -29,6 +29,10 @@ export type RecommendationItem = {
   today_status?: string | null;
   exercise_safety?: { intensity_band?: string | null; perceived_exertion?: { borg?: string; talk?: string } | null;
                       stop_criteria?: { criteria?: (Bilingual & { id?: string; tier?: number })[] } | null } | null;
+  /** REC-12B: recorded conditions and stored measurements the item relates to; habit or wellness timing */
+  targeted_conditions?: string[] | null;
+  relevant_measurements?: { name: string; value: number; unit: string; date?: string | null; source?: string; status?: string }[] | null;
+  guidance?: { family?: string | null; timing?: string | null; statement_type?: string | null } | null;
 };
 
 export type TodaySafety = { status: string; allowed: boolean; max_intensity?: string | null;
@@ -42,6 +46,10 @@ export type CategoryResult = {
   release_label?: string | null; safety_today?: TodaySafety | null;
   withheld_because?: { type: string; specialist?: string; questions?: string[] }[] | null;
   pending_specialist?: { type: string; specialist?: string }[] | null;
+  /** REC-12B: candidates that passed screening (eligible_total) of which ``returned`` are shown; catalog size apart */
+  eligible_total?: number | null; returned?: number | null; catalog_size?: number | null;
+  /** REC-12B: shown in validated English while the Arabic clinical text awaits validation (Q20) */
+  language_notice?: { type: string; question?: string; language?: string } | null;
 };
 
 export type RecommendationsResponse = {
@@ -53,6 +61,16 @@ export type RecommendationsResponse = {
   /** REC-08: today's exercise safety decision, delivered even when exercise is withheld. */
   safety?: { exercise_today?: TodaySafety | null } | null;
 };
+
+/** REC-12B: fictional demonstration profiles (Developer accounts on the local development stack only). */
+export type DemoScenario = { scenario: number; title: string; fictional: true; conditions: string[]; medication_classes: string[];
+  complications: string[]; reference_date: string; age: number | null; sex: string;
+  measurements: { name: string; value: number; unit: string; date: string | null }[] };
+export const getDemoScenarios = () => apiRequest<{ scenarios: DemoScenario[]; fictional: boolean; notice: string }>("/api/v3/demo/scenarios");
+export type DemoRecommendations = RecommendationsResponse & { demonstration: true; fictional: true; scenario: number;
+  scenario_title: string; notice?: string; reference_date?: string };
+export const getDemoRecommendations = (scenario: number) =>
+  apiRequest<DemoRecommendations>(`/api/v3/demo/recommendations?scenario=${encodeURIComponent(String(scenario))}`);
 
 export function getRecommendationsV3(categories: Category[] = CATEGORIES, refresh = false): Promise<RecommendationsResponse> {
   const q = new URLSearchParams({ categories: categories.join(","), ...(refresh ? { refresh: "true" } : {}) });

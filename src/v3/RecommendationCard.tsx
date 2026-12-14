@@ -8,7 +8,8 @@ import { TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Text } from "../components/LocalizedText";
 import { translate } from "../localization/core";
-import type { Category, FeedbackAction, RecommendationItem } from "../api/v3Api";
+import type { Category, FeedbackAction, RecommendationItem, ResearchItem } from "../api/v3Api";
+import { scoreText } from "./researchModel";
 import { dataRequestLabel, itemDescription, itemName, precautions, reasons, stopCriteria, type Lang } from "./display";
 import { conditionLabels, instructions, relevantMeasurements } from "./experience";
 import { Card, COLORS, IconBadge, Pill, s, type IconName } from "./ui";
@@ -19,9 +20,11 @@ export const CATEGORY_COLOR: Record<Category, [string, string]> = {
   food: ["#FFF3E6", "#C05621"], exercise: [COLORS.tealTint, COLORS.tealDark], daily_habits: [COLORS.blueTint, COLORS.blue],
   wellness: [COLORS.purpleTint, COLORS.purple] };
 
-export default function RecommendationCard({ item, lang, previous, onFeedback, readOnly, initiallyOpen }: {
+export default function RecommendationCard({ item, lang, previous, onFeedback, readOnly, initiallyOpen, research }: {
   item: RecommendationItem; lang: Lang; previous?: FeedbackAction | null; readOnly?: boolean; initiallyOpen?: boolean;
-  onFeedback?: (a: FeedbackAction, rating?: number) => Promise<boolean> }) {
+  onFeedback?: (a: FeedbackAction, rating?: number) => Promise<boolean>;
+  /** REC-12D research profiles: show rank, ranking score and whether a signed or an experimental rule produced it. */
+  research?: boolean }) {
   const [open, setOpen] = useState(!!initiallyOpen);
   const [sent, setSent] = useState<FeedbackAction | null>(previous ?? null);
   const [rating, setRating] = useState<number | null>(null);
@@ -58,6 +61,9 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
           <Text style={s.h3}>{name}</Text>
           {!!description && description !== name && <Text style={s.muted} numberOfLines={open ? undefined : 2}>{description}</Text>}
           <View style={[s.row, { gap: 6, marginTop: 2 }]}>
+            {research && <Pill tone="blue" label={translate("experience.research.rankScore", { rank: item.rank, score: scoreText(item.ranking_score) })} />}
+            {research && (item as ResearchItem).evidence_tier === "experimental"
+              && <Pill tone="amber" icon="flask-outline" label={translate("experience.research.experimental")} />}
             {item.today_status === "modified" && <Pill tone="amber" icon="time-outline" label={translate("experience.changedToday")} />}
             {care.length > 0 && <Pill tone="amber" icon="shield-checkmark-outline" label={translate("experience.precautionsCount", { count: care.length })} />}
             {conditions.slice(0, 2).map(c => <Pill key={c} tone="teal" label={c} />)}
@@ -89,6 +95,9 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
           {stops.length > 0 && <><Text style={s.label}>{translate("v3.plan.stopCriteria")}</Text>{stops.map((r, i) => <Text key={i} style={s.text}>• {r}</Text>)}</>}
           {(item.missing_information ?? []).length > 0 && <><Text style={s.label}>{translate("v3.missingTitle")}</Text>
             {item.missing_information!.map((m, i) => <Text key={i} style={s.muted}>• {translate(dataRequestLabel(m).key, { defaultValue: m })}</Text>)}</>}
+          {research && ((item as ResearchItem).experimental_rules ?? []).length > 0 && (
+            <Text style={[s.caption, { color: COLORS.amber }]}>{translate("experience.research.experimentalRules",
+              { rules: (item as ResearchItem).experimental_rules!.join(", ") })}</Text>)}
           <Text style={[s.caption, { fontSize: 11 }]}>{translate("v3.scoreMeaning")}</Text>
         </View>)}
 
@@ -102,7 +111,7 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
               <Ionicons name={sent === "rated" && rating !== null && n <= rating ? "star" : "star-outline"} size={18} color={COLORS.amber} />
             </TouchableOpacity>))}
         </View>)}
-      {readOnly && <Text style={[s.caption, { color: COLORS.amber }]}>{translate("experience.demo.noFeedback")}</Text>}
+      {readOnly && !research && <Text style={[s.caption, { color: COLORS.amber }]}>{translate("experience.demo.noFeedback")}</Text>}
     </Card>
   );
 }

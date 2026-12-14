@@ -19,6 +19,7 @@ import WeatherCard from "../home/WeatherCard";
 import RecommendationsSummary from "../home/RecommendationsSummary";
 import HealthOverview from "../home/HealthOverview";
 import UpcomingCard from "../home/UpcomingCard";
+import ResearchEntryCard from "../home/ResearchEntryCard";
 import QuickActions, { type QuickAction } from "../home/QuickActions";
 import { COLORS, useTopInset } from "../v3/ui";
 
@@ -43,6 +44,7 @@ export default function HomeScreen({
   onGoToFoodCamera,
   onGoToHealthProfileV3,
   onGoToMyHealth,
+  onGoToResearchProfiles,
 }: {
   onGoToProfile?: (origin: ScreenPoint) => void;
   onGoToLabResults?: (origin: ScreenPoint) => void;
@@ -56,6 +58,8 @@ export default function HomeScreen({
   onGoToFoodCamera?: (origin: ScreenPoint) => void;
   onGoToHealthProfileV3?: (origin: ScreenPoint) => void;
   onGoToMyHealth?: (origin: ScreenPoint) => void;
+  /** REC-12D: fictional research profiles (shown only when the stack serves them). */
+  onGoToResearchProfiles?: (origin: ScreenPoint) => void;
 }) {
   const { i18n } = useTranslation();
   const lang = i18n.language === "ar" ? "ar" : "en";
@@ -123,6 +127,7 @@ export default function HomeScreen({
             {HOME_LEGACY ? <RecommendationList />
               : onGoToRecommendationsV3 && <RecommendationsSummary key={recsKey} onOpen={tab => openRecs(tab)} onRecs={onRecs} />}
             {onGoToMyHealth && <HealthOverview onOpen={() => onGoToMyHealth(ORIGIN)} />}
+            {onGoToResearchProfiles && <ResearchEntryCard onOpen={() => onGoToResearchProfiles(ORIGIN)} />}
             <UpcomingCard onOpenReminders={() => onGoToReminders?.(ORIGIN)} onOpenKind={openKind} />
             <QuickActions actions={quick} />
           </View>

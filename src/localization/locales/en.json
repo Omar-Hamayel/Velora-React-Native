@@ -1691,6 +1691,39 @@
         "resting_heart_rate": "Resting heart rate",
         "sleep_duration": "Sleep"
       }
+    },
+    "research": {
+      "entryTitle": "Research profiles",
+      "entrySubtitle": "Fictional profiles for the graduation research prototype: all four categories, every modern rule",
+      "title": "Research profiles",
+      "off": "Research profiles are not available on this server. They run only in the private development stack with the graduation research policy enabled.",
+      "engineTitle": "Recommendation engine",
+      "engineRules": "{{modern}} modern rules; {{executed}} executed in this research scope, {{experimental}} of them experimental (research evaluation).",
+      "engineReal": "Real users: {{real}} rules active, {{conditional}} waiting for specialist sign-off, {{legacy}} legacy rules kept off.",
+      "profiles": "Fictional profiles",
+      "allergy": "Allergy: {{name}}",
+      "edit": "Change health measurements",
+      "hideEditor": "Hide editor",
+      "questionnaires": "Screening questionnaires",
+      "mscoff": "mSCOFF answers marked yes (0 to 5)",
+      "paid5": "PAID-5 total (0 to 20)",
+      "includePlans": "Include complete plans (slower)",
+      "run": "Run recommendations",
+      "results": "Results for {{id}}",
+      "totals": "{{count}} recommendations in {{seconds}} s",
+      "countsTitle": "Recommendation counts",
+      "countLine": "{{returned}} shown, {{eligible}} eligible, {{withheld}} withheld, {{experimental}} experimental",
+      "realReleased": "A real user with these measurements would also see this category.",
+      "realWithheld": "A real user would not see this category yet (specialist sign-off pending).",
+      "changesTitle": "Changes since the previous run",
+      "changeLine": "{{before}} → {{after}} shown, eligible {{eligibleBefore}} → {{eligibleAfter}}",
+      "noChange": "No change in any category.",
+      "experimentalTitle": "Experimental rules applied",
+      "realUserNote": "Experimental rules use documented research assumptions. They are never applied to real users.",
+      "withheldTitle": "Withheld by safety rules ({{n}})",
+      "rankScore": "#{{rank}} · score {{score}}",
+      "experimental": "Experimental",
+      "experimentalRules": "Experimental rules: {{rules}}"
     }
   }
 }

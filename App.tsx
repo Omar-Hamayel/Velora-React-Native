@@ -22,6 +22,7 @@ import FoodCameraScreen from "./src/screens/FoodCameraScreen";
 import HealthProfileV3Screen from "./src/screens/HealthProfileV3Screen";
 import MyHealthScreen from "./src/screens/MyHealthScreen";
 import DeveloperScreen from "./src/screens/DeveloperScreen";
+import ResearchProfilesScreen from "./src/screens/ResearchProfilesScreen";
 import type { RecommendationsTab } from "./src/screens/RecommendationsV3Screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { tokenHasRole } from "./src/api/v3Api";
@@ -67,7 +68,7 @@ type Screen =
   | "bloodPressure"
   | "medication"
   | "exerciseSafety" | "reminders"
-  | "recommendationsV3" | "foodCamera" | "healthProfileV3" | "myHealth" | "developer";
+  | "recommendationsV3" | "foodCamera" | "healthProfileV3" | "myHealth" | "developer" | "researchProfiles";
 
 // The flow branches from "welcome" (to either "signup" or "healthInfo"), so
 // "previous screen" is a lookup rather than a simple linear order. Onboarding
@@ -86,6 +87,7 @@ const PREVIOUS_SCREEN: Partial<Record<Screen, Screen>> = {
   healthProfileV3: "home",
   myHealth: "home",
   developer: "profile",
+  researchProfiles: "home",
 };
 
 const SWIPE_DISTANCE_THRESHOLD = 80;
@@ -324,6 +326,7 @@ function AppContent() {
             onGoToFoodCamera={RECOMMENDATIONS_V3_ENABLED ? transitionTo("foodCamera") : undefined}
             onGoToHealthProfileV3={RECOMMENDATIONS_V3_ENABLED ? transitionTo("healthProfileV3") : undefined}
             onGoToMyHealth={transitionTo("myHealth")}
+            onGoToResearchProfiles={RECOMMENDATIONS_V3_ENABLED ? transitionTo("researchProfiles") : undefined}
           />
         )}
         {screen === "myHealth" && (
@@ -388,6 +391,7 @@ function AppContent() {
             }
           />
         )}
+        {screen === "researchProfiles" && <ResearchProfilesScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />}
         {screen === "developer" && <DeveloperScreen onBack={() => transitionTo("profile")({ x: contentLeft + 30, y: 60 })} />}
         {screen === "reminders" && <RemindersScreen medicationId={reminderMedicationId} onBack={handleRemindersBack}/>}
       </Animated.View>

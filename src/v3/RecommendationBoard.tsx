@@ -12,10 +12,10 @@ import { categoryView } from "./experience";
 import RecommendationCard, { CATEGORY_COLOR, CATEGORY_ICON } from "./RecommendationCard";
 import { Button, Card, COLORS, IconBadge, Pill, s } from "./ui";
 
-export default function RecommendationBoard({ data, category, lang, marks, onFeedback, onOpenProfile, readOnly }: {
+export default function RecommendationBoard({ data, category, lang, marks, onFeedback, onOpenProfile, readOnly, research }: {
   data: RecommendationsResponse; category: Category; lang: Lang; marks?: Record<string, FeedbackAction>;
   onFeedback?: (item: RecommendationItem, a: FeedbackAction, rating?: number) => Promise<boolean>; onOpenProfile?: () => void;
-  readOnly?: boolean }) {
+  readOnly?: boolean; research?: boolean }) {
   const c = data.categories[category];
   const view = categoryView(c, lang);
   const today = category === "exercise" ? directTodaySafety(data, lang) : null;
@@ -37,7 +37,7 @@ export default function RecommendationBoard({ data, category, lang, marks, onFee
             <Text style={[s.muted, view.kind !== "available" && { color: view.kind === "safety" ? COLORS.amber : COLORS.gray }]}
               testID={`category-status-${category}`}>{view.headline}</Text>
           </View>
-          {c?.release_label && <Pill tone="amber" label={translate("experience.pilotLabel")} />}
+          {c?.release_label && c.release_label !== "graduation_research" && <Pill tone="amber" label={translate("experience.pilotLabel")} />}
         </View>
         {view.details.map((d, i) => <Text key={i} style={s.muted}>• {d}</Text>)}
         {!!view.notice && <Pill tone="blue" icon="language-outline" label={view.notice} />}
@@ -45,7 +45,7 @@ export default function RecommendationBoard({ data, category, lang, marks, onFee
           <Button kind="ghost" icon="create-outline" label={translate("v3.updateProfile")} onPress={onOpenProfile} />)}
       </Card>
       {(c?.items ?? []).map(item => (
-        <RecommendationCard key={item.id} item={item} lang={lang} previous={marks?.[item.id] ?? null} readOnly={readOnly}
+        <RecommendationCard key={item.id} item={item} lang={lang} previous={marks?.[item.id] ?? null} readOnly={readOnly} research={research}
           onFeedback={onFeedback ? (a, r) => onFeedback(item, a, r) : undefined} />))}
     </View>
   );

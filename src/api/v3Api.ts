@@ -331,3 +331,41 @@ export type InspectResponse = DemoRecommendations & { top: number | string;
   categories: Partial<Record<Category, CategoryResult & { withheld_all?: WithheldCandidate[] }>> };
 export const inspectRules = (body: InspectRequest) =>
   apiRequest<InspectResponse>("/api/v3/demo/inspect", { method: "POST", body: JSON.stringify(body) });
+
+// ---------------------------------------------------------------- REC-12D research profiles (graduation_research)
+/** Fictional research profiles in the normal interface (any signed-in account on the private testing stack; 404 when
+ * the stack has them switched off). Never the signed-in user's record; nothing is stored. */
+export type ResearchProfile = { profile_id: string; title: string; summary?: string | null; origin: string; fictional: true;
+  age: number | null; sex: string; conditions: string[]; allergies: string[]; medication_classes: string[];
+  complications: string[]; reference_date: string; questionnaires: Record<string, number>;
+  measurements: { name: string; value: number; unit: string; date: string | null }[] };
+export type ExperimentalRule = { rule_id: string; name: string; question?: string | null; assumption: string;
+  basis?: string[]; effect?: string; categories?: string[]; needs?: string };
+export type ResearchProfilesResponse = { profiles: ResearchProfile[]; policy: string; version: string;
+  review_status_experimental: string; fictional: true; top_choices: string[];
+  inventory: { total: number; modern: number; executed_in_research: number; research_evaluation: number;
+    active_real_users: number; conditional_real_users: number; legacy_frozen: number; superseded: number; not_active: number };
+  experimental_rules: ExperimentalRule[]; owner_decisions: { rule_id: string; decision: string; real_users: boolean }[];
+  notice: Bilingual };
+export const getResearchProfiles = () => apiRequest<ResearchProfilesResponse>("/api/v3/research-profiles");
+
+export type ResearchCounts = { status?: string; returned: number; eligible_total: number; withheld_total: number;
+  established: number; experimental: number };
+export type ResearchItem = RecommendationItem & { evidence_tier?: "established" | "experimental"; experimental_rules?: string[] };
+export type ResearchProfileCategory = CategoryResult & { counts?: ResearchCounts; experimental_rules_applied?: string[];
+  withheld_examples?: WithheldCandidate[]; items: ResearchItem[] };
+export type ResearchRequest = { profile_id: string; top?: TopChoice; include_plans?: boolean; include_trace?: boolean;
+  measurements?: InspectRequest["measurements"]; profile?: InspectRequest["profile"];
+  questionnaires?: { mscoff_yes?: number | null; paid5_total?: number | null } };
+export type ResearchResponse = Omit<RecommendationsResponse, "categories"> & { research: true; fictional: true;
+  policy: string; policy_version: string; profile_id: string; profile_title: string; profile_summary?: string | null;
+  notice: Bilingual; questionnaires: Record<string, Record<string, unknown>>;
+  overrides: { measurements: string[]; profile: string[]; questionnaires: string[] };
+  counts: Partial<Record<Category, ResearchCounts>>; total_returned: number;
+  experimental_rules_applied: { rule_id: string; categories: string[]; details: string[]; name?: string; question?: string;
+    assumption?: string }[];
+  production_decision: InspectResponse["production_decision"]; plan: Record<string, any> | null;
+  rule_trace: RuleTrace; seconds: number; reference_date?: string;
+  categories: Partial<Record<Category, ResearchProfileCategory>> };
+export const evaluateResearchProfile = (body: ResearchRequest) =>
+  apiRequest<ResearchResponse>("/api/v3/research-profiles/evaluate", { method: "POST", body: JSON.stringify(body) });

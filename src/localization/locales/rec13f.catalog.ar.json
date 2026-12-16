@@ -2,8 +2,8 @@
  "version": "rec13f-catalog-ar-1",
  "source_agent_commit": "f653090a8efc7a82472cec2972cd388ea0d81181",
  "source_catalog_sha256": "1d9acdafc9e3a2b5668cf0db0d3140680b7586dc21a2470b2808d6ce5bd04891",
- "public_snapshot_sha256": "174225891351d8bbe0d1a62d4905648d4a7e46f3412376e7ee479e1cc0f7434d",
- "draft_capture_sha256": "ef1413574ded37f65781903b3a7970245e2f231dbf106f5a40486805d7ac91c9",
+ "public_snapshot_sha256": "a5985263226a2c596dc7b2b2f4c83d8e8ec01a2a84b0697520d09886151f669f",
+ "draft_capture_sha256": "0d70588f2973cf30def757754251d859c8fb1867d24e0d64487b712faca5a2a6",
  "review_status": "engineering_semantic_QA; no independent human or clinical validation claimed",
  "labels": {
   "APPLEBEE'S, 9 oz house sirloin steak": "ستيك الخاصرة الخلفية الخاص بمطعم APPLEBEE'S، بوزن 9 أونصات",

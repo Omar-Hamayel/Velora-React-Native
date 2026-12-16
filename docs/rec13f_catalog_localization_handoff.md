@@ -39,3 +39,5 @@ npx tsc --project tsconfig.rec13f.json
 ```
 
 No native APK rebuild, physical-phone visual acceptance or real-account persistence is claimed. After authorized integration, verify Home, all four categories and plans in Arabic/English on the existing Android build; also check RTL wrapping/icons. The Agent handoff contains the resource SHA, full audit, exact runtime invariance results and remaining terminology cases.
+
+The final Agent/Mobile resource SHA-256 is `79905baa43a9ce0084c584978da53f9fa2e9efac9f55bbe94483d1abd685d8db`. A new scoped `src/localization/locales/.gitattributes` forces LF only for this resource. The Agent builder also writes LF explicitly, preserving reproducible digests on Windows and Linux. No shared root attributes file or existing locale resource was modified.

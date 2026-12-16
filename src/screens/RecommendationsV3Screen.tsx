@@ -14,6 +14,7 @@ import LocalizedView from "../components/LocalizedView";
 import ErrorBanner from "../components/ErrorBanner";
 import { translate } from "../localization/core";
 import { arabicDisplayText } from "../localization/catalogArabic";
+import { rec13fCatalogText } from "../localization/rec13fCatalog";
 import { useMeasurementsChanged } from "../wearables/useMeasurementsChanged";
 import { ApiError } from "../api/authApi";
 import { CATEGORIES, getEducationV3, getFeedbackHistoryV3, getPlanV3, getRecommendationsV3, latestFeedback, sendRecommendationFeedback,
@@ -39,7 +40,7 @@ function ActivityList({ entries, lang }: { entries: FeedbackEntry[] | null; lang
       <Text style={s.h2}>{translate("v3.activity.title")}</Text>
       {entries.map((e, i) => (
         <View key={`${e.item_id}-${e.recorded_at}-${i}`} style={{ gap: 1, marginTop: 6 }}>
-          <Text style={s.text}>{lang === "ar" ? arabicDisplayText(e.name_ar || e.name_en) : e.name_en}</Text>
+          <Text style={s.text}>{lang === "ar" ? arabicDisplayText(rec13fCatalogText(e.name_en, e.name_ar, lang) ?? "") : e.name_en}</Text>
           <Text style={s.muted}>{translate(`v3.categories.${e.category}`)} · {translate(`v3.activity.actions.${e.action}`,
             { n: e.rating ?? "" })} · {new Date(e.recorded_at).toLocaleString(lang)}</Text>
         </View>))}

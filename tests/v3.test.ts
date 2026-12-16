@@ -28,7 +28,8 @@ const item: v3.RecommendationItem = {
 describe("v3 display helpers", () => {
   it("chooses Arabic text with English fallback", () => {
     expect(itemName(item, "ar")).toBe("المشي السريع");
-    expect(itemName({ ...item, name_ar: null }, "ar")).toBe("Brisk walking");
+    expect(itemName({ ...item, name_ar: null }, "ar")).toBe("المشي السريع");
+    expect(itemName({ ...item, name_en: "Unknown future activity", name_ar: null }, "ar")).toBe("Unknown future activity");
     expect(reasons(item, "ar")).toEqual(["يتوافق مع تفضيلاتك", "ضغط الدم المسجل 138"]);
   });
   it("shows only rule-set FITT-VP values and marks the rest pending", () => {

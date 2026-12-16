@@ -125,7 +125,7 @@ export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (ta
                     <Ionicons name={CATEGORY_ICON[item.category]} size={17} color={fg} />
                   </View>
                   <View style={{ flex: 1, gap: 1 }}>
-                    <Text style={s.h3} numberOfLines={1}>{itemName(item, lang)}</Text>
+                    <Text style={s.h3} numberOfLines={lang === "ar" ? 2 : 1}>{itemName(item, lang)}</Text>
                     {!!why && <Text style={s.caption} numberOfLines={1}>{why}</Text>}
                   </View>
                 </TouchableOpacity>

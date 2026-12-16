@@ -5,6 +5,9 @@ import resource from './locales/rec13f.catalog.ar.json';
 const labels: Readonly<Record<string, string>> = resource.labels;
 export const REC13F_CATALOG_VERSION = resource.version;
 export const REC13F_SOURCE_AGENT_COMMIT = resource.source_agent_commit;
+export function rec13fHasCatalogLabel(source: string | undefined | null): boolean {
+  return typeof source === 'string' && Object.hasOwn(labels, source);
+}
 
 export function rec13fCatalogText(
   sourceEnglish: string | undefined | null,

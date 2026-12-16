@@ -3,7 +3,7 @@
 // allergies, dietary and exercise preferences, equipment, time, and activity measurements (steps, weekly activity
 // minutes, resting heart rate, sleep) plus a non-fasting glucose reading. Only values the user types are saved, with the
 // time of entry; an empty field saves nothing (missing stays missing).
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ActivityIndicator, ScrollView, View } from "react-native";
 import { Text, TextInput } from "../components/LocalizedText";
@@ -19,6 +19,9 @@ import { getDeploymentInfo } from "../api/v3Api";
 import { testingCopy } from "../localization/rec12f";
 import { measurementDateLabel, presentationLabel } from "../localization/presentation";
 
+/** REC13B (D1): the field a plan asked for (``field``) and the card that holds it (``section``). */
+export type ProfileFocus = { field: string; section: string };
+
 const splitList = (t: string) => t.split(/[,،]/).map(x => x.trim()).filter(Boolean);
 
 /** REC-12B: how each kind of information is used by the recommendation engine (verified against the engine with fictional profiles:
@@ -27,7 +30,17 @@ const EFFECTS: [string, string][] = [["bloodPressure", "safety"], ["glucose", "s
   ["cholesterol", "information"], ["weight", "scoring"], ["activity", "scoring"], ["sleep", "scoring"], ["medications", "safety"],
   ["conditions", "eligibility"]];
 
-export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }: { onBack: () => void; onOpenRecommendations?: () => void }) {
+export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, focus }: { onBack: () => void;
+  onOpenRecommendations?: () => void; focus?: ProfileFocus | null }) {
+  // REC13B (D1): opened from a plan that needs a field: scroll to its card, focus it, and after it is saved go back to
+  // the plan, which is rebuilt from the saved record (the Backend fingerprint changes, so no stored plan is reused)
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const sectionY = useRef<Record<string, number>>({});
+  const at = (section: string) => ({ onLayout: (e: { nativeEvent: { layout: { y: number } } }) => {
+    sectionY.current[section] = e.nativeEvent.layout.y;
+    if (focus?.section === section) scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 12), animated: true });
+  } });
+  const focused = (section: string) => focus?.section === section ? { borderWidth: 2, borderColor: COLORS.teal } : undefined;
   const { i18n } = useTranslation();
   const lang = i18n.language === "ar" ? "ar" : "en";
   const copy = testingCopy[lang];
@@ -64,8 +77,9 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }:
     } catch (e) { setError((e as Error).message); }
   };
   useEffect(() => { void load(); }, []);
-  const act = async (fn: () => Promise<unknown>) => { setError(null); setNotice(null);
-    try { await fn(); await load(); setNotice(translate("v3.profile.saved")); setChanged(true); } catch (e) { setError((e as Error).message); } };
+  const act = async (fn: () => Promise<unknown>): Promise<boolean> => { setError(null); setNotice(null);
+    try { await fn(); await load(); setNotice(translate("v3.profile.saved")); setChanged(true); return true; }
+    catch (e) { setError((e as Error).message); return false; } };
 
   if (!p) return <LocalizedView style={s.screen}><Header title={translate("v3.profile.title")} onBack={onBack} />
     {error ? <ErrorBanner message={error} /> : <ActivityIndicator color={COLORS.teal} />}</LocalizedView>;
@@ -73,7 +87,8 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }:
   return (
     <LocalizedView style={s.screen}>
       <Header title={translate("v3.profile.title")} onBack={onBack} />
-      <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+        {focus && <Card tone="notice"><Text testID="profile-focus-notice" style={s.text}>{translate("v3.plan.profileFocus")}</Text></Card>}
         {error && <ErrorBanner message={error} />}
         {notice && <ErrorBanner message={notice} tone="success" />}
         {changed && onOpenRecommendations && (
@@ -91,12 +106,16 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }:
               <Text style={s.caption}>{translate(`experience.effects.${k}.text`)}</Text>
             </View>))}
         </Card>
-        <Card>
+        <View {...at("medications")}><Card style={focused("medications")}>
           <Text style={s.h2}>{translate("v3.profile.medications")}</Text>
           <Text style={s.muted}>{translate("v3.profile.medicationsHint")}</Text>
           {p.medications.filter(m => m.active).map(m => (
             <View key={m.id} style={{ gap: 4 }}>
               <Text style={s.text}>{m.name}{m.dose ? ` · ${m.dose}` : ""}</Text>
+              {!m.medication_class && <Text testID="profile-medication-engine-class" style={s.caption}>{(m.engine_classes ?? []).length
+                ? translate("v3.profile.engineClass", { list: (m.engine_classes ?? []).map(c => translate(`v3.medClass.${c}`, { defaultValue: c }))
+                    .join(lang === "ar" ? "، " : ", ") })
+                : translate("v3.profile.unclassified")}</Text>}
               <View style={s.row}>{p.vocabulary.medication_classes.map(c => (
                 <Chip key={c} label={translate(`v3.medClass.${c}`, { defaultValue: c })} active={m.medication_class === c}
                   onPress={() => void act(() => setMedicationClassV3(m.id, m.medication_class === c ? null : c))} />))}</View>
@@ -104,8 +123,8 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }:
           <Text style={s.label}>{translate("v3.profile.listComplete")}</Text>
           <View style={s.row}>{(["complete", "incomplete", "unknown"] as const).map(v => (
             <Chip key={v} label={translate(`v3.profile.status.${v}`)} active={p.medication_list_status === v} onPress={() => void update({ medicationListStatus: v })} />))}</View>
-        </Card>
-        <Card>
+        </Card></View>
+        <View {...at("clearance")}><Card style={focused("clearance")}>
           <Text style={s.h2}>{translate("v3.profile.complications")}</Text>
           <View style={s.row}>{p.vocabulary.complications.map(c => {
             const rec = p.complications.find(x => x.code === c);
@@ -117,7 +136,7 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }:
           <Text style={s.label}>{translate("v3.profile.clearance")}</Text>
           <View style={s.row}>{(["obtained", "not_obtained", "unknown"] as const).map(v => (
             <Chip key={v} label={translate(`v3.profile.status.${v}`)} active={p.medical_clearance_status === v} onPress={() => void update({ medicalClearanceStatus: v })} />))}</View>
-        </Card>
+        </Card></View>
         <Card>
           <Text style={s.h2}>{translate("v3.profile.foodTitle")}</Text>
           <Text style={s.label}>{translate("v3.profile.allergies")}</Text>
@@ -127,7 +146,7 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }:
             <Chip key={v} label={translate(`v3.diet.${v}`)} active={p.dietary_pattern === v} onPress={() => void update({ dietaryPattern: v })} />))}</View>
           <Button label={translate("common.save", { defaultValue: "Save" })} onPress={() => void update({ allergies: splitList(allergies) })} />
         </Card>
-        <Card>
+        <View {...at("exercise")}><Card style={focused("exercise")}>
           <Text style={s.h2}>{translate("v3.profile.exerciseTitle")}</Text>
           <Text style={s.label}>{translate("v3.profile.fitness")}</Text>
           <View style={s.row}>{["low", "moderate", "high", "unknown"].map(v => (
@@ -142,12 +161,17 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }:
           <Text style={s.label}>{translate("v3.profile.preferences")}</Text>
           <TextInput style={s.input} value={prefs} onChangeText={setPrefs} placeholder={translate("v3.profile.listPlaceholder")} />
           <Text style={s.label}>{translate("v3.profile.minutes")}</Text>
-          <TextInput style={s.input} keyboardType="number-pad" value={minutes} onChangeText={setMinutes} />
-          <Button label={translate("common.save", { defaultValue: "Save" })} onPress={() => void update({
-            physicalLimitations: splitList(limitations), availableEquipment: splitList(equipment), exercisePreferences: splitList(prefs),
-            availableMinutesPerDay: minutes ? Number(minutes) : null })} />
-        </Card>
-        <Card>
+          <TextInput testID="profile-available-minutes" style={s.input} keyboardType="number-pad" value={minutes} onChangeText={setMinutes}
+            autoFocus={focus?.field === "available_minutes_per_day"} />
+          <Button testID="profile-exercise-save" label={translate("common.save", { defaultValue: "Save" })} onPress={() => void (async () => {
+            const ok = await update({
+              physicalLimitations: splitList(limitations), availableEquipment: splitList(equipment), exercisePreferences: splitList(prefs),
+              availableMinutesPerDay: minutes ? Number(minutes) : null });
+            // the plan asked for these minutes: once they are saved, go back to the plan, which is rebuilt automatically
+            if (ok && focus?.field === "available_minutes_per_day" && minutes && onOpenRecommendations) onOpenRecommendations();
+          })()} />
+        </Card></View>
+        <View {...at("activity")}><Card style={focused("activity")}>
           <Text style={s.h2}>{translate("v3.profile.activityTitle")}</Text>
           <Text style={s.label}>{translate("v3.measurement.daily_steps")}</Text>
           <TextInput style={s.input} keyboardType="number-pad" value={steps} onChangeText={setSteps} />
@@ -171,8 +195,8 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }:
               await addMeasurementV3(name, v, now);
             }
             setSteps(""); setHr(""); setWeekly(""); setSleep(""); setGlucose(""); })} />
-        </Card>
-        <Card>
+        </Card></View>
+        <View {...at("kidney_labs")}><Card style={focused("kidney_labs")}>
           <Text style={s.h2}>{translate("v3.profile.kidneyLabsTitle")}</Text>
           <Text style={s.label}>{translate("v3.measurement.serum_potassium")} (mmol/L)</Text>
           <TextInput style={s.input} keyboardType="decimal-pad" value={potassium} onChangeText={setPotassium} />
@@ -195,7 +219,7 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations }:
             setPotassium(""); setEgfr(""); setUacr(""); setLabDate(""); })} />
           {p.measurements.map(m => <Text key={m.name} style={s.muted}>{translate(`v3.measurement.${m.name}`, { defaultValue:
             m.name === "mscoff_yes" ? copy.mscoff : m.name === "paid5_total" ? copy.paid5 : m.name })}: {m.value} {presentationLabel("unit", m.unit, lang)} · {measurementDateLabel(m.measured_at, lang)}</Text>)}
-        </Card>
+        </Card></View>
         {testing && <Card>
           <Text style={s.h2}>{copy.scoresTitle}</Text>
           <Text style={s.caption}>{copy.scoresHint}</Text>

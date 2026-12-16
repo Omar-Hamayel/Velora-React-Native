@@ -51,7 +51,8 @@ describe("REC-08 plan release", () => {
     expect(approvalBasis(plan)).toEqual({ verbal: true, written: true });
     expect(pilotComponents(plan)).toEqual(["exercise"]);
     expect(pendingSpecialists(plan, "food")).toEqual(["registered_dietitian"]);
-    expect(pendingSpecialists(plan, "exercise")).toEqual(["exercise_physiologist"]);
+    // REC13B (D1): a released pilot component keeps its pilot label; its specialist list is not a withholding reason
+    expect(pendingSpecialists(plan, "exercise")).toEqual([]);
     expect(withheldComponent(plan, "food")).toEqual({ status: "withheld", reason: "waiting for specialist sign-off" });
   });
   it("delivers today's safety decision in the selected language", () => {

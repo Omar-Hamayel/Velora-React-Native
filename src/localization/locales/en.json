@@ -994,8 +994,34 @@
         "referral": "Exercise is paused: please see a specialist first.",
         "medical_review": "Exercise is paused: please talk to your doctor first.",
         "information_required": "More information is needed before this part can be shown.",
-        "withheld_failed_validation": "Not shown: this part did not pass its safety checks."
-      }
+        "withheld_failed_validation": "Not shown: this part did not pass its safety checks.",
+        "infeasible": "A plan could not be built from the options that suit you right now."
+      },
+      "availability": {
+        "information_required": "More information is needed before this part can be built.",
+        "clinical_restriction": "This part is paused for your safety.",
+        "infeasible": "A plan could not be built from the options that suit you right now.",
+        "specialist_review": "Not available yet: this part waits for a specialist's sign-off.",
+        "withheld": "Not available yet.",
+        "missingTitle": "What we need:",
+        "addInProfile": "Add it in your health profile",
+        "regenerating": "Your plan is being rebuilt with the information you saved."
+      },
+      "missing": {
+        "available_minutes_per_day": "How many minutes a day you can spend on exercise",
+        "current_activity": "Your current activity (active minutes per week or your activity level)",
+        "medication_list_status": "Whether your medication list is complete",
+        "medication_class": "The type of each medicine you take",
+        "medical_clearance": "Medical clearance from your doctor before starting an exercise programme",
+        "kidney_labs": "A recent potassium and kidney function (eGFR) result"
+      },
+      "wellnessDay": {
+        "rest_day": "Rest and recovery day",
+        "unavailable": "Not available yet",
+        "evidence_not_verified": "This day's suggestion is not shown yet: its source is still being checked.",
+        "no_eligible_focus": "No suitable wellness suggestion was available for this day."
+      },
+      "profileFocus": "Fill in this field so we can build your exercise plan."
     },
     "title": "Personalised recommendations",
     "testOnly": "Development output from fictional test rules - not medical advice.",
@@ -1216,7 +1242,9 @@
       "equipment": "Available equipment (add \"gym\" if you can use a gym or health club)",
       "preferences": "Activities you like",
       "minutes": "Minutes available per day",
-      "activityTitle": "Activity measurements"
+      "activityTitle": "Activity measurements",
+      "engineClass": "Type used for your plan: {{list}} (from the name; tap a type to change it)",
+      "unclassified": "Type not recorded: choose one so your plan can account for it"
     },
     "medClass": {
       "insulin": "Insulin",

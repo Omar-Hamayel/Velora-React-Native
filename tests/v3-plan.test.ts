@@ -80,7 +80,9 @@ describe("plan display", () => {
   });
   it("lists routine, wellness and today's timeline", () => {
     expect(habitRows(plan, "ar")[0].text).toBe("راقب السكر.");
-    expect(wellnessRows(plan, "en")).toEqual([{ day: "Mon", title: "Seven hours", text: "Aim for 7 h." }]);
+    // REC13B (D7): a day without a focus is shown as not available, never dropped
+    expect(wellnessRows(plan, "en")).toEqual([{ day: "Mon", kind: "scheduled", title: "Seven hours", text: "Aim for 7 h." },
+      { day: "Tue", kind: "unavailable", title: "Not available yet", text: "No suitable wellness suggestion was available for this day." }]);
     expect(todayRows(plan, "en")[0]).toEqual({ slot: "Breakfast", kind: "meal", title: "Oats + yogurt" });
   });
 });

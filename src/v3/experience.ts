@@ -39,7 +39,10 @@ export function withheldDetails(reasons: WithheldReason[] | null | undefined, la
   for (const r of reasons ?? []) {
     if (r.type === "information_required") {
       const medication = (r.item ?? "").startsWith("complete medication list");
-      details.push(medication ? translate("experience.reasons.medicationList") : missingInformationText(r.item ?? "", lang));
+      // REC13B: a listed medicine without a type is unknown to the engine; the user is asked for the type
+      const medicationType = r.item === "medication type";
+      details.push(medication ? translate("experience.reasons.medicationList") : medicationType
+        ? translate("v3.plan.missing.medication_class") : missingInformationText(r.item ?? "", lang));
       action = "profile";
     } else if (r.type === "rule_not_approved") details.push(translate("experience.reasons.ruleNotApproved"));
     else if (r.type === "reviewer_question") details.push(translate("experience.reasons.reviewQuestion"));

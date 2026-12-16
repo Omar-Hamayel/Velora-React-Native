@@ -23,7 +23,7 @@ import EducationSection from "../v3/EducationSection";
 import PlanView from "../v3/PlanView";
 import RecommendationBoard from "../v3/RecommendationBoard";
 import { CATEGORY_ICON } from "../v3/RecommendationCard";
-import { situationLine } from "../v3/plan";
+import { situationLine, type MissingField } from "../v3/plan";
 import { categoryCounts, updatedLine } from "../v3/experience";
 import type { Lang } from "../v3/display";
 import { Card, Chip, COLORS, Header, IconButton, s } from "../v3/ui";
@@ -46,8 +46,8 @@ function ActivityList({ entries, lang }: { entries: FeedbackEntry[] | null; lang
     </Card>);
 }
 
-export default function RecommendationsV3Screen({ onBack, onOpenProfile, initialTab }: { onBack: () => void; onOpenProfile: () => void;
-  initialTab?: RecommendationsTab | null }) {
+export default function RecommendationsV3Screen({ onBack, onOpenProfile, initialTab, refreshPlan }: { onBack: () => void;
+  onOpenProfile: (focus?: MissingField) => void; initialTab?: RecommendationsTab | null; refreshPlan?: boolean }) {
   const { i18n } = useTranslation();
   const lang: Lang = i18n.language === "ar" ? "ar" : "en";
   const evaluation=useEvaluation();
@@ -82,7 +82,8 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
     catch (e) { setError(e instanceof ApiError && e.status === 404 ? translate("v3.status.unavailable") : (e as Error).message); }
     finally { setLoading(false); }
   }, []);
-  useEffect(() => { if (tab === "plan" && !plan) void loadPlan(); }, [tab, plan, loadPlan]);
+  // REC13B (D1): coming back after saving the information a plan asked for rebuilds the plan from the saved record
+  useEffect(() => { if (tab === "plan" && !plan) void loadPlan(!!refreshPlan); }, [tab, plan, loadPlan, refreshPlan]);
 
   const marks: Record<string, FeedbackAction> = Object.fromEntries(
     Object.entries(latestFeedback(activity ?? [])).map(([k, v]) => [k, v.action as FeedbackAction]));
@@ -120,11 +121,11 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
         {loading && <ActivityIndicator color={COLORS.teal} />}
         {error && <ErrorBanner message={error} />}
         {tab === "activity" && <ActivityList entries={activity} lang={lang} />}
-        {!loading && tab === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} />}
+        {!loading && tab === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} onOpenProfile={f => onOpenProfile(f)} />}
         {!loading && isCategory && data && (
           <RecommendationBoard data={data} category={tab as Category} lang={lang} marks={marks} onFeedback={feedback}
             readOnly={!!evaluation}
-            onOpenProfile={onOpenProfile} />)}
+            onOpenProfile={() => onOpenProfile()} />)}
         {!loading && isCategory && data && (data.categories[tab as Category]?.items ?? []).length === 0 &&
           <EducationSection data={education?.categories[tab as Category]} lang={lang} />}
         {!!data && <Text style={s.caption}>{translate("v3.disclaimer")}</Text>}

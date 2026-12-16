@@ -53,11 +53,44 @@ export function pilotComponents(plan: AnyObj | null | undefined): PlanComponent[
     .filter(c => comps[c]?.release_label === "pilot_signed_specialist_pending");
 }
 
-/** REC-08: specialists whose sign-off still withholds a component (Q20), from the Agent's reasons. */
+/** REC-08: specialists whose sign-off still withholds a component (Q20), from the Agent's reasons. REC13B (D1): only
+ * the actual withholding reasons count; the administrative list that travels with released, missing-information or
+ * safety components (``pending_specialist``, ``review_metadata``) is never shown as the reason. */
 export function pendingSpecialists(plan: AnyObj | null | undefined, c: PlanComponent): string[] {
   const r = plan?.release?.components?.[c];
-  const all = [...(r?.withheld_because ?? []), ...(r?.pending_specialist ?? [])];
-  return [...new Set(all.filter((x: AnyObj) => x?.type === "specialist_signoff").map((x: AnyObj) => String(x.specialist)))];
+  return [...new Set<string>((r?.withheld_because ?? []).filter((x: AnyObj) => x?.type === "specialist_signoff").map((x: AnyObj) => String(x.specialist)))];
+}
+
+export type AvailabilityState = "generated" | "information_required" | "clinical_restriction" | "infeasible" | "specialist_review" | "withheld";
+export type MissingField = { key: string; field: string; section: string; text: string };
+/** REC13B (D1): why a plan component has no content, separated into missing information (with the exact fields and the
+ * health-profile section that holds them), a clinical safety restriction, an infeasible plan, a specialist sign-off
+ * that withholds it, or another release reason. Uses the Agent's ``availability``; plans stored before REC13B are
+ * classified from their status (missing available minutes is recognised from the Agent's reason). */
+export function componentAvailability(plan: AnyObj | null | undefined, c: PlanComponent, lang: Lang):
+  { state: AvailabilityState; status: string; missing: MissingField[]; reason: string | null; specialists: string[] } | null {
+  const r = plan?.release?.components?.[c];
+  if (!r) return null;
+  const reason = (plan?.[c]?.reason ?? r.reason ?? null) as string | null;
+  const field = (m: AnyObj): MissingField => ({ key: String(m.key), field: String(m.field ?? m.key), section: String(m.section ?? ""),
+    text: translate(`v3.plan.missing.${m.key}`, { defaultValue: String((lang === "ar" ? m.ar : m.en) || m.en || m.key) }) });
+  const a = r.availability as AnyObj | undefined;
+  if (a?.state) {
+    if (a.state === "generated") return null;
+    return { state: a.state as AvailabilityState, status: String(r.status ?? a.state), missing: (a.missing_information ?? []).map(field),
+             reason, specialists: pendingSpecialists(plan, c) };
+  }
+  if (r.released && r.status === "released") return null;
+  const status = String(r.status ?? "withheld");
+  if (["emergency", "referral", "medical_review"].includes(status))
+    return { state: "clinical_restriction", status, missing: [], reason, specialists: [] };
+  if (status === "information_required") {
+    const minutes = /available minutes/i.test(reason ?? "");
+    return { state: "information_required", status, reason, specialists: [],
+             missing: minutes ? [field({ key: "available_minutes_per_day", field: "available_minutes_per_day", section: "exercise" })] : [] };
+  }
+  const sp = pendingSpecialists(plan, c);
+  return { state: sp.length ? "specialist_review" : "withheld", status, missing: [], reason, specialists: sp };
 }
 
 /** REC-08: today's exercise safety decision (always delivered, whatever the release status). */
@@ -132,9 +165,19 @@ export function habitRows(plan: AnyObj | null | undefined, lang: Lang): { slot: 
     text: pick(h, lang, "action") }));
 }
 
-export function wellnessRows(plan: AnyObj | null | undefined, lang: Lang): { day: string; title: string; text: string }[] {
-  return (plan?.wellness?.week ?? []).filter((d: AnyObj) => d.focus).map((d: AnyObj) => ({
-    day: lang === "ar" ? (d.day_ar || presentationLabel("day", d.day, lang)) : d.day, title: pick(d.focus, lang, "title"), text: pick(d.focus, lang, "action") }));
+export type WellnessDayKind = "scheduled" | "rest_day" | "unavailable";
+/** REC13B (D7): all seven days of the wellness week, each saying what it is: a scheduled focus, a rest and recovery
+ * day, or a day whose suggestion is not available (with the reason). A withheld focus is never shown as a rest day and
+ * no day is dropped. */
+export function wellnessRows(plan: AnyObj | null | undefined, lang: Lang): { day: string; kind: WellnessDayKind; title: string; text: string }[] {
+  return (plan?.wellness?.week ?? []).map((d: AnyObj) => {
+    const day = lang === "ar" ? (d.day_ar || presentationLabel("day", d.day, lang)) : String(d.day);
+    if (d.focus) return { day, kind: (d.day_status === "rest_day" ? "rest_day" : "scheduled") as WellnessDayKind,
+      title: pick(d.focus, lang, "title"), text: pick(d.focus, lang, "action") };
+    const code = String(d.unavailable_reason?.code ?? "no_eligible_focus");
+    return { day, kind: "unavailable" as WellnessDayKind, title: translate("v3.plan.wellnessDay.unavailable"),
+      text: translate(`v3.plan.wellnessDay.${code}`, { defaultValue: String((lang === "ar" ? d.unavailable_reason?.ar : d.unavailable_reason?.en) ?? "") }) };
+  });
 }
 
 export function todayRows(plan: AnyObj | null | undefined, lang: Lang): { slot: string; kind: string; title: string }[] {

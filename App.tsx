@@ -26,6 +26,7 @@ import ResearchProfilesScreen from "./src/screens/ResearchProfilesScreen";
 import EvaluationInputScreen from "./src/screens/EvaluationInputScreen";
 import { clearEvaluation } from "./src/api/evaluationSession";
 import type { RecommendationsTab } from "./src/screens/RecommendationsV3Screen";
+import type { ProfileFocus } from "./src/screens/HealthProfileV3Screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { tokenHasRole } from "./src/api/v3Api";
 import { useWearableForegroundSync } from "./src/wearables/useWearableForegroundSync";
@@ -205,6 +206,9 @@ function AppContent() {
 
   // REC-12B: Recommendations can open on one category or the plan (Home tiles, quick actions, "View all").
   const [recommendationsTab, setRecommendationsTab] = useState<RecommendationsTab | null>(null);
+  // REC13B (D1): the health-profile field a plan asked for, and whether the plan is rebuilt when the user comes back
+  const [profileFocus, setProfileFocus] = useState<ProfileFocus | null>(null);
+  const [planRefresh, setPlanRefresh] = useState(0);
   const openRecommendations = (tab?: RecommendationsTab) => { setRecommendationsTab(tab ?? null); transitionTo("recommendationsV3")({ x: contentLeft + 30, y: 60 }); };
   const handleGetStarted = transitionTo("welcome");
   const handleSignUp = transitionTo("signup");
@@ -338,16 +342,20 @@ function AppContent() {
         )}
         {screen === "evaluationInput" && <EvaluationInputScreen onBack={()=>transitionTo("home")({x:contentLeft+30,y:60})}/>}
         {screen === "recommendationsV3" && RECOMMENDATIONS_V3_ENABLED && (
-          <RecommendationsV3Screen key={recommendationsTab ?? "all"} initialTab={recommendationsTab}
+          <RecommendationsV3Screen key={`${recommendationsTab ?? "all"}-${planRefresh}`} initialTab={recommendationsTab}
+            refreshPlan={planRefresh > 0}
             onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })}
-            onOpenProfile={() => transitionTo("healthProfileV3")({ x: contentLeft + 30, y: 60 })} />
+            onOpenProfile={focus => { setProfileFocus(focus ? { field: focus.field, section: focus.section } : null);
+              transitionTo("healthProfileV3")({ x: contentLeft + 30, y: 60 }); }} />
         )}
         {screen === "foodCamera" && RECOMMENDATIONS_V3_ENABLED && (
           <FoodCameraScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />
         )}
         {screen === "healthProfileV3" && RECOMMENDATIONS_V3_ENABLED && (
-          <HealthProfileV3Screen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })}
-            onOpenRecommendations={() => openRecommendations()} />
+          <HealthProfileV3Screen onBack={() => { setProfileFocus(null); transitionTo("home")({ x: contentLeft + 30, y: 60 }); }}
+            focus={profileFocus}
+            onOpenRecommendations={() => { const back = profileFocus ? "plan" : undefined; setProfileFocus(null);
+              if (back) setPlanRefresh(n => n + 1); openRecommendations(back); }} />
         )}
         {screen === "profile" && (
           <ProfileScreen

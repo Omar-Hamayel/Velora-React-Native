@@ -9,9 +9,9 @@ import { translate } from "../localization/core";
 import type { PlanResponse } from "../api/v3Api";
 import { nutrientLine } from "./display";
 import { planHasEnglishFallback, planStatusText, presentationText } from "../localization/presentation";
-import { approvalBasis, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, pendingSpecialists, pilotComponents,
+import { approvalBasis, componentAvailability, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, pilotComponents,
   planStatusKind, safetyMessages, stopCriteria, todayRows, todaySafety, wellnessRows, withheldComponent, type Lang,
-  type PlanComponent } from "./plan";
+  type MissingField, type PlanComponent } from "./plan";
 import { Button, Card, COLORS, s } from "./ui";
 
 function Nutrients({ n, lang }: { n: Record<string, unknown> | null; lang: Lang }) {
@@ -19,19 +19,34 @@ function Nutrients({ n, lang }: { n: Record<string, unknown> | null; lang: Lang 
     <Text key={r.key} style={s.muted}>{translate(`v3.nutrients.${r.key}`, { defaultValue: r.key })}: {nutrientLine(r.value, r.unit, lang)}</Text>))}</>;
 }
 
-function Withheld({ plan, c, lang }: { plan: Record<string, any>; c: PlanComponent; lang: Lang }) {
-  const w = withheldComponent(plan, c);
-  if (!w) return null;
+/** REC13B (D1): why a component has no content, in the user's language: missing information lists the exact fields
+ * with a button to the health-profile field; a clinical restriction keeps its safety wording; specialists are named
+ * only when a specialist sign-off is the actual reason. */
+function Withheld({ plan, c, lang, onOpenProfile }: { plan: Record<string, any>; c: PlanComponent; lang: Lang;
+  onOpenProfile?: (field: MissingField) => void }) {
+  const a = componentAvailability(plan, c, lang);
+  if (!a) return null;
+  const headline = a.state === "clinical_restriction"
+    ? translate(`v3.plan.withheldStatus.${a.status}`, { defaultValue: translate("v3.plan.availability.clinical_restriction") })
+    : translate(`v3.plan.availability.${a.state}`, { defaultValue: translate("v3.plan.withheldStatus.withheld") });
+  const target = a.missing.find(m => m.section);
   return <>
-    <Text style={s.text}>{translate(`v3.plan.withheldStatus.${w.status}`, { defaultValue: translate("v3.plan.withheldStatus.withheld") })}</Text>
-    {lang === "en" && w.reason ? <Text style={s.muted}>{w.reason}</Text> : null}
-    {pendingSpecialists(plan, c).length > 0 && <Text style={s.muted}>{translate("v3.plan.specialistsPending",
-      { list: pendingSpecialists(plan, c).map(x => translate(`v3.specialists.${x}`, { defaultValue: x.replace(/_/g, " ") }))
+    <Text testID={`plan-${c}-availability`} style={s.text}>{headline}</Text>
+    {a.missing.length > 0 && <>
+      <Text style={s.label}>{translate("v3.plan.availability.missingTitle")}</Text>
+      {a.missing.map(m => <Text key={m.key} testID={`plan-${c}-missing-${m.key}`} style={s.text}>• {m.text}</Text>)}
+    </>}
+    {a.state !== "information_required" && lang === "en" && a.reason ? <Text style={s.muted}>{a.reason}</Text> : null}
+    {a.state === "specialist_review" && a.specialists.length > 0 && <Text style={s.muted}>{translate("v3.plan.specialistsPending",
+      { list: a.specialists.map(x => translate(`v3.specialists.${x}`, { defaultValue: x.replace(/_/g, " ") }))
           .join(lang === "ar" ? "، " : ", ") })}</Text>}
+    {target && onOpenProfile && <Button testID={`plan-${c}-open-profile`} label={translate("v3.plan.availability.addInProfile")}
+      onPress={() => onOpenProfile(target)} />}
   </>;
 }
 
-export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse; lang: Lang; onRefresh: () => void }) {
+export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { data: PlanResponse; lang: Lang; onRefresh: () => void;
+  onOpenProfile?: (field: MissingField) => void }) {
   const kind = planStatusKind(data);
   if (kind !== "generated_test" && kind !== "production")
     return (
@@ -87,7 +102,7 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.meals")}</Text>
-        {off("food") ? <Withheld plan={plan} c="food" lang={lang} /> : <>
+        {off("food") ? <Withheld plan={plan} c="food" lang={lang} onOpenProfile={onOpenProfile} /> : <>
         {day.status && day.status !== "generated" && <Text style={s.muted}>{planStatusText(day.status, day.reason, lang)}</Text>}
         {mealRows(plan, lang).map(m => (
           <View key={m.id} style={{ gap: 2, marginTop: 6 }}>
@@ -105,7 +120,7 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.exercise")}</Text>
-        {off("exercise") ? <Withheld plan={plan} c="exercise" lang={lang} /> : <>
+        {off("exercise") ? <Withheld plan={plan} c="exercise" lang={lang} onOpenProfile={onOpenProfile} /> : <>
         {ex.status !== "generated" && <Text style={s.muted}>{planStatusText(ex.status, ex.reason, lang)}</Text>}
         {ex.sessions.map((x, i) => (
           <Text key={i} style={s.text}>• {x.day}: {x.status==='postponed_today'?`${translate('v3.status.postponedToday')} · `:''}{x.name}
@@ -121,13 +136,15 @@ export default function PlanView({ data, lang, onRefresh }: { data: PlanResponse
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.habits")}</Text>
-        {off("daily_habits") && <Withheld plan={plan} c="daily_habits" lang={lang} />}
+        {off("daily_habits") && <Withheld plan={plan} c="daily_habits" lang={lang} onOpenProfile={onOpenProfile} />}
         {habitRows(plan, lang).map((h, i) => <Text key={i} style={s.text}>• {h.time ?? h.slot}: {h.text}</Text>)}
       </Card>
       <Card>
         <Text style={s.h2}>{translate("v3.plan.wellness")}</Text>
-        {off("wellness") && <Withheld plan={plan} c="wellness" lang={lang} />}
-        {wellnessRows(plan, lang).map((w, i) => <Text key={i} style={s.text}>• {w.day}: {w.title}. {w.text}</Text>)}
+        {off("wellness") && <Withheld plan={plan} c="wellness" lang={lang} onOpenProfile={onOpenProfile} />}
+        {wellnessRows(plan, lang).map((w, i) => (
+          <Text key={i} testID={`plan-wellness-day-${i}`} style={w.kind === "unavailable" ? s.muted : s.text}>• {w.day}: {w.kind === "rest_day"
+            ? `${translate("v3.plan.wellnessDay.rest_day")} · ` : ""}{w.title}. {w.text}</Text>))}
       </Card>
       <Button kind="ghost" label={translate("v3.plan.refresh")} onPress={onRefresh} />
     </View>

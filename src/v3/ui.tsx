@@ -71,10 +71,10 @@ export function Chip({ label, active, onPress, icon, count, testID }: { label: s
   );
 }
 
-export function Button({ label, onPress, kind = "primary", disabled, icon, busy }: { label: string; onPress: () => void;
-  kind?: "primary" | "ghost"; disabled?: boolean; icon?: IconName; busy?: boolean }) {
+export function Button({ label, onPress, kind = "primary", disabled, icon, busy, testID }: { label: string; onPress: () => void;
+  kind?: "primary" | "ghost"; disabled?: boolean; icon?: IconName; busy?: boolean; testID?: string }) {
   return (
-    <TouchableOpacity accessibilityRole="button" disabled={disabled || busy} onPress={onPress}
+    <TouchableOpacity testID={testID} accessibilityRole="button" disabled={disabled || busy} onPress={onPress}
       style={[s.button, kind === "ghost" && s.ghost, (disabled || busy) && { opacity: 0.5 }]}>
       {busy ? <ActivityIndicator size="small" color={kind === "ghost" ? COLORS.teal : COLORS.white} />
         : icon ? <Ionicons name={icon} size={16} color={kind === "ghost" ? COLORS.teal : COLORS.white} /> : null}

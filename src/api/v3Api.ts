@@ -125,7 +125,9 @@ export type HealthProfileV3 = {
   dietary_pattern?: string | null; dietary_restrictions: string[]; food_preferences: string[]; exercise_preferences: string[];
   dislikes: string[]; available_equipment: string[]; available_minutes_per_day?: number | null; indoor_outdoor_preference?: string | null;
   complications: { id: number; code: string; diagnosed_at?: string | null }[];
-  medications: { id: number; name: string; dose?: string | null; medication_class?: string | null; active: boolean }[];
+  medications: { id: number; name: string; dose?: string | null; medication_class?: string | null; active: boolean;
+    // REC13B: the classes the engine receives (chosen class, else from the name) and how they were obtained
+    engine_classes?: string[]; class_source?: "user_selected" | "name_dictionary" | "unclassified" }[];
   measurements: { name: string; value: number; unit: string; measured_at: string; source: string; value_status: string }[];
   vocabulary: { medication_classes: string[]; complications: string[]; measurements: string[] };
 };

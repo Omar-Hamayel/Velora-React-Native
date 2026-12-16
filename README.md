@@ -1,5 +1,17 @@
 # VeLora existing mobile app
 
+## Team handoff (3 December 2026)
+
+Branch `feature/ai-v2-rebuild`, tag `velora-team-handoff-2026-12-03` (do not push local `main`). The full guide is
+`docs/TEAM_HANDOFF.md` in the Agent repository (https://github.com/Omar-Hamayel/Velora_Agent, same branch).
+
+- Expo SDK 58, React Native 0.88, Node.js 24; `npm ci`.
+- Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_API_BASE_URL` (the Backend, never the Agent). For a phone
+  with Expo Go, `node scripts/start-local.cjs` (or the Agent's `deployment/local-dev-stack/start-stack.ps1`) sets it to
+  `http://<LAN IP>:5218`.
+- Checks: `npx tsc --noEmit` (clean) and `npx vitest run` (158 passed on 3 December 2026).
+- Not yet confirmed on a physical device: the iPhone photo upload fix (`e0fc438`) and the newer v3 screens.
+
 22 November light-activity update: current local recommendations can show limited gentle activities for an inactive T2D user after the complete current screening permits that branch. exerciseDecision.activityScope=light_daily_activity displays a bilingual notice explaining the limited scope; caution remains visible. Symptoms, concerning readings, restrictions or unresolved information still prevent release. This does not certify clinical suitability. APIs/model weights are unchanged apart from the optional v2 response scope metadata; see the Agent policy/evidence document. TypeScript and 126 mobile tests pass; four bilingual form/scope UI fixtures pass. Existing diagnosed T2D is shown from the owned health profile for review in a new check; the medication question is explicit, unselected, and sent through the existing supported DTO. Old answers are not rewritten.
 
 

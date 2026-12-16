@@ -9,10 +9,9 @@ import MeasurementNotice from "../components/MeasurementNotice";
 import type { MeasurementAlert } from "../api/authApi";
 import LabeledInput from "../components/LabeledInput";
 import DateInput, {
-  ddmmyyyyToIso,
-  isoToDdmmyyyy,
   isValidOrEmptyDate,
 } from "../components/DateInput";
+import { isValidTime, localDateAndTime, measuredAtPayload, nowFields } from "../v3/timing";
 import {
   ApiError,
   deleteBloodPressureReading,
@@ -51,15 +50,15 @@ function numberInRange(value: string, min: number, max: number): boolean {
   return Number.isFinite(num) && num >= min && num <= max;
 }
 
-type FormState = { systolic: string; diastolic: string; pulse: string; measuredAt: string; notes: string };
-const EMPTY_FORM: FormState = { systolic: "", diastolic: "", pulse: "", measuredAt: "", notes: "" };
+type FormState = { systolic: string; diastolic: string; pulse: string; measuredAt: string; time: string; notes: string };
+const EMPTY_FORM: FormState = { systolic: "", diastolic: "", pulse: "", measuredAt: "", time: "", notes: "" };
 
 function recordToForm(record: BloodPressureReadingRecord): FormState {
   return {
     systolic: String(record.systolic),
     diastolic: String(record.diastolic),
     pulse: record.pulse != null ? String(record.pulse) : "",
-    measuredAt: isoToDdmmyyyy(record.measuredAt),
+    ...localDateAndTime(record.measuredAt),
     notes: record.notes ?? "",
   };
 }
@@ -69,7 +68,7 @@ function formToPayload(form: FormState): BloodPressureReadingRequest {
     systolic: medicalNumber(form.systolic),
     diastolic: medicalNumber(form.diastolic),
     pulse: form.pulse.trim() === "" ? undefined : medicalNumber(form.pulse),
-    measuredAt: ddmmyyyyToIso(form.measuredAt),
+    measuredAt: measuredAtPayload(form.measuredAt, form.time),
     notes: form.notes.trim() === "" ? undefined : form.notes.trim(),
   };
 }
@@ -123,7 +122,8 @@ export default function BloodPressureScreen({
   const formValid =
     numberInRange(form.systolic, SYSTOLIC_MIN, SYSTOLIC_MAX) &&
     numberInRange(form.diastolic, DIASTOLIC_MIN, DIASTOLIC_MAX) &&
-    isValidOrEmptyDate(form.measuredAt);
+    isValidOrEmptyDate(form.measuredAt) &&
+    isValidTime(form.time);
 
   const save = async () => {
     if (!formValid || isSaving || editingId === null) return;
@@ -207,6 +207,11 @@ export default function BloodPressureScreen({
                 onChangeText={(v) => setForm((f) => ({ ...f, measuredAt: v }))}
                 invalid={!isValidOrEmptyDate(form.measuredAt)}
               />
+              <LabeledInput label={translate("screens.BloodPressure.timeMeasured")} value={form.time} onChangeText={(v) => setForm((f) => ({ ...f, time: v }))} placeholder="07:40" />
+              <TouchableOpacity activeOpacity={0.8} onPress={() => setForm((f) => ({ ...f, ...nowFields() }))}>
+                <Text style={styles.recordMeta}>{translate("screens.BloodPressure.measuredNow")}</Text>
+              </TouchableOpacity>
+              <Text style={styles.recordMeta}>{translate("screens.BloodPressure.timeHint")}</Text>
               <LabeledInput label={translate("screens.BloodPressure.notes")} value={form.notes} onChangeText={(v) => setForm((f) => ({ ...f, notes: v }))} placeholder={translate("screens.BloodPressure.eGMorningReading")} />
 
               <View style={styles.formButtonRow}>

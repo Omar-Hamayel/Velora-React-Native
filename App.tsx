@@ -17,7 +17,10 @@ import BloodPressureScreen from "./src/screens/BloodPressureScreen";
 import MedicationScreen from "./src/screens/MedicationScreen";
 import ExerciseSafetyScreen from "./src/screens/ExerciseSafetyScreen";
 import RemindersScreen from "./src/screens/RemindersScreen";
-import { EXERCISE_SAFETY_CHECK_ENABLED } from "./src/config/featureFlags";
+import RecommendationsV3Screen from "./src/screens/RecommendationsV3Screen";
+import FoodCameraScreen from "./src/screens/FoodCameraScreen";
+import HealthProfileV3Screen from "./src/screens/HealthProfileV3Screen";
+import { EXERCISE_SAFETY_CHECK_ENABLED, RECOMMENDATIONS_V3_ENABLED } from "./src/config/featureFlags";
 import { loadPersistedSession, mapNextStepToUiStep } from "./src/api/authApi";
 import { ScreenVisibleContext } from "./src/analytics/ScreenVisibility";
 
@@ -57,7 +60,8 @@ type Screen =
   | "labResults"
   | "bloodPressure"
   | "medication"
-  | "exerciseSafety" | "reminders";
+  | "exerciseSafety" | "reminders"
+  | "recommendationsV3" | "foodCamera" | "healthProfileV3";
 
 // The flow branches from "welcome" (to either "signup" or "healthInfo"), so
 // "previous screen" is a lookup rather than a simple linear order. Onboarding
@@ -71,6 +75,9 @@ const PREVIOUS_SCREEN: Partial<Record<Screen, Screen>> = {
   signup: "welcome",
   healthInfo: "welcome",
   profile: "home",
+  recommendationsV3: "home",
+  foodCamera: "home",
+  healthProfileV3: "home",
 };
 
 const SWIPE_DISTANCE_THRESHOLD = 80;
@@ -299,7 +306,20 @@ function AppContent() {
             onGoToMedication={handleGoToMedication}
             onGoToReminders={handleGoToReminders}
             onGoToExerciseSafety={EXERCISE_SAFETY_CHECK_ENABLED ? handleGoToExerciseSafety : undefined}
+            onGoToRecommendationsV3={RECOMMENDATIONS_V3_ENABLED ? transitionTo("recommendationsV3") : undefined}
+            onGoToFoodCamera={RECOMMENDATIONS_V3_ENABLED ? transitionTo("foodCamera") : undefined}
+            onGoToHealthProfileV3={RECOMMENDATIONS_V3_ENABLED ? transitionTo("healthProfileV3") : undefined}
           />
+        )}
+        {screen === "recommendationsV3" && RECOMMENDATIONS_V3_ENABLED && (
+          <RecommendationsV3Screen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })}
+            onOpenProfile={() => transitionTo("healthProfileV3")({ x: contentLeft + 30, y: 60 })} />
+        )}
+        {screen === "foodCamera" && RECOMMENDATIONS_V3_ENABLED && (
+          <FoodCameraScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />
+        )}
+        {screen === "healthProfileV3" && RECOMMENDATIONS_V3_ENABLED && (
+          <HealthProfileV3Screen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />
         )}
         {screen === "profile" && (
           <ProfileScreen

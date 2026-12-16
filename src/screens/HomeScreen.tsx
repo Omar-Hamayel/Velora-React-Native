@@ -2,6 +2,10 @@ import { translate, i18n } from "../localization/core";
 import { useTranslation } from "react-i18next";
 import LocalizedView from "../components/LocalizedView";
 import RecommendationList from "../components/RecommendationList";
+import TodayV3 from "../v3/TodayV3";
+
+// Agent v3 is the Home engine; EXPO_PUBLIC_HOME_RECOMMENDATIONS=legacy restores the legacy daily list (rollback).
+const HOME_LEGACY = process.env.EXPO_PUBLIC_HOME_RECOMMENDATIONS === "legacy";
 import MeasurementReminders from "../components/MeasurementReminders";
 import React, { useState } from "react";
 import {
@@ -77,6 +81,9 @@ export default function HomeScreen({
   onGoToMedication,
   onGoToExerciseSafety,
   onGoToReminders,
+  onGoToRecommendationsV3,
+  onGoToFoodCamera,
+  onGoToHealthProfileV3,
 }: {
   onGoToProfile?: (origin: ScreenPoint) => void;
   onGoToLabResults?: (origin: ScreenPoint) => void;
@@ -84,6 +91,9 @@ export default function HomeScreen({
   onGoToMedication?: (origin: ScreenPoint) => void;
   onGoToExerciseSafety?: (origin: ScreenPoint) => void;
   onGoToReminders?: (origin: ScreenPoint) => void;
+  onGoToRecommendationsV3?: (origin: ScreenPoint) => void;
+  onGoToFoodCamera?: (origin: ScreenPoint) => void;
+  onGoToHealthProfileV3?: (origin: ScreenPoint) => void;
 }) {
   useTranslation();
   const rtl = i18n.language === "ar";
@@ -123,7 +133,7 @@ export default function HomeScreen({
 
           <View style={styles.body}>
             <MeasurementReminders onOpen={kind=>kind==="blood_pressure" ? onGoToBloodPressure?.({x:30,y:60}) : onGoToLabResults?.({x:30,y:60})}/>
-            <RecommendationList />
+            {HOME_LEGACY ? <RecommendationList /> : <TodayV3 onOpenDetails={() => onGoToRecommendationsV3?.({ x: 30, y: 60 })} />}
 
             {/* Health Records */}
             <Text style={styles.sectionTitleLeft}>{translate("screens.Home.healthRecords")}</Text>
@@ -177,6 +187,23 @@ export default function HomeScreen({
               </TouchableOpacity>}
             </View>
 
+            {/* Personalised plan, food camera, health information and food search (owner layout request) */}
+            {onGoToRecommendationsV3 && (
+              <View testID="home-v3-entries" style={[styles.card, styles.recordsCard]}>
+                {([["recommendations", "sparkles-outline", onGoToRecommendationsV3], ["food", "camera-outline", onGoToFoodCamera],
+                   ["profile", "clipboard-outline", onGoToHealthProfileV3], ["foodSearch", "search-outline", onGoToFoodCamera]] as const).map(([key, icon, go], index) => go && (
+                  <TouchableOpacity key={key} accessibilityRole="button" accessibilityLabel={translate(`v3.home.${key}`)}
+                    {...(Platform.OS === "web" ? {dir:"ltr" as const} : {})}
+                    style={[styles.recordRow, Platform.OS !== "web" && {direction:"ltr"}, index === 3 && styles.recordRowLast]}
+                    onPress={e => go({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}>
+                    <View style={[styles.recordIconBadge, { backgroundColor: COLORS.tealTint }]}>
+                      <Ionicons name={icon} size={18} color={COLORS.teal} />
+                    </View>
+                    {rtl && <Ionicons name="chevron-back" size={18} color={COLORS.grayLight} />}
+                    <Text style={styles.recordLabel}>{translate(`v3.home.${key}`)}</Text>
+                    {!rtl && <Ionicons name="chevron-forward" size={18} color={COLORS.grayLight} />}
+                  </TouchableOpacity>))}
+              </View>)}
           </View>
         </ScrollView>
 
@@ -185,6 +212,8 @@ export default function HomeScreen({
           bottomInset={BOTTOM_NAV_INSET}
           onNavigate={(key, origin) => {
             if (key === "profile") onGoToProfile?.(origin);
+            if (key === "plan") onGoToRecommendationsV3?.(origin);
+            if (key === "add") onGoToFoodCamera?.(origin);
           }}
         />
       </View>
@@ -204,7 +233,8 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   scrollContent: {
-    paddingBottom: 24,
+    // room below the last card so the bottom navigation and the Expo floating tools button do not cover content
+    paddingBottom: 110,
   },
   header: {
     paddingTop: HEADER_TOP_INSET,

@@ -15,7 +15,9 @@ export type Overview = {
   sources: { provider: string; source: string; device?: string | null }[];
   recommendationUse: { allowed: boolean; blockedReason: string | null; metrics: { type: string; use: string; used: boolean; reason: string; readings: number }[] };
 };
-export type HealthState = { phase: string; error: string | null; overview: Overview | null; queue: { pending: number } | null };
+export type SyncResult = { at: string; trigger: string; read: number; inserted: number; updated: number; deleted: number; changed: boolean };
+export type HealthState = { phase: string; error: string | null; overview: Overview | null; queue: { pending: number } | null;
+  history?: unknown[]; lastResult?: SyncResult | null; retryAt?: string | null };
 
 export const PROVIDER_CODE: Record<string, string> = { "Health Connect": "health_connect", "Apple Health": "healthkit" };
 

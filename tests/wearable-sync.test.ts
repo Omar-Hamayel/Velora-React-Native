@@ -171,8 +171,12 @@ it("upload reaches the integrated contract and the authenticated dashboard/histo
   expect(result.overview.steps).toHaveLength(7);
   expect(result.overview.connections[0].cursor).toBe(1);
   expect(service.status().pending).toBe(0);
-  await service.upload(data, "Health Connect", ["steps"], "UTC");
-  expect((await service.refresh("UTC")).overview.connections[0].cursor).toBe(1);
+  // REC13B-W: an unchanged read is still reported, as one empty checkpoint batch (no record added, cursor advances)
+  const again = await service.upload(data, "Health Connect", ["steps"], "UTC");
+  expect(again).toMatchObject({ batches: 1, inserted: 0, updated: 0, deleted: 0, read: 1 });
+  const after = await service.refresh("UTC");
+  expect(after.overview.connections[0].cursor).toBe(2);
+  expect(after.history).toHaveLength(1);
 });
 
 it("lost response retries the exact already-committed batch safely", async () => {

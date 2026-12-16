@@ -14,7 +14,7 @@ import LocalizedView from "../components/LocalizedView";
 import ErrorBanner from "../components/ErrorBanner";
 import { translate } from "../localization/core";
 import { arabicDisplayText } from "../localization/catalogArabic";
-import { useEvaluation } from "../api/evaluationSession";
+import { useMeasurementsChanged } from "../wearables/useMeasurementsChanged";
 import { ApiError } from "../api/authApi";
 import { CATEGORIES, getEducationV3, getFeedbackHistoryV3, getPlanV3, getRecommendationsV3, latestFeedback, sendRecommendationFeedback,
   type Category, type EducationResponse, type FeedbackAction, type FeedbackEntry, type PlanResponse, type RecommendationItem,
@@ -50,7 +50,6 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
   onOpenProfile: (focus?: MissingField) => void; initialTab?: RecommendationsTab | null; refreshPlan?: boolean }) {
   const { i18n } = useTranslation();
   const lang: Lang = i18n.language === "ar" ? "ar" : "en";
-  const evaluation=useEvaluation();
   const [tab, setTab] = useState<RecommendationsTab | null>(initialTab ?? null);
   const [activity, setActivity] = useState<FeedbackEntry[] | null>(null);
   const [data, setData] = useState<RecommendationsResponse | null>(null);
@@ -84,6 +83,8 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
   }, []);
   // REC13B (D1): coming back after saving the information a plan asked for rebuilds the plan from the saved record
   useEffect(() => { if (tab === "plan" && !plan) void loadPlan(!!refreshPlan); }, [tab, plan, loadPlan, refreshPlan]);
+  // REC13B-W: synchronised measurements that changed the recommendation context reload this screen's content.
+  useMeasurementsChanged(() => { void load(); if (plan) void loadPlan(); });
 
   const marks: Record<string, FeedbackAction> = Object.fromEntries(
     Object.entries(latestFeedback(activity ?? [])).map(([k, v]) => [k, v.action as FeedbackAction]));
@@ -115,16 +116,12 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
         {(!!updated || !!sit) && (
           <Text style={s.caption} testID="recommendations-updated">{[updated, data?.cached ? translate("experience.cachedNote") : null, sit]
             .filter(Boolean).join(" · ")}</Text>)}
-        {evaluation && <Card tone="notice"><Text testID="evaluation-category-notice" style={s.text}>{lang==='ar'
-          ?'مدخلات اختبار فقط؛ النتائج غير محفوظة وليست للقرارات الصحية.'
-          :'Test inputs only. Results are unsaved and not for health decisions.'}</Text></Card>}
         {loading && <ActivityIndicator color={COLORS.teal} />}
         {error && <ErrorBanner message={error} />}
         {tab === "activity" && <ActivityList entries={activity} lang={lang} />}
         {!loading && tab === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} onOpenProfile={f => onOpenProfile(f)} />}
         {!loading && isCategory && data && (
           <RecommendationBoard data={data} category={tab as Category} lang={lang} marks={marks} onFeedback={feedback}
-            readOnly={!!evaluation}
             onOpenProfile={() => onOpenProfile()} />)}
         {!loading && isCategory && data && (data.categories[tab as Category]?.items ?? []).length === 0 &&
           <EducationSection data={education?.categories[tab as Category]} lang={lang} />}

@@ -147,7 +147,7 @@ export function syncClient(
     current?.abort.abort();
     current = null;
   }
-  async function drain(scope, withdrawalsOnly = false) {
+  async function drain(scope, withdrawalsOnly = false, tally = null) {
     check(scope);
     for (const provider of [...scope.revocations]) {
       try {
@@ -203,6 +203,12 @@ export function syncClient(
       ) {
         await checkpoint(scope, { blocked: "invalid_acknowledgement" });
         throw Error("invalid_acknowledgement");
+      }
+      if (tally) {
+        tally.batches++;
+        tally.inserted += receipt.inserted ?? 0;
+        tally.updated += receipt.updated ?? 0;
+        tally.deleted += receipt.deleted ?? 0;
       }
       const known = new Set(scope.known[batch.provider] ?? []);
       for (const row of batch.records) known.add(identity(row));
@@ -439,6 +445,9 @@ export function syncClient(
           chunk.push(...group);
         }
         if (chunk.length) chunks.push(chunk);
+        // REC13B-W: a completed read with nothing new still reports itself, as an empty checkpoint batch, so the
+        // server records the successful synchronisation time (otherwise the phone looked "never synchronised").
+        if (!chunks.length) chunks.push([]);
         let cursor = connection.cursor;
         const pending = [...scope.pending];
         for (const chunk of chunks) {
@@ -465,8 +474,9 @@ export function syncClient(
             ),
           },
         });
-        await drain(scope);
-        return scope.lastReceipt ?? null;
+        const tally = { batches: 0, inserted: 0, updated: 0, deleted: 0, read: records.length };
+        await drain(scope, false, tally);
+        return { receipt: scope.lastReceipt ?? null, ...tally };
       });
     },
     // Delete every imported observation, connection and source confirmation of this account on the server, after

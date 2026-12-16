@@ -25,8 +25,8 @@ function complete(over: Partial<Draft> = {}): Draft {
 }
 
 describe("release gates", () => {
-  it("keeps the questionnaire and the urgent-care line disabled by default", () => {
-    expect(EXERCISE_SAFETY_CHECK_ENABLED).toBe(false);
+  it("shows the questionnaire in the normal app (REC13B-W) and keeps the urgent-care line off (clinical decision D-10)", () => {
+    expect(EXERCISE_SAFETY_CHECK_ENABLED).toBe(true);
     expect(EXERCISE_SAFETY_URGENT_CARE_LINE_ENABLED).toBe(false);
   });
 });

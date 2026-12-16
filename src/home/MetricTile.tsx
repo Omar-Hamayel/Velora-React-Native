@@ -1,4 +1,4 @@
-// REC-12B: one health metric: icon, name, value and unit, time, availability and source. A missing observation reads
+// REC-12B: one health metric: icon, name, value and unit, time and availability (REC13B-W: no source identifiers). A missing observation reads
 // "No data" (never 0); a recorded zero reads 0; partial daily totals and older readings are labelled.
 import React from "react";
 import { TouchableOpacity, View } from "react-native";
@@ -9,11 +9,11 @@ import { COLORS, s, type IconName } from "../v3/ui";
 
 export type MetricTileProps = {
   icon: IconName; color: string; background: string; label: string;
-  value: string | null; unit?: string | null; time?: string | null; note?: string | null; source?: string | null;
+  value: string | null; unit?: string | null; time?: string | null; note?: string | null; source?: string | null; // source is accepted but never shown
   compact?: boolean; onPress?: () => void; testID?: string;
 };
 
-export default function MetricTile({ icon, color, background, label, value, unit, time, note, source, compact, onPress, testID }: MetricTileProps) {
+export default function MetricTile({ icon, color, background, label, value, unit, time, note, compact, onPress, testID }: MetricTileProps) {
   const missing = value === null;
   const body = (
     <View testID={testID} style={{ flex: 1, minHeight: compact ? 92 : 112, backgroundColor: COLORS.white, borderRadius: 16, padding: 12, gap: 4,
@@ -32,7 +32,6 @@ export default function MetricTile({ icon, color, background, label, value, unit
           </View>}
       {!!time && <Text style={[s.caption, { fontSize: 11 }]} numberOfLines={1}>{time}</Text>}
       {!!note && <Text style={[s.caption, { fontSize: 11, color: COLORS.amber }]} numberOfLines={1}>{note}</Text>}
-      {!compact && !!source && <Text style={[s.caption, { fontSize: 11 }]} numberOfLines={1}>{source}</Text>}
     </View>);
   return onPress ? <TouchableOpacity accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={{ flex: 1 }}>{body}</TouchableOpacity> : body;
 }

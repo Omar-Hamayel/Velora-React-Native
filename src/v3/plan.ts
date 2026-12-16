@@ -210,25 +210,3 @@ export function situationLine(sit: Record<string, unknown> | null | undefined): 
   if (sit.outdoor_available === true) parts.push(translate("v3.today.outdoorYes") + (sit.daylight === false ? ` (${translate("v3.today.afterDark")})` : ""));
   return parts.length ? parts.join(" · ") : null;
 }
-
-/** One research candidate as a short title and explanation in the selected language (names and actions come from the
- * catalog; the explanation names the factors that ranked it: health relevance, nutrient criteria, setting, class). */
-export function researchCandidateLine(x: Record<string, any>, lang: Lang): { title: string; why: string } {
-  const title = String((lang === "ar" && (x.name_ar || x.action_ar)) || x.name_en || x.action_en || x.candidate_id);
-  const parts: string[] = [];
-  if (lang === "ar" && x.food_class_ar) parts.push(String(x.food_class_ar));
-  else if (x.food_class) parts.push(String(x.food_class).replace(/_/g, " "));
-  // REC-01 (B13): a ranking score, never a percentage that could read as a probability of safety or benefit
-  if (typeof x.health_relevance === "number") parts.push(`${translate("v3.research.rankScore")} ${x.health_relevance.toFixed(2)}`);
-  // REC-01 (B13): what distinguishes this food (its own values within its class), not the user's criterion names
-  const ex = x.explanation && typeof x.explanation === "object" ? x.explanation : null;
-  const summary = ex ? String((lang === "ar" ? ex.summary_ar : ex.summary_en) || "") : "";
-  const crit = x.nutritional_criteria && typeof x.nutritional_criteria === "object" ? Object.keys(x.nutritional_criteria) : [];
-  if (summary) parts.push(summary);
-  else if (crit.length) parts.push(crit.slice(0, 3).map(k => translate(`v3.nutrients.${k}`, { defaultValue: k })).join(lang === "ar" ? "، " : ", "));
-  const setting = x.attributes?.setting;
-  if (setting && setting !== "either") parts.push(translate(`v3.profile.settingValue.${setting}`, { defaultValue: setting }));
-  if (lang === "ar" && x.action_ar && x.name_ar) parts.unshift(String(x.action_ar));
-  else if (lang !== "ar" && x.action_en && x.name_en) parts.unshift(String(x.action_en));
-  return { title, why: parts.join(" · ") };
-}

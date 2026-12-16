@@ -39,4 +39,5 @@ export function healthSync(): HealthSync {
 /** Called when the VeLora session ends: the next account starts with no provider session or queue of the previous. */
 export function signOutWearables(): void {
   instance?.signOut();
+  void import("./backgroundSync").then(m => m.setBackgroundHealthSync(false)).catch(() => undefined);
 }

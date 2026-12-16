@@ -114,21 +114,18 @@ export default function ProfileScreen({
   onGoToMyHealth,
   onGoToRecommendationsV3,
   onGoToFoodCamera,
-  onGoToDeveloper,
 }: {
   onGoToHome?: (origin: ScreenPoint) => void;
   onGoToLabResults?: (origin: ScreenPoint) => void;
   onGoToBloodPressure?: (origin: ScreenPoint) => void;
   onGoToMedication?: (origin: ScreenPoint) => void;
-  /** Only passed when EXERCISE_SAFETY_CHECK_ENABLED is true (disabled until clinical/privacy approval). */
+  /** Passed when EXERCISE_SAFETY_CHECK_ENABLED is true (on in the normal app since REC13B-W). */
   onGoToExerciseSafety?: (origin: ScreenPoint) => void;
   onGoToReminders?: (origin: ScreenPoint) => void;
   onLogout?: () => void;
   onGoToMyHealth?: (origin: ScreenPoint) => void;
   onGoToRecommendationsV3?: (origin: ScreenPoint) => void;
   onGoToFoodCamera?: (origin: ScreenPoint) => void;
-  /** Developer accounts only: developer settings (fictional demonstration, research inspection). */
-  onGoToDeveloper?: (origin: ScreenPoint) => void;
 }) {
   const user = getCurrentUser();
   const topInset = useTopInset(10);
@@ -493,20 +490,6 @@ export default function ProfileScreen({
                 </TouchableOpacity>
               ))}
             </View>
-
-            {onGoToDeveloper && (
-              <View style={[styles.card, styles.menuCard]} testID="profile-developer">
-                <Text style={styles.cardTitle}>{translate("experience.developer.title")}</Text>
-                <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("experience.developer.open")}
-                  {...(Platform.OS==="web" ? {dir:"ltr" as const}: {})}
-                  style={[styles.menuRow, Platform.OS!=="web" && {direction:"ltr"}, styles.menuRowLast]}
-                  onPress={e=>onGoToDeveloper({x:e.nativeEvent.pageX,y:e.nativeEvent.pageY})}>
-                  <View style={styles.infoIconBadge}><Ionicons name="code-slash-outline" size={16} color={COLORS.teal}/></View>
-                  {i18n.language==="ar" && <Ionicons name="chevron-back" size={18} color={COLORS.grayLight}/>}
-                  <Text style={styles.menuLabel}>{translate("experience.developer.open")}</Text>
-                  {i18n.language!=="ar" && <Ionicons name="chevron-forward" size={18} color={COLORS.grayLight}/>}
-                </TouchableOpacity>
-              </View>)}
 
             <TouchableOpacity
               activeOpacity={0.8}

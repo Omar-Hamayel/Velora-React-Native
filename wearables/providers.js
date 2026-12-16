@@ -12,7 +12,29 @@ const android = {
   BloodGlucose: ["glucose"],
   OxygenSaturation: ["oxygen"],
 };
+// REC13B-W: Health Connect has no "active minutes" record. Active minutes come from the active segments of an exercise
+// session; a session recorded without segments (common for Samsung Health workouts) counts its own duration, less any
+// pause or rest segment, only for continuous aerobic session types. Other session types stay dashboard-only workouts.
+const AEROBIC_SESSIONS = [
+  "BIKING", "BIKING_STATIONARY", "ELLIPTICAL", "HIKING", "ROWING", "ROWING_MACHINE", "RUNNING", "RUNNING_TREADMILL",
+  "STAIR_CLIMBING", "STAIR_CLIMBING_MACHINE", "SWIMMING_OPEN_WATER", "SWIMMING_POOL", "WALKING", "WHEELCHAIR",
+];
+const ASLEEP_STAGES = [2, 4, 5, 6]; // SLEEPING, LIGHT, DEEP, REM
+const BACKGROUND_PERMISSION = { accessType: "read", recordType: "BackgroundAccessPermission" };
+
 export function androidProvider(api) {
+  const aerobic = new Set(
+    AEROBIC_SESSIONS.map((name) => api.ExerciseType?.[name]).filter((x) => x !== undefined),
+  );
+  const segmentName = (id) => Object.entries(api.ExerciseSegmentType ?? {}).find(([, value]) => value === id)?.[0];
+  const backgroundAvailable = async () => {
+    try {
+      return (await api.getFeatureStatus?.(api.HealthConnectFeature?.READ_HEALTH_DATA_IN_BACKGROUND ?? 1)) ===
+        (api.FeatureStatus?.AVAILABLE ?? 2);
+    } catch {
+      return false;
+    }
+  };
   const readGrants = async () => {
     const granted = (await api.getGrantedPermissions())
       .filter((p) => p.accessType === "read")
@@ -25,15 +47,31 @@ export function androidProvider(api) {
     name: "Health Connect",
     async connect() {
       if (!(await api.initialize())) throw Error("unavailable");
-      await api.requestPermission(
-        Object.keys(android).map((recordType) => ({
-          recordType,
-          accessType: "read",
-        })),
-      );
+      const permissions = Object.keys(android).map((recordType) => ({
+        recordType,
+        accessType: "read",
+      }));
+      // Background reading (Health Connect feature, Android 14+): requested in the same sheet when the phone supports
+      // it, so the app can also synchronise while it is closed. Without it only foreground synchronisation runs.
+      if (await backgroundAvailable()) permissions.push(BACKGROUND_PERMISSION);
+      await api.requestPermission(permissions);
       return readGrants();
     },
     grants: readGrants,
+    /** Whether Health Connect lets this app read while it is in the background. */
+    async backgroundGranted() {
+      try {
+        return (await api.getGrantedPermissions()).some(
+          (p) => p.recordType === "BackgroundAccessPermission",
+        );
+      } catch {
+        return false;
+      }
+    },
+    /** The phone's Health Connect settings (data sources and app permissions). */
+    openSettings() {
+      api.openHealthConnectSettings?.();
+    },
     // Reopen after an app restart without showing the permission sheet again.
     async resume() {
       if (!(await api.initialize())) throw Error("unavailable");
@@ -151,14 +189,32 @@ export function androidProvider(api) {
                     sessionId: base.externalId,
                   },
                 });
+                {
+                  const segments = r.segments ?? [];
+                  const minutes = (x) => (Date.parse(x.endTime) - Date.parse(x.startTime)) / 60000;
+                  const active = segments.filter((x) => {
+                    const name = segmentName(x.segmentType);
+                    return name && !["UNKNOWN", "PAUSE", "REST"].includes(name);
+                  });
+                  if (!active.length && aerobic.has(r.exerciseType)) {
+                    const paused = segments
+                      .filter((x) => ["PAUSE", "REST"].includes(segmentName(x.segmentType)))
+                      .reduce((sum, x) => sum + Math.max(0, minutes(x)), 0);
+                    const value = (Date.parse(end) - Date.parse(start)) / 60000 - paused;
+                    if (value > 0)
+                      put("activity", value, {
+                        id: base.id + "@session",
+                        context: "aerobic exercise session without segments",
+                        exercise: {
+                          activityCode: String(r.exerciseType),
+                          sessionId: base.externalId,
+                        },
+                      });
+                  }
+                }
                 for (const s of r.segments ?? []) {
-                  const known = Object.entries(
-                    api.ExerciseSegmentType ?? {},
-                  ).some(
-                    ([name, id]) =>
-                      id === s.segmentType &&
-                      !["UNKNOWN", "PAUSE", "REST"].includes(name),
-                  );
+                  const name = segmentName(s.segmentType);
+                  const known = !!name && !["UNKNOWN", "PAUSE", "REST"].includes(name);
                   if (known)
                     put(
                       "activity",
@@ -182,8 +238,20 @@ export function androidProvider(api) {
                   (Date.parse(end) - Date.parse(start)) / 60000,
                   { sleep: { stage: null, sessionId: base.externalId } },
                 );
+                // A session recorded without stages is the sleep period itself (Health Connect); it counts as
+                // asleep time. A staged session counts only its asleep stages (awake and out-of-bed are left out).
+                if (!(r.stages ?? []).length)
+                  put(
+                    "sleep",
+                    (Date.parse(end) - Date.parse(start)) / 60000,
+                    {
+                      id: base.id + "@session",
+                      context: "sleep session without stages",
+                      sleep: { stage: "unstaged", sessionId: base.externalId },
+                    },
+                  );
                 for (const s of r.stages ?? [])
-                  if ([2, 4, 5, 6].includes(s.stage))
+                  if (ASLEEP_STAGES.includes(s.stage))
                     put(
                       "sleep",
                       (Date.parse(s.endTime) - Date.parse(s.startTime)) / 60000,
@@ -263,6 +331,11 @@ export function appleProvider(api) {
     // HealthKit shows no sheet again for types already decided, so resuming repeats the same request.
     async resume() {
       return this.connect();
+    },
+    /** The Health app (read access is changed there: Sharing > Apps > VeLora). */
+    openSettings() {
+      const { Linking } = require("react-native");
+      Linking.openURL("x-apple-health://").catch(() => Linking.openSettings());
     },
     async read(from, to) {
       const opts = {

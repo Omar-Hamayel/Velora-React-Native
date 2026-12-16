@@ -9,7 +9,7 @@ import { translate } from "../localization/core";
 import type { PlanResponse } from "../api/v3Api";
 import { nutrientLine } from "./display";
 import { planHasEnglishFallback, planStatusText, presentationText } from "../localization/presentation";
-import { approvalBasis, componentAvailability, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows, pilotComponents,
+import { componentAvailability, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows,
   planStatusKind, safetyMessages, stopCriteria, todayRows, todaySafety, wellnessRows, withheldComponent, type Lang,
   type MissingField, type PlanComponent } from "./plan";
 import { Button, Card, COLORS, s } from "./ui";
@@ -52,7 +52,7 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
     return (
       <Card tone="notice">
         <Text style={s.h2}>{translate("v3.plan.title")}</Text>
-        <Text style={s.text}>{translate(kind === "withheld_test" ? "v3.plan.withheldTest" : "v3.plan.withheld")}</Text>
+        <Text style={s.text}>{translate("v3.plan.withheld")}</Text>
         {kind === "other" && <Text style={s.muted}>{planStatusText(data.status, null, lang)}</Text>}
       </Card>);
   const plan = data.plan!;
@@ -60,12 +60,10 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
   const ex = exerciseWeek(plan, lang);
   const changed = data.changed_components ?? [];
   const production = kind === "production";
-  const basis = approvalBasis(plan);
   const off = (c: PlanComponent) => production && withheldComponent(plan, c) !== null;
   const stops = stopCriteria(plan, lang);
   const safety = production ? safetyMessages(plan) : [];
   const today = production ? todaySafety(plan, lang) : null;
-  const pilot = production ? pilotComponents(plan) : [];
   return (
     <View style={{ gap: 12 }}>
       {safety.length > 0 && <Card tone="notice">
@@ -82,12 +80,8 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
         {today.allowed && today.before.map((m, i) => <Text key={"b" + i} style={s.text} testID="plan-before-starting">• {m}</Text>)}
       </Card>}
       <Card tone="notice">
-        {data.testing_deployment || plan?.release?.policy === 'general_lifestyle' ? <Text style={s.h2}>{translate("v3.plan.title")}</Text> : production ? <>
-          <Text style={s.h2}>{translate("v3.plan.reviewedBanner")}</Text>
-          {basis?.verbal && !basis.written && <Text style={s.muted}>{translate("v3.plan.basisVerbal")}</Text>}
-          {basis?.written && <Text style={s.muted}>{translate("v3.plan.basisSigned")}</Text>}
-          {pilot.length > 0 && <Text style={[s.muted, { color: COLORS.amber }]}>{translate("v3.plan.pilotBanner")}</Text>}
-        </> : <Text style={[s.h2, { color: COLORS.amber }]}>{translate("v3.plan.testBanner")}</Text>}
+        {/* REC13B-W: one plan heading for every account; no pilot, test or review-process banner */}
+        <Text style={s.h2}>{translate("v3.plan.title")}</Text>
         {plan?.release?.policy==='general_lifestyle' && <Text style={s.muted}>{lang==='ar'
           ?'مثال لوجبات وأنشطة تراعي المعلومات المسجّلة. الحصص الغذائية ليست وصفة علاجية؛ ناقش الأهداف العلاجية مع فريق رعايتك.'
           :'An example of meals and activities using your recorded information. Portions are not a treatment prescription; discuss therapeutic targets with your care team.'}</Text>}

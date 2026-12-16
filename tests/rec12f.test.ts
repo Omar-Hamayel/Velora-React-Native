@@ -25,9 +25,9 @@ describe("REC-12F normal Home", () => {
     categories.exercise.items = [{ id: "exercise-1", rank: 1 }, { id: "exercise-2", rank: 2 }];
     expect(JSON.stringify(response)).toBe(original);
   });
-  it("has no ordinary Research profiles entry and preserves the internal tools", () => {
+  it("has no Research profiles entry (REC13B-W: internal tools live outside the app)", () => {
     expect(readFileSync("src/screens/HomeScreen.tsx", "utf8")).not.toContain("<ResearchEntryCard");
-    expect(readFileSync("src/screens/DeveloperScreen.tsx", "utf8")).toContain("<RuleInspector");
+    expect(readFileSync("App.tsx", "utf8")).not.toMatch(/DeveloperScreen|ResearchProfilesScreen|EvaluationInputScreen/);
   });
   it("provides natural Arabic for every new screening form label", () => {
     expect(Object.keys(testingCopy.ar)).toEqual(Object.keys(testingCopy.en));

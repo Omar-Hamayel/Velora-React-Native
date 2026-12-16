@@ -3,11 +3,9 @@
 import { ApiError, apiBaseUrl, apiRequest, getAuthToken } from "./authApi";
 import { translate } from "./v3Errors";
 import { debugErrors, describeFailure, parseBody } from "./errorText";
-import { currentEvaluation } from "./evaluationSession";
 
 export type Category = "food" | "exercise" | "daily_habits" | "wellness";
 export const CATEGORIES: Category[] = ["food", "exercise", "daily_habits", "wellness"];
-export const getDeploymentInfo = () => apiRequest<{ testing_deployment: boolean; evaluation_available?: boolean }>("/api/v3/deployment");
 
 export type Bilingual = { en?: string | null; ar?: string | null };
 export type Restriction = { code?: string; text_en?: string; text_ar?: string };
@@ -66,19 +64,7 @@ export type RecommendationsResponse = {
   safety?: { exercise_today?: TodaySafety | null } | null;
 };
 
-/** REC-12B: fictional demonstration profiles (Developer accounts on the local development stack only). */
-export type DemoScenario = { scenario: number; title: string; fictional: true; conditions: string[]; medication_classes: string[];
-  complications: string[]; reference_date: string; age: number | null; sex: string;
-  measurements: { name: string; value: number; unit: string; date: string | null }[] };
-export const getDemoScenarios = () => apiRequest<{ scenarios: DemoScenario[]; fictional: boolean; notice: string }>("/api/v3/demo/scenarios");
-export type DemoRecommendations = RecommendationsResponse & { demonstration: true; fictional: true; scenario: number;
-  scenario_title: string; notice?: string; reference_date?: string };
-export const getDemoRecommendations = (scenario: number) =>
-  apiRequest<DemoRecommendations>(`/api/v3/demo/recommendations?scenario=${encodeURIComponent(String(scenario))}`);
-
 export function getRecommendationsV3(categories: Category[] = CATEGORIES, refresh = false): Promise<RecommendationsResponse> {
-  const evaluation = currentEvaluation();
-  if (evaluation) return Promise.resolve(evaluation.app_recommendations);
   return generationRead(retry => {
     const q = new URLSearchParams({ categories: categories.join(","), ...(refresh && !retry ? { refresh: "true" } : {}) });
     return apiRequest(`/api/v3/recommendations?${q.toString()}`);
@@ -100,7 +86,6 @@ async function generationRead<T>(read: (retry: boolean) => Promise<T>): Promise<
 
 export type FeedbackAction = "accepted" | "declined" | "completed" | "rated";
 export function sendRecommendationFeedback(itemId: string, action: FeedbackAction, rating?: number, comment?: string) {
-  if (currentEvaluation()) return Promise.reject(new ApiError("Feedback is unavailable for transient evaluation results.",400));
   return apiRequest<{ item_id: string; action: string; note: string }>(`/api/v3/recommendations/items/${encodeURIComponent(itemId)}/feedback`,
     { method: "POST", body: JSON.stringify({ action, rating, comment }) });
 }
@@ -108,7 +93,7 @@ export function sendRecommendationFeedback(itemId: string, action: FeedbackActio
 /** REC-10: the signed-in user's own feedback, newest first (never test-only items). */
 export type FeedbackEntry = { item_id: string; category: Category; candidate_id: string; name_en: string; name_ar?: string | null;
   action: FeedbackAction; rating?: number | null; recorded_at: string };
-export const getFeedbackHistoryV3 = (take = 50) => currentEvaluation() ? Promise.resolve({feedback:[] as FeedbackEntry[]}) :
+export const getFeedbackHistoryV3 = (take = 50) =>
   apiRequest<{ feedback: FeedbackEntry[] }>(`/api/v3/recommendations/feedback?take=${take}`);
 
 /** Latest action per item, for marking the current cards (the list is newest first). */
@@ -280,120 +265,5 @@ export type PlanResponse = {
   plan_version?: number | null; changed_components?: string[] | null; plan?: Record<string, any> | null; warnings?: string[];
 };
 /** The Backend rebuilds the context and regenerates only the affected components when the stored record changed. */
-export const getPlanV3 = (refresh = false) => currentEvaluation() ? Promise.resolve(currentEvaluation()!.app_plan)
-  : generationRead(retry=>apiRequest<PlanResponse>(`/api/v3/plans${refresh && !retry ? "?refresh=true" : ""}`));
-
-// ---------------------------------------------------------------- developer research inspection (development only)
-export type ResearchCandidate = Record<string, any> & { candidate_id: string; rank: number; name_en?: string; name_ar?: string | null;
-  research_score?: number; ranking_score?: number; score_components?: Record<string, number>; clinical_eligibility_status: string;
-  production_output_status: string;
-  /** REC-01: stable feedback id of the shown candidate (test-only item, Developer accounts) */
-  item_id?: string;
-  /** REC-01: item-specific explanation (food) */
-  explanation?: { summary_en?: string; summary_ar?: string; score_note_en?: string; score_note_ar?: string; factors?: Record<string, any>[] } };
-export type ResearchCategory = { catalog_records: number; retrieved: number; after_nonclinical_feasibility: number; ranked_total: number;
-  offset: number; returned: number; next_offset: number | null; ranking: string; candidates: ResearchCandidate[];
-  exclusions: { retrieved: number; excluded: number; reasons: Record<string, number>; excluded_items?: { candidate_id: string; name_en?: string; reasons: string[] }[] } };
-export type ResearchInspection = { mode: string; research_only: true; not_for_patient_use: true; clinically_validated: false;
-  inspection_input: string; clinical_approval_status: string; categories: Partial<Record<Category, ResearchCategory>>;
-  production_comparison: { approved_rules: number; categories: Partial<Record<Category, { status: string; reason?: string | null }>> };
-  plan_alternatives?: Record<string, any>; health_assessment?: Record<string, any>; seconds: number;
-  measurement_relations?: { relation_id: string; applies: boolean; recommendation?: string | null; source?: string; url?: string | null;
-    explanation_en: string; explanation_ar: string; limitation?: string | null; measurements_used?: Record<string, unknown> }[] };
-/** topK: 5 | 10 | 20 | 50 | 100, or null for every ranked candidate (100 per page from `offset`). Developer accounts only. */
-export function getResearchInspection(categories: Category[], topK: number | null, offset = 0, plans = false) {
-  const q = new URLSearchParams({ categories: categories.join(","), topK: String(topK ?? 0), offset: String(offset),
-    plans: String(plans), fictionalDataConfirmed: "true" });
-  return apiRequest<ResearchInspection>(`/api/v3/research/inspect?${q.toString()}`);
-}
-
-const ROLE_CLAIMS = ["role", "roles", "http://schemas.microsoft.com/ws/2008/06/identity/claims/role"];
-function base64UrlDecode(part: string): string {
-  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  const s = part.replace(/-/g, "+").replace(/_/g, "/");
-  let bits = 0, value = 0, out = "";
-  for (const ch of s) {
-    const i = chars.indexOf(ch); if (i < 0) continue;
-    value = (value << 6) | i; bits += 6;
-    if (bits >= 8) { bits -= 8; out += String.fromCharCode((value >> bits) & 0xff); }
-  }
-  try { return decodeURIComponent(escape(out)); } catch { return out; }
-}
-/** Display-only: whether the signed-in token carries the Developer role. The Backend enforces it (403 otherwise). */
-export function tokenHasRole(role: string, token: string | null = getAuthToken()): boolean {
-  if (!token) return false;
-  try {
-    const claims = JSON.parse(base64UrlDecode(token.split(".")[1] ?? ""));
-    return ROLE_CLAIMS.some(k => ([] as string[]).concat(claims[k] ?? []).includes(role));
-  } catch { return false; }
-}
-
-/** REC-12C: the Developer rule inspector (Developer accounts on the local development stack only). */
-export const TOP_CHOICES = ["5", "10", "20", "50", "100", "all"] as const;
-export type TopChoice = (typeof TOP_CHOICES)[number];
-export type RuleRow = { rule_id: string; name: string; family: string; activation_status: string; release_scope?: string;
-  question?: string | null; inputs?: string[]; inactive_reason?: string; effect?: string;
-  thresholds?: { name: string; value: unknown; unit?: string | null; source?: string | null; kind?: string; status?: string }[] };
-export type RuleCounts = { total: number; running: number; active_real_users: number; active_category_withheld: number;
-  conditional: number; not_active: number; needs_owner_decision: number; needs_clinical_confirmation: number;
-  not_implemented: number; legacy_frozen: number; superseded: number; by_status: Record<string, number>;
-  by_family: Record<string, number> };
-export type RuleInventory = { version: string; counts: RuleCounts; statuses: string[]; rules: RuleRow[]; top_choices: string[] };
-export const getRuleInventory = () => apiRequest<RuleInventory>("/api/v3/demo/rules");
-export type TraceRow = { rule_id: string; name: string; family: string; activation_status: string; state: string;
-  effects: string[]; question?: string | null };
-export type RuleTrace = { version: string; inventory_counts: RuleCounts; profile_counts: Record<string, number>;
-  triggered: string[]; evaluated_not_triggered: string[]; not_applicable: string[]; excluding: string[]; ranking: string[];
-  plan: string[]; safety: string[]; information: string[]; release: string[]; restriction: string[];
-  missing_measurements: { item: string; reason?: string | null; required_by?: string | null }[];
-  thresholds_used: { rule_id: string; name: string; value: unknown; unit?: string | null; source?: string | null }[];
-  rules?: TraceRow[]; seconds?: number };
-export type WithheldCandidate = { candidate_id: string; name_en: string; status: string; reason: string };
-export type InspectRequest = { scenario: number; top?: TopChoice; categories?: Category[]; include_rules?: boolean;
-  measurements?: Record<string, number | null | { value: number; unit?: string; context?: string; minutes_ago?: number }>;
-  profile?: Record<string, Record<string, unknown>> };
-export type InspectResponse = DemoRecommendations & { top: number | string;
-  production_decision: Partial<Record<Category, { released: boolean; withheld_because: { type: string; specialist?: string;
-    questions?: string[]; reason?: string; item?: string }[]; english_only?: boolean }>>;
-  rule_trace: RuleTrace; context_summary?: Record<string, unknown>;
-  categories: Partial<Record<Category, CategoryResult & { withheld_all?: WithheldCandidate[] }>> };
-export const inspectRules = (body: InspectRequest) =>
-  apiRequest<InspectResponse>("/api/v3/demo/inspect", { method: "POST", body: JSON.stringify(body) });
-
-// ---------------------------------------------------------------- REC-12D research profiles (graduation_research)
-/** Fictional research profiles in the normal interface (any signed-in account on the private testing stack; 404 when
- * the stack has them switched off). Never the signed-in user's record; nothing is stored. */
-export type ResearchProfile = { profile_id: string; title: string; summary?: string | null; origin: string; fictional: true;
-  age: number | null; sex: string; conditions: string[]; allergies: string[]; medication_classes: string[];
-  complications: string[]; reference_date: string; questionnaires: Record<string, number>;
-  measurements: { name: string; value: number; unit: string; date: string | null }[] };
-export type ExperimentalRule = { rule_id: string; name: string; question?: string | null; assumption: string;
-  basis?: string[]; effect?: string; categories?: string[]; needs?: string };
-export type ResearchProfilesResponse = { profiles: ResearchProfile[]; policy: string; version: string;
-  review_status_experimental: string; fictional: true; top_choices: string[];
-  inventory: { total: number; modern: number; executed_in_research: number; research_evaluation: number;
-    active_real_users: number; conditional_real_users: number; legacy_frozen: number; superseded: number; not_active: number };
-  experimental_rules: ExperimentalRule[]; owner_decisions: { rule_id: string; decision: string; real_users: boolean }[];
-  notice: Bilingual };
-export const getResearchProfiles = () => apiRequest<ResearchProfilesResponse>("/api/v3/research-profiles");
-
-export type ResearchCounts = { status?: string; returned: number; eligible_total: number; withheld_total: number;
-  established: number; experimental: number };
-export type ResearchItem = RecommendationItem & { evidence_tier?: "established" | "experimental"; experimental_rules?: string[] };
-export type ResearchProfileCategory = CategoryResult & { counts?: ResearchCounts; experimental_rules_applied?: string[];
-  withheld_examples?: WithheldCandidate[]; items: ResearchItem[] };
-export type ResearchRequest = { profile_id: string; top?: TopChoice; include_plans?: boolean; include_trace?: boolean;
-  measurements?: InspectRequest["measurements"]; profile?: InspectRequest["profile"];
-  questionnaires?: { mscoff_yes?: number | null; paid5_total?: number | null } };
-export type ResearchResponse = Omit<RecommendationsResponse, "categories"> & { research: true; fictional: true;
-  policy: string; policy_version: string; profile_id: string; profile_title: string; profile_summary?: string | null;
-  notice: Bilingual; questionnaires: Record<string, Record<string, unknown>>;
-  overrides: { measurements: string[]; profile: string[]; questionnaires: string[] };
-  counts: Partial<Record<Category, ResearchCounts>>; total_returned: number;
-  experimental_rules_applied: { rule_id: string; categories: string[]; details: string[]; name?: string; question?: string;
-    assumption?: string }[];
-  production_decision: InspectResponse["production_decision"]; plan: Record<string, any> | null;
-  rule_trace: RuleTrace; seconds: number; reference_date?: string;
-  categories: Partial<Record<Category, ResearchProfileCategory>> };
-export const evaluateResearchProfile = (body: ResearchRequest) =>
-  apiRequest<ResearchResponse>("/api/v3/research-profiles/evaluate", { method: "POST", body: JSON.stringify(body) });
+export const getPlanV3 = (refresh = false) =>
+  generationRead(retry=>apiRequest<PlanResponse>(`/api/v3/plans${refresh && !retry ? "?refresh=true" : ""}`));

@@ -21,15 +21,11 @@ import RecommendationsV3Screen from "./src/screens/RecommendationsV3Screen";
 import FoodCameraScreen from "./src/screens/FoodCameraScreen";
 import HealthProfileV3Screen from "./src/screens/HealthProfileV3Screen";
 import MyHealthScreen from "./src/screens/MyHealthScreen";
-import DeveloperScreen from "./src/screens/DeveloperScreen";
-import ResearchProfilesScreen from "./src/screens/ResearchProfilesScreen";
-import EvaluationInputScreen from "./src/screens/EvaluationInputScreen";
-import { clearEvaluation } from "./src/api/evaluationSession";
 import type { RecommendationsTab } from "./src/screens/RecommendationsV3Screen";
 import type { ProfileFocus } from "./src/screens/HealthProfileV3Screen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { tokenHasRole } from "./src/api/v3Api";
 import { useWearableForegroundSync } from "./src/wearables/useWearableForegroundSync";
+import { defineHealthSyncTask } from "./src/wearables/backgroundSync";
 import { EXERCISE_SAFETY_CHECK_ENABLED, RECOMMENDATIONS_V3_ENABLED } from "./src/config/featureFlags";
 import { loadPersistedSession, mapNextStepToUiStep } from "./src/api/authApi";
 import { ScreenVisibleContext } from "./src/analytics/ScreenVisibility";
@@ -71,7 +67,7 @@ type Screen =
   | "bloodPressure"
   | "medication"
   | "exerciseSafety" | "reminders"
-  | "recommendationsV3" | "foodCamera" | "healthProfileV3" | "myHealth" | "developer" | "researchProfiles" | "evaluationInput";
+  | "recommendationsV3" | "foodCamera" | "healthProfileV3" | "myHealth";
 
 // The flow branches from "welcome" (to either "signup" or "healthInfo"), so
 // "previous screen" is a lookup rather than a simple linear order. Onboarding
@@ -89,9 +85,10 @@ const PREVIOUS_SCREEN: Partial<Record<Screen, Screen>> = {
   foodCamera: "home",
   healthProfileV3: "home",
   myHealth: "home",
-  developer: "profile",
-  researchProfiles: "home",
 };
+
+// REC13B-W: the background health synchronisation task must be defined when the bundle loads.
+defineHealthSyncTask();
 
 const SWIPE_DISTANCE_THRESHOLD = 80;
 const SWIPE_DIRECTION_TOLERANCE = 60;
@@ -233,7 +230,6 @@ function AppContent() {
   // Logout has no press-origin of its own to grow the bubble from — centers
   // it on the visible content area, same as the sign-up "back to login" flow.
   const handleLogout = () => {
-    clearEvaluation();
     transitionTo("welcome")({ x: contentLeft + contentWidth / 2, y: windowHeight / 2 });
   };
 
@@ -323,7 +319,6 @@ function AppContent() {
         )}
         {screen === "home" && (
           <HomeScreen
-            onEvaluateInputs={()=>transitionTo("evaluationInput")({x:contentLeft+30,y:60})}
             onGoToProfile={handleGoToProfile}
             onGoToLabResults={handleGoToLabResults}
             onGoToBloodPressure={handleGoToBloodPressure}
@@ -340,7 +335,6 @@ function AppContent() {
         {screen === "myHealth" && (
           <MyHealthScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />
         )}
-        {screen === "evaluationInput" && <EvaluationInputScreen onBack={()=>transitionTo("home")({x:contentLeft+30,y:60})}/>}
         {screen === "recommendationsV3" && RECOMMENDATIONS_V3_ENABLED && (
           <RecommendationsV3Screen key={`${recommendationsTab ?? "all"}-${planRefresh}`} initialTab={recommendationsTab}
             refreshPlan={planRefresh > 0}
@@ -369,7 +363,6 @@ function AppContent() {
             onGoToMyHealth={transitionTo("myHealth")}
             onGoToRecommendationsV3={RECOMMENDATIONS_V3_ENABLED ? () => openRecommendations() : undefined}
             onGoToFoodCamera={RECOMMENDATIONS_V3_ENABLED ? transitionTo("foodCamera") : undefined}
-            onGoToDeveloper={tokenHasRole("Developer") ? transitionTo("developer") : undefined}
           />
         )}
         {screen === "labResults" && (
@@ -404,8 +397,6 @@ function AppContent() {
             }
           />
         )}
-        {screen === "researchProfiles" && <ResearchProfilesScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />}
-        {screen === "developer" && <DeveloperScreen onBack={() => transitionTo("profile")({ x: contentLeft + 30, y: 60 })} />}
         {screen === "reminders" && <RemindersScreen medicationId={reminderMedicationId} onBack={handleRemindersBack}/>}
       </Animated.View>
       </ScreenVisibleContext.Provider>

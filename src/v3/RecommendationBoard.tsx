@@ -12,10 +12,10 @@ import { categoryView } from "./experience";
 import RecommendationCard, { CATEGORY_COLOR, CATEGORY_ICON } from "./RecommendationCard";
 import { Button, Card, COLORS, IconBadge, Pill, s } from "./ui";
 
-export default function RecommendationBoard({ data, category, lang, marks, onFeedback, onOpenProfile, readOnly, research }: {
+export default function RecommendationBoard({ data, category, lang, marks, onFeedback, onOpenProfile, readOnly }: {
   data: RecommendationsResponse; category: Category; lang: Lang; marks?: Record<string, FeedbackAction>;
   onFeedback?: (item: RecommendationItem, a: FeedbackAction, rating?: number) => Promise<boolean>; onOpenProfile?: () => void;
-  readOnly?: boolean; research?: boolean }) {
+  readOnly?: boolean }) {
   const c = data.categories[category];
   const view = categoryView(c, lang);
   const today = category === "exercise" ? directTodaySafety(data, lang) : null;
@@ -35,10 +35,9 @@ export default function RecommendationBoard({ data, category, lang, marks, onFee
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={s.h2}>{translate(`v3.categories.${category}`)}</Text>
             <Text style={[s.muted, view.kind !== "available" && { color: view.kind === "safety" ? COLORS.amber : COLORS.gray }]}
-              testID={`category-status-${category}`}>{!research && view.kind === "available"
+              testID={`category-status-${category}`}>{view.kind === "available"
                 ? translate("experience.count", { count: view.returned }) : view.headline}</Text>
           </View>
-          {c?.release_label && !["graduation_research","general_lifestyle_guidance"].includes(c.release_label) && !data.testing_deployment && <Pill tone="amber" label={translate("experience.pilotLabel")} />}
         </View>
         {view.details.map((d, i) => <Text key={i} style={s.muted}>• {d}</Text>)}
         {!!view.notice && <Pill tone="blue" icon="language-outline" label={view.notice} />}
@@ -46,7 +45,7 @@ export default function RecommendationBoard({ data, category, lang, marks, onFee
           <Button kind="ghost" icon="create-outline" label={translate("v3.updateProfile")} onPress={onOpenProfile} />)}
       </Card>
       {(c?.items ?? []).map(item => (
-        <RecommendationCard key={item.id} item={item} lang={lang} previous={marks?.[item.id] ?? null} readOnly={readOnly} research={research} transient={data.transient}
+        <RecommendationCard key={item.id} item={item} lang={lang} previous={marks?.[item.id] ?? null} readOnly={readOnly}
           onFeedback={onFeedback ? (a, r) => onFeedback(item, a, r) : undefined} />))}
     </View>
   );

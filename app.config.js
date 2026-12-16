@@ -15,6 +15,7 @@ const HEALTH_CONNECT_READ = [
   "BLOOD_PRESSURE",
   "BLOOD_GLUCOSE",
   "OXYGEN_SATURATION",
+  "HEALTH_DATA_IN_BACKGROUND",
 ].map((p) => "android.permission.health.READ_" + p);
 
 const pluginName = (plugin) => (Array.isArray(plugin) ? plugin[0] : plugin);
@@ -34,6 +35,8 @@ module.exports = ({ config }) => {
     "react-native-health-connect",
     "expo-dev-client",
     "expo-secure-store",
+    // REC13B-W: scheduled background synchronisation of the health platform (WorkManager / BGTaskScheduler)
+    "expo-background-task",
     [
       "expo-build-properties",
       {

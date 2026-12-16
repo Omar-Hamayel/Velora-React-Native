@@ -125,28 +125,6 @@ describe("general education and measurements", () => {
   });
 });
 
-describe("developer research inspection client", () => {
-  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const jwt = (claims: object) => `x.${b64(claims)}.y`;
-  it("reads the role claim for display only", () => {
-    expect(v3.tokenHasRole("Developer", jwt({ "http://schemas.microsoft.com/ws/2008/06/identity/claims/role": ["User", "Developer"] }))).toBe(true);
-    expect(v3.tokenHasRole("Developer", jwt({ role: "User" }))).toBe(false);
-    expect(v3.tokenHasRole("Developer", "not-a-jwt")).toBe(false);
-    expect(v3.tokenHasRole("Developer", null)).toBe(false);
-  });
-  it("always sends the fictional-data confirmation and pages all candidates with topK=0", async () => {
-    fetchMock.mockResolvedValueOnce(ok({ categories: {}, research_only: true }));
-    await v3.getResearchInspection(["food"], null, 200);
-    const url = String(fetchMock.mock.calls[0][0]);
-    expect(url).toContain("/api/v3/research/inspect?");
-    expect(url).toContain("topK=0"); expect(url).toContain("offset=200"); expect(url).toContain("fictionalDataConfirmed=true");
-  });
-  it("has research strings in both languages", () => {
-    const en = (resources.en.translation as any).v3.research, ar = (resources.ar.translation as any).v3.research;
-    for (const k of Object.keys(en)) expect(ar[k]).toBeTruthy();
-  });
-});
-
 describe("Home today on Agent v3", () => {
   it("describes the local situation that was actually used, and nothing when none was sent", async () => {
     const { situationLine } = await import("../src/v3/plan");
@@ -187,31 +165,12 @@ describe("food photo checks and statuses", () => {
   });
 });
 
-describe("developer research display", () => {
-  it("names a research candidate in the selected language and shows the factors that ranked it", async () => {
-    const { researchCandidateLine, situationLine } = await import("../src/v3/plan");
+describe("situation line", () => {
+  it("describes the situation in the selected language", async () => {
+    const { situationLine } = await import("../src/v3/plan");
     const { i18n } = await import("../src/localization/core");
-    await i18n.changeLanguage("en");
-    const food = { candidate_id: "FDC-1", name_en: "Lentils, boiled", food_class: "legume_dish", health_relevance: 0.83,
-      nutritional_criteria: { fiber_g: 0.9, sodium_mg: 0.8 } };
-    const l = researchCandidateLine(food, "en");
-    expect(l.title).toBe("Lentils, boiled");
-    // REC-01 (B13): a ranking score, not a percentage that reads like a probability
-    expect(l.why).toContain("ranking score 0.83");
-    expect(l.why).not.toContain("%");
-    // REC-01 (B13): the item-specific explanation replaces the user's generic criterion names
-    const explained = { ...food, explanation: { summary_en: "Fibre 7.9 g/100 g: higher than about 90% of legume dishes",
-      summary_ar: "الألياف 7.9 غ/100 غ: أعلى من نحو 90% من أطباق البقوليات" } };
-    expect(researchCandidateLine(explained, "en").why).toContain("Fibre 7.9 g/100 g");
-    expect(researchCandidateLine(explained, "en").why).not.toContain("fiber_g");
     await i18n.changeLanguage("ar");
-    expect(researchCandidateLine(explained, "ar").why).toContain("أعلى من نحو 90%");
     expect(situationLine({ time_of_day: "afternoon", outdoor_available: false, outdoor_reason: "snow" })).toContain("ثلج");
-    await i18n.changeLanguage("en");
-    const habit = { candidate_id: "HAB-1", name_en: "Sleep", name_ar: "النوم", action_en: "Aim for 7 h.", action_ar: "نم 7 ساعات." };
-    await i18n.changeLanguage("ar");
-    expect(researchCandidateLine(habit, "ar")).toMatchObject({ title: "النوم" });
-    expect(researchCandidateLine(habit, "ar").why).toContain("نم 7 ساعات.");
     expect(situationLine({ time_of_day: "night", outdoor_available: false, outdoor_reason: "night" })).toContain("ليل");
     await i18n.changeLanguage("en");
   });

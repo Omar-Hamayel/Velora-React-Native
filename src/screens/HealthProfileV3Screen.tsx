@@ -15,7 +15,6 @@ import { addComplicationV3, addMeasurementV3, getHealthProfileV3, removeComplica
 import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
 import { parseMeasurement } from "../v3/display";
 import { labDateIso } from "../v3/timing";
-import { getDeploymentInfo } from "../api/v3Api";
 import { testingCopy } from "../localization/rec12f";
 import { measurementDateLabel, presentationLabel } from "../localization/presentation";
 
@@ -44,10 +43,6 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
   const { i18n } = useTranslation();
   const lang = i18n.language === "ar" ? "ar" : "en";
   const copy = testingCopy[lang];
-  const [testing, setTesting] = useState(false);
-  const [mscoff, setMscoff] = useState("");
-  const [paid5, setPaid5] = useState("");
-  useEffect(() => { getDeploymentInfo().then(x => setTesting(x.testing_deployment)).catch(() => setTesting(false)); }, []);
   const [p, setP] = useState<HealthProfileV3 | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -220,23 +215,6 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
           {p.measurements.map(m => <Text key={m.name} style={s.muted}>{translate(`v3.measurement.${m.name}`, { defaultValue:
             m.name === "mscoff_yes" ? copy.mscoff : m.name === "paid5_total" ? copy.paid5 : m.name })}: {m.value} {presentationLabel("unit", m.unit, lang)} · {measurementDateLabel(m.measured_at, lang)}</Text>)}
         </Card></View>
-        {testing && <Card>
-          <Text style={s.h2}>{copy.scoresTitle}</Text>
-          <Text style={s.caption}>{copy.scoresHint}</Text>
-          <Text style={s.label}>{copy.mscoff}</Text>
-          <TextInput style={s.input} keyboardType="number-pad" value={mscoff} onChangeText={setMscoff} />
-          <Text style={s.label}>{copy.paid5}</Text>
-          <TextInput style={s.input} keyboardType="number-pad" value={paid5} onChangeText={setPaid5} />
-          <Button label={translate("common.save")} onPress={() => void act(async () => {
-            for (const [name, text, max] of [["mscoff_yes", mscoff, 5], ["paid5_total", paid5, 20]] as const) {
-              if (!text.trim()) continue;
-              const value = parseMeasurement(text);
-              if (value === null || !Number.isInteger(value) || value > max) throw new Error(copy.invalid);
-              await addMeasurementV3(name, value, new Date().toISOString());
-            }
-            setMscoff(""); setPaid5("");
-          })} />
-        </Card>}
       </ScrollView>
     </LocalizedView>
   );

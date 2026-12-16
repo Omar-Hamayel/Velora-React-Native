@@ -8,6 +8,10 @@ import { providerCode, syncClient } from "./sync";
 
 export const PROVIDER_NAMES = { health_connect: "Health Connect", healthkit: "Apple Health" };
 const AUTO_SYNC_INTERVAL_MS = 15 * 60 * 1000;
+// REC13B-W: a failed automatic or manual synchronisation is retried while the app runs (1, 5, then 15 minutes);
+// permission, sign-in and consent problems are not retried because they need the user.
+export const RETRY_DELAYS_MS = [60 * 1000, 5 * 60 * 1000, 15 * 60 * 1000];
+const RETRYABLE = new Set(["offline", "busy", "storage"]);
 
 /** Maps an error to a short, user-safe status code shown by the screen. */
 export function errorCode(error) {
@@ -17,8 +21,11 @@ export function errorCode(error) {
   if (/doesn't seem to be linked|not linked|NitroModules|TurboModuleRegistry/i.test(m)) return "unavailable";
   if (m.startsWith("queue_")) return "storage";
   if (["unauthorized", "authentication_required", "invalid_identity"].includes(m) || error?.status === 401) return "auth";
-  if (["consent_changed", "consent_scope_changed", "consent_withdrawn", "type_not_consented", "record_revision_conflict",
-    "cursor_conflict", "batch_id_collision", "invalid_acknowledgement"].includes(m)) return "blocked";
+  // The phone's permissions changed since the consent was saved: the user reviews them once (Connect again).
+  if (["consent_changed", "consent_scope_changed", "consent_withdrawn", "type_not_consented", "consent_required"].includes(m))
+    return "consent";
+  if (["record_revision_conflict", "cursor_conflict", "batch_id_collision", "invalid_acknowledgement"].includes(m)) return "blocked";
+  if (error?.status >= 500 || m === "server_error" || m === "invalid_server_response") return "server";
   if (m === "sync_busy") return "busy";
   return "offline";
 }
@@ -36,6 +43,7 @@ export function createHealthSync(options) {
     fetcher = undefined,
     zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     clock = () => Date.now(),
+    timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (id) => clearTimeout(id) },
   } = options;
   let client = null;
   let clientBase = null;
@@ -45,9 +53,12 @@ export function createHealthSync(options) {
   let local = null;
   let lastAuto = 0;
   let running = null;
+  let runningPhase = null;
+  let retryTimer = null;
+  let retryCount = 0;
   const listeners = new Set();
   /** @type {any} */
-  const state = { phase: "idle", error: null, overview: null, history: [], lastSync: null };
+  const state = { phase: "idle", error: null, overview: null, history: [], lastSync: null, lastResult: null, retryAt: null };
 
   const emit = (patch) => {
     Object.assign(state, patch);
@@ -84,11 +95,42 @@ export function createHealthSync(options) {
     return { provider, local };
   }
 
-  async function uploadAndRefresh(c) {
+  async function uploadAndRefresh(c, trigger) {
     const { provider: p, local: l } = nativeSessionFor();
     const snapshot = await l.sync(owner);
-    await c.upload(snapshot, p.name, snapshot.grantedTypes, safeZone());
+    const tally = await c.upload(snapshot, p.name, snapshot.grantedTypes, safeZone());
+    // What this synchronisation did: records read from the phone, and what the server stored. "changed" tells the
+    // screens to reload recommendations (the server rebuilds them because the measurement context changed).
+    const result = {
+      at: new Date(clock()).toISOString(),
+      trigger,
+      read: tally?.read ?? snapshot.rows.length,
+      inserted: tally?.inserted ?? 0,
+      updated: tally?.updated ?? 0,
+      deleted: tally?.deleted ?? 0,
+    };
+    result.changed = result.inserted + result.updated + result.deleted > 0;
+    clearRetry();
+    emit({ lastResult: result });
     return refreshWith(c);
+  }
+
+  function clearRetry() {
+    if (retryTimer !== null) timers.clear(retryTimer);
+    retryTimer = null;
+    retryCount = 0;
+    if (state.retryAt) emit({ retryAt: null });
+  }
+
+  function scheduleRetry(code) {
+    if (!RETRYABLE.has(code) || retryTimer !== null || retryCount >= RETRY_DELAYS_MS.length) return;
+    const delay = RETRY_DELAYS_MS[retryCount++];
+    emit({ retryAt: new Date(clock() + delay).toISOString() });
+    retryTimer = timers.set(() => {
+      retryTimer = null;
+      emit({ retryAt: null });
+      void automatic({ force: true, trigger: "retry" }).catch(() => undefined);
+    }, delay);
   }
 
   async function refreshWith(c) {
@@ -98,21 +140,61 @@ export function createHealthSync(options) {
   }
 
   // One action at a time; a second request while one runs is reported as busy instead of interleaving.
-  function exclusive(phase, action) {
+  function exclusive(phase, action, { retry = false } = {}) {
     if (running) return Promise.reject(Error("sync_busy"));
     emit({ phase, error: null });
+    runningPhase = phase;
     running = (async () => {
       try {
         return await action();
       } catch (error) {
-        emit({ phase: "error", error: errorCode(error) });
+        const code = errorCode(error);
+        emit({ phase: "error", error: code });
+        if (retry) scheduleRetry(code);
         throw error;
       } finally {
         running = null;
+        runningPhase = null;
         if (state.phase !== "error") emit({ phase: "ready" });
       }
     })();
     return running;
+  }
+
+  /**
+   * Automatic synchronisation (app opened or brought back, background task, retry): only when the server already
+   * holds an active consent for this phone's provider, at most every 15 minutes unless forced. A dashboard load that
+   * is still running is awaited instead of making this run give up (REC13B-W: that race used to skip the foreground
+   * synchronisation for 15 minutes). A provider permission removed in the phone's settings withdraws the consent
+   * (its imported records are deleted on the server), as in REC-09B.
+   */
+  async function automatic({ force = false, trigger = "automatic" } = {}) {
+    if (!getToken() || !getUser()?.userId) return false;
+    if (!force && clock() - lastAuto < AUTO_SYNC_INTERVAL_MS) return false;
+    if (running && runningPhase === "loading") await running.catch(() => undefined);
+    if (running) return false;
+    lastAuto = clock();
+    try {
+      await exclusive("syncing", async () => {
+        const c = await signedIn();
+        const connections = await c.connections();
+        if (!activeConnection({ connections })) {
+          await c.retry({ withdrawalsOnly: true }).catch(() => undefined);
+          return refreshWith(c);
+        }
+        const { provider: p } = nativeSessionFor();
+        const grants = await (p.resume ? p.resume() : p.connect());
+        if (!grants?.length) {
+          await c.disconnect(platformProvider);
+          local = null;
+          throw Error("permission");
+        }
+        return uploadAndRefresh(c, trigger);
+      }, { retry: true });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function activeConnection(overview) {
@@ -141,8 +223,10 @@ export function createHealthSync(options) {
         const grants = await provider.connect();
         if (!grants?.length) throw Error("permission");
         await c.authorize(provider.name, grants);
-        return uploadAndRefresh(c);
-      });
+        // the first synchronisation runs at once after the permissions are granted
+        lastAuto = clock();
+        return uploadAndRefresh(c, "initial");
+      }, { retry: true });
     },
     /** Manual sync of an already connected provider. */
     syncNow() {
@@ -151,37 +235,35 @@ export function createHealthSync(options) {
         const { provider: p } = nativeSessionFor();
         const grants = await (p.resume ? p.resume() : p.connect());
         if (!grants?.length) throw Error("permission");
-        return uploadAndRefresh(c);
-      });
+        lastAuto = clock();
+        return uploadAndRefresh(c, "manual");
+      }, { retry: true });
     },
-    /**
-     * Foreground automatic sync: only when the server already holds an active consent for this phone's provider, at
-     * most every 15 minutes, silently. A provider permission removed in the phone's settings withdraws the consent
-     * (its imported records are deleted on the server), as in REC-09B.
-     */
-    async autoSync() {
-      if (running || clock() - lastAuto < AUTO_SYNC_INTERVAL_MS || !getToken() || !getUser()?.userId) return false;
-      lastAuto = clock();
+    /** Foreground automatic synchronisation (opening or returning to the app). */
+    autoSync() {
+      return automatic({ trigger: "foreground" });
+    },
+    /** Background task (Android WorkManager / iOS background task): same rules as the foreground run. */
+    backgroundSync() {
+      return automatic({ trigger: "background" });
+    },
+    /** Opens the phone's health platform settings (Health Connect data sources and permissions). */
+    openProviderSettings() {
       try {
-        await exclusive("syncing", async () => {
-          const c = await signedIn();
-          const connections = await c.connections();
-          if (!activeConnection({ connections })) {
-            await c.retry({ withdrawalsOnly: true }).catch(() => undefined);
-            return refreshWith(c);
-          }
-          const { provider: p } = nativeSessionFor();
-          const grants = await (p.resume ? p.resume() : p.connect());
-          if (!grants?.length) {
-            await c.disconnect(platformProvider);
-            local = null;
-            throw Error("permission");
-          }
-          return uploadAndRefresh(c);
-        });
-        return true;
+        const p = provider ?? nativeProvider();
+        p.openSettings?.();
+        return !!p.openSettings;
       } catch {
         return false;
+      }
+    },
+    /** Whether the phone lets VeLora read in the background (Android Health Connect); null when unknown. */
+    async backgroundAccess() {
+      try {
+        const p = provider ?? nativeProvider();
+        return p.backgroundGranted ? await p.backgroundGranted() : null;
+      } catch {
+        return null;
       }
     },
     /** Withdraw consent for this phone's provider: its imported records are deleted on the server. */
@@ -220,13 +302,14 @@ export function createHealthSync(options) {
     },
     /** Session ended (logout or account switch): forget the provider session and close the queue scope. */
     signOut() {
+      clearRetry();
       client?.signOut();
       owner = null;
       token = null;
       provider = null;
       local = null;
       lastAuto = 0;
-      emit({ phase: "idle", error: null, overview: null, history: [], lastSync: null });
+      emit({ phase: "idle", error: null, overview: null, history: [], lastSync: null, lastResult: null, retryAt: null });
     },
   };
 }

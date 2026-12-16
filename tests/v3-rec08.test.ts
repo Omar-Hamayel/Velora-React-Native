@@ -67,7 +67,7 @@ describe("REC-08 plan release", () => {
     for (const lang of ["en", "ar"] as const) {
       const t = (resources as any)[lang].translation;
       for (const k of ["emergency", "postponedToday", "specialistPending"]) expect(t.v3.status[k]).toBeTruthy();
-      for (const k of ["pilotBanner", "basisSigned", "specialistsPending", "todaySafetyTitle"]) expect(t.v3.plan[k]).toBeTruthy();
+      for (const k of ["specialistsPending", "todaySafetyTitle"]) expect(t.v3.plan[k]).toBeTruthy();
       for (const k of ["serum_potassium", "egfr", "uacr"]) expect(t.v3.measurement[k]).toBeTruthy();
       for (const k of ["timeMeasured", "measuredNow", "timeHint"]) expect(t.screens.BloodPressure[k]).toBeTruthy();
     }

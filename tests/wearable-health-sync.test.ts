@@ -158,6 +158,24 @@ describe("app health sync controller", () => {
     } finally { t.restore(); }
   });
 
+  it("a phone that never connected (second phone, reinstall) keeps the records another phone imported", async () => {
+    const first = app();
+    try {
+      await first.sync.connect();
+      expect(first.sync.state().history).toHaveLength(1);
+      // the same account on a new phone whose health platform has not granted anything yet
+      const second = app(first.api, phone(), first.user);
+      expect(await second.sync.autoSync()).toBe(true);
+      expect(second.sync.state().error).toBeNull();
+      expect(second.sync.state().history).toHaveLength(1);
+      expect(second.sync.state().overview.connections[0].active).toBe(true);
+      // the user taps Sync there: the permission is asked for, nothing is deleted
+      await expect(second.sync.syncNow()).rejects.toThrow("permission");
+      await first.sync.load();
+      expect(first.sync.state().history).toHaveLength(1);
+    } finally { first.restore(); }
+  });
+
   it("a development provider can never be connected to the server", async () => {
     const demo = phone("Demo", () => [{ ...step("d", 5), source: "Demo" }]);
     const t = app(fakeWearableApi(), demo);

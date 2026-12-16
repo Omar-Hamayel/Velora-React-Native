@@ -30,6 +30,15 @@ export function errorCode(error) {
   return "offline";
 }
 
+function memoryMarks() {
+  const m = new Map();
+  return {
+    get: async (k) => m.get(k) ?? null,
+    set: async (k, v) => { m.set(k, v); },
+    remove: async (k) => { m.delete(k); },
+  };
+}
+
 /** @param {any} options */
 export function createHealthSync(options) {
   const {
@@ -44,6 +53,8 @@ export function createHealthSync(options) {
     zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
     clock = () => Date.now(),
     timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (id) => clearTimeout(id) },
+    // REC13B-W: remembers, per account, that THIS phone was connected to its health platform (non-secret flag).
+    deviceMarks = memoryMarks(),
   } = options;
   let client = null;
   let clientBase = null;
@@ -89,6 +100,11 @@ export function createHealthSync(options) {
     return client;
   }
 
+  const markKey = () => `velora.health.device.${providerCode(platformProvider)}.${owner}`;
+  const markDevice = () => deviceMarks.set(markKey(), "1").catch(() => undefined);
+  const unmarkDevice = () => deviceMarks.remove(markKey()).catch(() => undefined);
+  const deviceWasConnected = async () => (await deviceMarks.get(markKey()).catch(() => null)) === "1";
+
   function nativeSessionFor() {
     if (!provider) provider = nativeProvider();
     if (!local) local = nativeSession(owner, provider);
@@ -110,6 +126,7 @@ export function createHealthSync(options) {
       deleted: tally?.deleted ?? 0,
     };
     result.changed = result.inserted + result.updated + result.deleted > 0;
+    await markDevice();
     clearRetry();
     emit({ lastResult: result });
     return refreshWith(c);
@@ -185,7 +202,12 @@ export function createHealthSync(options) {
         const { provider: p } = nativeSessionFor();
         const grants = await (p.resume ? p.resume() : p.connect());
         if (!grants?.length) {
+          // REC13B-W: only a phone that was connected for this account and lost its permission withdraws the
+          // consent (REC-09C). A phone that never connected (a second phone, a reinstall) must not delete the
+          // records another phone imported: it shows them and asks for permission when the user taps Sync.
+          if (!(await deviceWasConnected())) return refreshWith(c);
           await c.disconnect(platformProvider);
+          await unmarkDevice();
           local = null;
           throw Error("permission");
         }
@@ -271,6 +293,7 @@ export function createHealthSync(options) {
       return exclusive("disconnecting", async () => {
         const c = await signedIn();
         await c.disconnect(platformProvider);
+        await unmarkDevice();
         provider = null;
         local = null;
         return refreshWith(c);
@@ -281,6 +304,7 @@ export function createHealthSync(options) {
       return exclusive("deleting", async () => {
         const c = await signedIn();
         await c.purge();
+        await unmarkDevice();
         provider = null;
         local = null;
         return refreshWith(c);

@@ -2,6 +2,7 @@
 // encrypted, account-scoped offline queue. The first use loads the native pieces lazily, so web and tests never touch
 // HealthKit or Health Connect.
 import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { apiBaseUrl, getAuthToken, getCurrentUser } from "../api/authApi";
 import { createHealthSync } from "../../wearables/healthSync";
 
@@ -32,6 +33,12 @@ export function healthSync(): HealthSync {
     uuid: Crypto.randomUUID,
     nativeProvider,
     platformProvider: platformProviderName(),
+    // REC13B-W: survives app restarts (removed with the app), so a reinstall or a second phone never withdraws consent
+    deviceMarks: {
+      get: (k: string) => AsyncStorage.getItem(k),
+      set: (k: string, v: string) => AsyncStorage.setItem(k, v),
+      remove: (k: string) => AsyncStorage.removeItem(k),
+    },
   });
   return instance;
 }

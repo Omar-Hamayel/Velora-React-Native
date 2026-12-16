@@ -17,6 +17,8 @@ import { parseMeasurement } from "../v3/display";
 import { labDateIso } from "../v3/timing";
 import { testingCopy } from "../localization/rec12f";
 import { measurementDateLabel, presentationLabel } from "../localization/presentation";
+import { getUserHealthProfile, nasemCategoryFromLabel, saveNasemActivityCategory, type NasemActivityCategory } from "../api/authApi";
+import NasemActivityPicker from "../components/NasemActivityPicker";
 
 /** REC13B (D1): the field a plan asked for (``field``) and the card that holds it (``section``). */
 export type ProfileFocus = { field: string; section: string };
@@ -61,6 +63,8 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
   const [uacr, setUacr] = useState("");
   const [labDate, setLabDate] = useState("");
   const [changed, setChanged] = useState(false);
+  // REC13C (signed Q17): the explicit NASEM physical activity category (stored on the health profile)
+  const [nasem, setNasem] = useState<NasemActivityCategory | null>(null);
   const [showEffects, setShowEffects] = useState(false);
 
   const load = async () => {
@@ -69,6 +73,8 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
       setAllergies(d.allergies.join(", ")); setLimitations(d.physical_limitations.join(", "));
       setEquipment(d.available_equipment.join(", ")); setPrefs(d.exercise_preferences.join(", "));
       setMinutes(d.available_minutes_per_day ? String(d.available_minutes_per_day) : "");
+      const hp = await getUserHealthProfile().catch(() => null);
+      setNasem(nasemCategoryFromLabel(hp?.nasemActivityCategory));
     } catch (e) { setError((e as Error).message); }
   };
   useEffect(() => { void load(); }, []);
@@ -168,6 +174,13 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
         </Card></View>
         <View {...at("activity")}><Card style={focused("activity")}>
           <Text style={s.h2}>{translate("v3.profile.activityTitle")}</Text>
+          <NasemActivityPicker testID="profile-v3-nasem-activity" value={nasem} showError={focus?.field === "nasem_activity_category"}
+            onChange={(c) => void (async () => {
+              setNasem(c);
+              const ok = await act(() => saveNasemActivityCategory(c));
+              // the plan asked for this answer: once it is saved, go back to the plan, which is rebuilt automatically
+              if (ok && focus?.field === "nasem_activity_category" && onOpenRecommendations) onOpenRecommendations();
+            })()} />
           <Text style={s.label}>{translate("v3.measurement.daily_steps")}</Text>
           <TextInput style={s.input} keyboardType="number-pad" value={steps} onChangeText={setSteps} />
           <Text style={s.label}>{translate("v3.measurement.resting_heart_rate")}</Text>

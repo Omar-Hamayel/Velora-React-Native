@@ -236,6 +236,15 @@ export async function login(payload: LoginRequest, options: { rememberMe?: boole
 
 export type ActivityLevel = "Sedentary" | "Light" | "Moderate" | "Active" | "VeryActive";
 export type StressLevel = "Low" | "Medium" | "High";
+/** REC13C (signed decision Q17): the explicit NASEM 2023 physical activity category used by the energy equations. It is
+ * a separate question from ``ActivityLevel`` (which personalises exercise) and is never derived from it. */
+export type NasemActivityCategory = "Inactive" | "LowActive" | "Active" | "VeryActive";
+export const NASEM_ACTIVITY_CATEGORIES: NasemActivityCategory[] = ["Inactive", "LowActive", "Active", "VeryActive"];
+const NASEM_ACTIVITY_CODES: Record<NasemActivityCategory, number> = { Inactive: 1, LowActive: 2, Active: 3, VeryActive: 4 };
+/** The stored category as the Backend returns it (enum name), or null when the question was not answered. */
+export function nasemCategoryFromLabel(label: string | null | undefined): NasemActivityCategory | null {
+  return NASEM_ACTIVITY_CATEGORIES.includes(label as NasemActivityCategory) ? (label as NasemActivityCategory) : null;
+}
 
 const ACTIVITY_LEVEL_CODES: Record<ActivityLevel, number> = {
   Sedentary: 1,
@@ -260,15 +269,18 @@ export type BodyInfoRequest = {
   waterIntakeLitersPerDay: number;
   isSmoker: boolean;
   stressLevel: StressLevel;
+  /** REC13C: optional; when absent the stored answer is kept. */
+  nasemActivityCategory?: NasemActivityCategory | null;
 };
 
 function buildUserHealthProfileBody(payload: BodyInfoRequest) {
-  const { isSmoker, activityLevel, stressLevel, ...rest } = payload;
+  const { isSmoker, activityLevel, stressLevel, nasemActivityCategory, ...rest } = payload;
   return {
     ...rest,
     IsSmoker: isSmoker,
     activityLevel: ACTIVITY_LEVEL_CODES[activityLevel],
     stressLevel: STRESS_LEVEL_CODES[stressLevel],
+    ...(nasemActivityCategory ? { nasemActivityCategory: NASEM_ACTIVITY_CODES[nasemActivityCategory] } : {}),
   };
 }
 
@@ -289,6 +301,8 @@ export type UserHealthProfileRecord = {
   stressLevel: string;
   isSmoker: boolean;
   waterIntakeLitersPerDay: number;
+  /** REC13C: enum name ("Inactive" ... "VeryActive") or null when not answered. */
+  nasemActivityCategory?: string | null;
 };
 
 export async function getUserHealthProfile(): Promise<UserHealthProfileRecord | null> {
@@ -326,6 +340,19 @@ export function updateUserHealthProfile(id: number, payload: BodyInfoRequest): P
     method: "PUT",
     body: JSON.stringify(buildUserHealthProfileBody(payload)),
   });
+}
+
+/** REC13C: saves only the explicit NASEM activity category (the other profile fields are sent back unchanged).
+ * Saving changes the plan fingerprint in the Backend, so the next plan request regenerates the meal plan. */
+export async function saveNasemActivityCategory(category: NasemActivityCategory): Promise<unknown> {
+  const p = await getUserHealthProfile();
+  if (!p) throw new Error("no health profile");
+  const activityLevel = activityLevelFromLabel(p.activityLevel);
+  const stressLevel = stressLevelFromLabel(p.stressLevel);
+  if (!activityLevel || !stressLevel) throw new Error("incomplete health profile");
+  return updateUserHealthProfile(p.id, { heightCm: p.heightCm, weightKg: p.weightKg, waistCircumferenceCm: p.waistCircumferenceCm,
+    activityLevel, sleepHours: p.sleepHours, waterIntakeLitersPerDay: p.waterIntakeLitersPerDay, isSmoker: p.isSmoker, stressLevel,
+    nasemActivityCategory: category });
 }
 
 export type DiseaseType = "type_2_diabetes" | "hypertension" | "hypercholesterolemia" | "insulin_resistance";
@@ -386,7 +413,8 @@ export function getProfileCompletionStatus(): Promise<unknown> {
 export function onboardingBody(payload: BodyInfoRequest, diseaseIds: number[]) {
   return { body: { heightCm: payload.heightCm, weightKg: payload.weightKg, waistCircumferenceCm: payload.waistCircumferenceCm },
     lifestyle: { isSmoker: payload.isSmoker, sleepHours: payload.sleepHours, waterIntakeLitersPerDay: payload.waterIntakeLitersPerDay,
-      stressLevel: STRESS_LEVEL_CODES[payload.stressLevel], activityLevel: ACTIVITY_LEVEL_CODES[payload.activityLevel] },
+      stressLevel: STRESS_LEVEL_CODES[payload.stressLevel], activityLevel: ACTIVITY_LEVEL_CODES[payload.activityLevel],
+      ...(payload.nasemActivityCategory ? { nasemActivityCategory: NASEM_ACTIVITY_CODES[payload.nasemActivityCategory] } : {}) },
     diseases: { diseaseIds } };
 }
 export async function completeOnboarding(payload: BodyInfoRequest, conditions: DiseaseType[] = []): Promise<LoginResponse> {

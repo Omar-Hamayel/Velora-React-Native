@@ -989,7 +989,9 @@
         "evidence_not_verified": "This day's suggestion is not shown yet: its source is still being checked.",
         "no_eligible_focus": "No suitable wellness suggestion was available for this day."
       },
-      "profileFocus": "Fill in this field so we can build your exercise plan."
+      "profileFocus": "Fill in this field so we can build your exercise plan.",
+      "palUnknown": "Your energy estimate covers all four activity categories because the physical activity question has not been answered yet. Answer it for a more precise meal plan.",
+      "answerActivity": "Answer the activity question"
     },
     "title": "Personalised recommendations",
     "why": "Why this suits you",
@@ -1646,6 +1648,30 @@
         "resting_heart_rate": "Resting heart rate",
         "sleep_duration": "Sleep"
       }
+    }
+  },
+  "nasemActivity": {
+    "question": "Which of these describes a typical week for you?",
+    "help": "Used for your daily energy estimate (NASEM 2023 equations). It is a separate question from your general activity level.",
+    "required": "Please choose the description that fits you.",
+    "notAnswered": "Not answered",
+    "source": "Categories from the US National Academies of Sciences, Engineering, and Medicine (NASEM), Dietary Reference Intakes for Energy, 2023.",
+    "label": "Physical activity (energy estimate)",
+    "inactive": {
+      "title": "Inactive",
+      "description": "Only the activity of everyday independent living, such as self-care, light housework and short walks."
+    },
+    "lowActive": {
+      "title": "Low active",
+      "description": "Everyday living plus more walking and some physical activity at work or in your free time."
+    },
+    "active": {
+      "title": "Active",
+      "description": "Even more walking plus regular physical activity at work or in your free time."
+    },
+    "veryActive": {
+      "title": "Very active",
+      "description": "Everyday living plus vigorous physical effort at work or in your free time, such as heavy manual work or intense sport."
     }
   }
 }

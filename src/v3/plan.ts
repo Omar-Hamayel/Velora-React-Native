@@ -93,6 +93,15 @@ export function componentAvailability(plan: AnyObj | null | undefined, c: PlanCo
   return { state: sp.length ? "specialist_review" : "withheld", status, missing: [], reason, specialists: sp };
 }
 
+/** REC13C (signed Q17): the meal plan's energy estimate spans all four NASEM activity categories because the explicit
+ * physical activity question is not answered (the Agent asks for it with relationship ENERGY-PAL-UNKNOWN). */
+export function energyActivityUnknown(plan: AnyObj | null | undefined): boolean {
+  const food = plan?.food;
+  if (!food?.plans?.length) return false;
+  if ((food.information_requests ?? []).some((r: AnyObj) => r?.relationship === "ENERGY-PAL-UNKNOWN")) return true;
+  return food.plans[0]?.energy_target?.pal_recorded === false && !food.plans[0]?.energy_target?.pal_source;
+}
+
 /** REC-08: today's exercise safety decision (always delivered, whatever the release status). */
 export function todaySafety(plan: AnyObj | null | undefined, lang: Lang): { status: string; allowed: boolean; messages: string[]; before: string[] } | null {
   const t = plan?.release?.safety?.exercise_today;

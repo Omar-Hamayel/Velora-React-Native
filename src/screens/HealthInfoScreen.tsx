@@ -9,15 +9,17 @@ import { Ionicons } from "@expo/vector-icons";
 import AnimatedLogo from "../components/AnimatedLogo";
 import ErrorBanner from "../components/ErrorBanner";
 import LoadingVideoOverlay from "../components/LoadingVideoOverlay";
+import NasemActivityPicker from "../components/NasemActivityPicker";
 import type { ScreenPoint } from "./OnboardingScreen";
 import {
   ApiError,
   completeOnboarding,
   submitBodyInfo,
-  getUserHealthProfile, getDiseaseCatalog, activityLevelFromLabel, stressLevelFromLabel,
+  getUserHealthProfile, getDiseaseCatalog, activityLevelFromLabel, stressLevelFromLabel, nasemCategoryFromLabel,
   submitDiseases,
   submitFamilyHistory,
   type ActivityLevel,
+  type NasemActivityCategory,
   type DiseaseType,
   type FamilyRelation,
   type StressLevel,
@@ -110,6 +112,9 @@ export default function HealthInfoScreen({
   const [waist, setWaist] = useState("");
   const [activityLevel, setActivityLevel] = useState<ActivityLevel | null>(null);
   const [activityTouched, setActivityTouched] = useState(false);
+  // REC13C (signed Q17): the explicit NASEM physical activity category, a separate question from the activity level
+  const [nasemCategory, setNasemCategory] = useState<NasemActivityCategory | null>(null);
+  const [nasemTouched, setNasemTouched] = useState(false);
   const [sleepHours, setSleepHours] = useState("");
   const [stressLevel, setStressLevel] = useState<StressLevel | null>(null);
   const [stressTouched, setStressTouched] = useState(false);
@@ -137,6 +142,7 @@ export default function HealthInfoScreen({
       if (!p) { setStep(1); return; }
       setHeight(String(p.heightCm)); setWeight(String(p.weightKg)); setWaist(String(p.waistCircumferenceCm));
       setActivityLevel(activityLevelFromLabel(p.activityLevel)); setStressLevel(stressLevelFromLabel(p.stressLevel));
+      setNasemCategory(nasemCategoryFromLabel(p.nasemActivityCategory));
       setSleepHours(String(p.sleepHours)); setWaterIntake(String(p.waterIntakeLitersPerDay)); setIsSmoker(p.isSmoker);
     }).catch(handleApiError);
   }, []);
@@ -154,7 +160,8 @@ export default function HealthInfoScreen({
   const smokerValid = isSmoker !== null;
   const waterValid = useMemo(() => numberInRange(waterIntake, WATER_MIN, WATER_MAX), [waterIntake]);
 
-  const step1Valid = heightValid && weightValid && waistValid && activityValid;
+  const nasemValid = nasemCategory !== null;
+  const step1Valid = heightValid && weightValid && waistValid && activityValid && nasemValid;
   const step2Valid = sleepValid && stressValid && smokerValid && waterValid;
   const diseasesValid = noDiseases || selectedDiseases.size > 0;
   // Family history only applies to conditions the user selected above — if
@@ -259,6 +266,7 @@ export default function HealthInfoScreen({
         waterIntakeLitersPerDay: medicalNumber(waterIntake),
         isSmoker,
         stressLevel,
+        nasemActivityCategory: nasemCategory,
       });
       goToStep(3);
     } catch (err) {
@@ -288,6 +296,7 @@ export default function HealthInfoScreen({
       await completeOnboarding({
         heightCm: medicalNumber(height), weightKg: medicalNumber(weight), waistCircumferenceCm: medicalNumber(waist),
         activityLevel, sleepHours: medicalNumber(sleepHours), waterIntakeLitersPerDay: medicalNumber(waterIntake), isSmoker, stressLevel,
+        nasemActivityCategory: nasemCategory,
       }, noDiseases ? [] : Array.from(selectedDiseases));
       if (!noFamilyHistory) {
         const entries = Array.from(familyEntries).map((key) => {
@@ -426,6 +435,13 @@ export default function HealthInfoScreen({
                   {activityTouched && !activityValid && (
                     <Text style={styles.errorText}>{translate("screens.HealthInfo.pleaseSelectAnActivityLevel")}</Text>
                   )}
+
+                  <NasemActivityPicker
+                    testID="onboarding-nasem-activity"
+                    value={nasemCategory}
+                    onChange={(c) => { setNasemCategory(c); setNasemTouched(true); }}
+                    showError={nasemTouched || activityTouched}
+                  />
 
                   <TouchableOpacity
                     ref={step1NextRef}

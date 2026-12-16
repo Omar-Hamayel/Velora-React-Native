@@ -17,11 +17,14 @@ import {
   clearSession,
   getCurrentUser,
   getUserHealthProfile,
+  nasemCategoryFromLabel,
   stressLevelFromLabel,
   updateUserHealthProfile,
   type ActivityLevel,
+  type NasemActivityCategory,
   type UserHealthProfileRecord,
 } from "../api/authApi";
+import NasemActivityPicker, { nasemCategoryTitle } from "../components/NasemActivityPicker";
 
 const MAX_CONTENT_WIDTH = 430;
 
@@ -147,6 +150,7 @@ export default function ProfileScreen({
   const [editHeight, setEditHeight] = useState("");
   const [editWeight, setEditWeight] = useState("");
   const [editActivityLevel, setEditActivityLevel] = useState<ActivityLevel | null>(null);
+  const [editNasem, setEditNasem] = useState<NasemActivityCategory | null>(null);
   const [editWaterIntake, setEditWaterIntake] = useState("");
 
   const startEditing = () => {
@@ -154,6 +158,7 @@ export default function ProfileScreen({
     setEditHeight(String(healthProfile.heightCm));
     setEditWeight(String(healthProfile.weightKg));
     setEditActivityLevel(activityLevelFromLabel(healthProfile.activityLevel));
+    setEditNasem(nasemCategoryFromLabel(healthProfile.nasemActivityCategory));
     setEditWaterIntake(String(healthProfile.waterIntakeLitersPerDay));
     setErrorMessage(null);
     setIsEditing(true);
@@ -189,6 +194,7 @@ export default function ProfileScreen({
         waterIntakeLitersPerDay: medicalNumber(editWaterIntake),
         isSmoker: healthProfile.isSmoker,
         stressLevel,
+        nasemActivityCategory: editNasem,
       });
       const refreshed = await getUserHealthProfile();
       setHealthProfile(refreshed);
@@ -251,6 +257,13 @@ export default function ProfileScreen({
           icon: "walk-outline",
           label: "screens.Profile.activityLevel",
           value: humanizeEnum(healthProfile.activityLevel),
+        },
+        {
+          // REC13C (signed Q17): the explicit NASEM category used for the energy estimate
+          icon: "flash-outline",
+          label: "nasemActivity.label",
+          value: (() => { const c = nasemCategoryFromLabel(healthProfile.nasemActivityCategory);
+            return c ? nasemCategoryTitle(c) : translate("nasemActivity.notAnswered"); })(),
         },
         {
           icon: "water-outline",
@@ -368,6 +381,8 @@ export default function ProfileScreen({
                       );
                     })}
                   </View>
+
+                  <NasemActivityPicker testID="profile-nasem-activity" value={editNasem} onChange={setEditNasem} />
 
                   <Text style={styles.editLabel}>{translate("screens.Profile.waterGoalLDay")}</Text>
                   <TextInput

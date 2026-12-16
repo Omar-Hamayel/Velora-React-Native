@@ -9,7 +9,7 @@ import { translate } from "../localization/core";
 import type { PlanResponse } from "../api/v3Api";
 import { nutrientLine } from "./display";
 import { planHasEnglishFallback, planStatusText, presentationText } from "../localization/presentation";
-import { componentAvailability, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows,
+import { componentAvailability, energyActivityUnknown, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows,
   planStatusKind, safetyMessages, stopCriteria, todayRows, todaySafety, wellnessRows, withheldComponent, type Lang,
   type MissingField, type PlanComponent } from "./plan";
 import { Button, Card, COLORS, s } from "./ui";
@@ -98,6 +98,12 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
         <Text style={s.h2}>{translate("v3.plan.meals")}</Text>
         {off("food") ? <Withheld plan={plan} c="food" lang={lang} onOpenProfile={onOpenProfile} /> : <>
         {day.status && day.status !== "generated" && <Text style={s.muted}>{planStatusText(day.status, day.reason, lang)}</Text>}
+        {energyActivityUnknown(plan) && <>
+          <Text testID="plan-energy-activity-unknown" style={s.muted}>{translate("v3.plan.palUnknown")}</Text>
+          {onOpenProfile && <Button kind="ghost" testID="plan-answer-activity" label={translate("v3.plan.answerActivity")}
+            onPress={() => onOpenProfile({ key: "nasem_activity_category", field: "nasem_activity_category", section: "activity",
+                                          text: translate("nasemActivity.question") })} />}
+        </>}
         {mealRows(plan, lang).map(m => (
           <View key={m.id} style={{ gap: 2, marginTop: 6 }}>
             <Text style={s.label}>{m.slot}</Text>

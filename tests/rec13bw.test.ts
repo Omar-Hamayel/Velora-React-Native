@@ -149,9 +149,10 @@ describe("My Health presentation", () => {
 
   it("shows the latest recorded day when today has nothing yet, never 0, and no source", () => {
     const o: any = { latestDetailed: [], sleep: [], dailyTotals: [{ type: "steps", total: { day: "2026-12-16", value: null, unit: "count", partial: false } }],
-      steps: [{ day: "2026-12-15", value: 4321, unit: "count", partial: false }, { day: "2026-12-16", value: null, unit: "count", partial: false }] };
+      steps: [{ day: "2026-12-15", value: 4321, unit: "count", partial: true }, { day: "2026-12-16", value: null, unit: "count", partial: true }] };
     const m = metric("steps", o, "en");
     expect(m.value).toBe("4,321");
+    expect(m.note).toBeNull();                                  // a finished day is not labelled "partial day"
     expect(m.source).toBeNull();
     expect(metric("activity", o, "en").value).toBeNull();
     expect(anyMeasurement(o)).toBe(true);

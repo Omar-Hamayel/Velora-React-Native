@@ -59,8 +59,8 @@ export function metric(key: MetricKey, o: Overview | null | undefined, lang: "en
     if (!last) return base;
     return { ...base, value: formatNumber(last.value!, lang, digits),
       unit: key === "steps" ? null : t("units." + last.unit, { defaultValue: last.unit }),
-      time: new Date(last.day + "T12:00:00").toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" }),
-      note: last.partial ? translate("experience.partialShort") : null };
+      // a past day is complete: its total counts observed intervals only, but "partial day" would misread as unfinished
+      time: new Date(last.day + "T12:00:00").toLocaleDateString(lang, { weekday: "short", day: "numeric", month: "short" }) };
   }
   if (key === "sleep") {
     const night = [...(o.sleep ?? [])].reverse().find(n => n.minutes != null);

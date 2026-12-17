@@ -246,6 +246,20 @@ export function nasemCategoryFromLabel(label: string | null | undefined): NasemA
   return NASEM_ACTIVITY_CATEGORIES.includes(label as NasemActivityCategory) ? (label as NasemActivityCategory) : null;
 }
 
+/** REC13D-AM: the user's own, optional regional food preference. It only adds familiarity to verified regional dishes
+ * and never overrides nutrition, safety, allergies, restrictions or stated food preferences. It is never inferred from
+ * the app language, nationality or location. "NoPreference" is an explicit answer; null means not answered. */
+export type RegionalFoodPreference =
+  "NoPreference" | "Palestinian" | "Levantine" | "Jordanian" | "Lebanese" | "Syrian" | "MiddleEastern";
+export const REGIONAL_FOOD_PREFERENCES: RegionalFoodPreference[] =
+  ["NoPreference", "Palestinian", "Levantine", "Jordanian", "Lebanese", "Syrian", "MiddleEastern"];
+const REGIONAL_FOOD_PREFERENCE_CODES: Record<RegionalFoodPreference, number> =
+  { NoPreference: 1, Palestinian: 2, Levantine: 3, Jordanian: 4, Lebanese: 5, Syrian: 6, MiddleEastern: 7 };
+/** The stored preference as the Backend returns it (enum name), or null when the question was not answered. */
+export function regionalPreferenceFromLabel(label: string | null | undefined): RegionalFoodPreference | null {
+  return REGIONAL_FOOD_PREFERENCES.includes(label as RegionalFoodPreference) ? (label as RegionalFoodPreference) : null;
+}
+
 const ACTIVITY_LEVEL_CODES: Record<ActivityLevel, number> = {
   Sedentary: 1,
   Light: 2,
@@ -271,16 +285,19 @@ export type BodyInfoRequest = {
   stressLevel: StressLevel;
   /** REC13C: optional; when absent the stored answer is kept. */
   nasemActivityCategory?: NasemActivityCategory | null;
+  /** REC13D-AM: optional; when absent the stored answer is kept ("NoPreference" clears it). */
+  regionalFoodPreference?: RegionalFoodPreference | null;
 };
 
 function buildUserHealthProfileBody(payload: BodyInfoRequest) {
-  const { isSmoker, activityLevel, stressLevel, nasemActivityCategory, ...rest } = payload;
+  const { isSmoker, activityLevel, stressLevel, nasemActivityCategory, regionalFoodPreference, ...rest } = payload;
   return {
     ...rest,
     IsSmoker: isSmoker,
     activityLevel: ACTIVITY_LEVEL_CODES[activityLevel],
     stressLevel: STRESS_LEVEL_CODES[stressLevel],
     ...(nasemActivityCategory ? { nasemActivityCategory: NASEM_ACTIVITY_CODES[nasemActivityCategory] } : {}),
+    ...(regionalFoodPreference ? { regionalFoodPreference: REGIONAL_FOOD_PREFERENCE_CODES[regionalFoodPreference] } : {}),
   };
 }
 
@@ -303,6 +320,8 @@ export type UserHealthProfileRecord = {
   waterIntakeLitersPerDay: number;
   /** REC13C: enum name ("Inactive" ... "VeryActive") or null when not answered. */
   nasemActivityCategory?: string | null;
+  /** REC13D-AM: enum name ("NoPreference", "Palestinian", ...) or null when not answered. */
+  regionalFoodPreference?: string | null;
 };
 
 export async function getUserHealthProfile(): Promise<UserHealthProfileRecord | null> {
@@ -353,6 +372,19 @@ export async function saveNasemActivityCategory(category: NasemActivityCategory)
   return updateUserHealthProfile(p.id, { heightCm: p.heightCm, weightKg: p.weightKg, waistCircumferenceCm: p.waistCircumferenceCm,
     activityLevel, sleepHours: p.sleepHours, waterIntakeLitersPerDay: p.waterIntakeLitersPerDay, isSmoker: p.isSmoker, stressLevel,
     nasemActivityCategory: category });
+}
+
+/** REC13D-AM: saves only the regional food preference (the other profile fields are sent back unchanged). Saving
+ * changes the context fingerprint in the Backend, so recommendations and the plan are regenerated on the next request. */
+export async function saveRegionalFoodPreference(preference: RegionalFoodPreference): Promise<unknown> {
+  const p = await getUserHealthProfile();
+  if (!p) throw new Error("no health profile");
+  const activityLevel = activityLevelFromLabel(p.activityLevel);
+  const stressLevel = stressLevelFromLabel(p.stressLevel);
+  if (!activityLevel || !stressLevel) throw new Error("incomplete health profile");
+  return updateUserHealthProfile(p.id, { heightCm: p.heightCm, weightKg: p.weightKg, waistCircumferenceCm: p.waistCircumferenceCm,
+    activityLevel, sleepHours: p.sleepHours, waterIntakeLitersPerDay: p.waterIntakeLitersPerDay, isSmoker: p.isSmoker, stressLevel,
+    regionalFoodPreference: preference });
 }
 
 export type DiseaseType = "type_2_diabetes" | "hypertension" | "hypercholesterolemia" | "insulin_resistance";
@@ -414,7 +446,9 @@ export function onboardingBody(payload: BodyInfoRequest, diseaseIds: number[]) {
   return { body: { heightCm: payload.heightCm, weightKg: payload.weightKg, waistCircumferenceCm: payload.waistCircumferenceCm },
     lifestyle: { isSmoker: payload.isSmoker, sleepHours: payload.sleepHours, waterIntakeLitersPerDay: payload.waterIntakeLitersPerDay,
       stressLevel: STRESS_LEVEL_CODES[payload.stressLevel], activityLevel: ACTIVITY_LEVEL_CODES[payload.activityLevel],
-      ...(payload.nasemActivityCategory ? { nasemActivityCategory: NASEM_ACTIVITY_CODES[payload.nasemActivityCategory] } : {}) },
+      ...(payload.nasemActivityCategory ? { nasemActivityCategory: NASEM_ACTIVITY_CODES[payload.nasemActivityCategory] } : {}),
+      ...(payload.regionalFoodPreference
+        ? { regionalFoodPreference: REGIONAL_FOOD_PREFERENCE_CODES[payload.regionalFoodPreference] } : {}) },
     diseases: { diseaseIds } };
 }
 export async function completeOnboarding(payload: BodyInfoRequest, conditions: DiseaseType[] = []): Promise<LoginResponse> {

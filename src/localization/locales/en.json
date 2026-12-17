@@ -1673,5 +1673,19 @@
       "title": "Very active",
       "description": "Everyday living plus vigorous physical effort at work or in your free time, such as heavy manual work or intense sport."
     }
+  },
+  "regionalPreference": {
+    "question": "Do you have a regional food preference? (optional)",
+    "help": "If you choose a region, familiar regional dishes from our reviewed list get a small boost when they are just as healthy for you as other options. It never overrides your health needs, allergies, restrictions or food choices.",
+    "note": "We do not guess this from your language or location, and we cannot confirm that a food is available where you live.",
+    "label": "Regional food preference",
+    "notAnswered": "Not answered",
+    "noPreference": "No preference",
+    "palestinian": "Palestinian",
+    "levantine": "Levantine",
+    "jordanian": "Jordanian",
+    "lebanese": "Lebanese",
+    "syrian": "Syrian",
+    "middleEastern": "Middle Eastern"
   }
 }

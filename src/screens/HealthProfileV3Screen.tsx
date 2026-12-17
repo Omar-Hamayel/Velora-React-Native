@@ -17,8 +17,10 @@ import { parseMeasurement } from "../v3/display";
 import { labDateIso } from "../v3/timing";
 import { testingCopy } from "../localization/rec12f";
 import { measurementDateLabel, presentationLabel } from "../localization/presentation";
-import { getUserHealthProfile, nasemCategoryFromLabel, saveNasemActivityCategory, type NasemActivityCategory } from "../api/authApi";
+import { getUserHealthProfile, nasemCategoryFromLabel, regionalPreferenceFromLabel, saveNasemActivityCategory,
+  saveRegionalFoodPreference, type NasemActivityCategory, type RegionalFoodPreference } from "../api/authApi";
 import NasemActivityPicker from "../components/NasemActivityPicker";
+import RegionalPreferencePicker from "../components/RegionalPreferencePicker";
 
 /** REC13B (D1): the field a plan asked for (``field``) and the card that holds it (``section``). */
 export type ProfileFocus = { field: string; section: string };
@@ -65,6 +67,8 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
   const [changed, setChanged] = useState(false);
   // REC13C (signed Q17): the explicit NASEM physical activity category (stored on the health profile)
   const [nasem, setNasem] = useState<NasemActivityCategory | null>(null);
+  // REC13D-AM: optional regional food preference (stored on the health profile; familiarity only)
+  const [regional, setRegional] = useState<RegionalFoodPreference | null>(null);
   const [showEffects, setShowEffects] = useState(false);
 
   const load = async () => {
@@ -75,6 +79,7 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
       setMinutes(d.available_minutes_per_day ? String(d.available_minutes_per_day) : "");
       const hp = await getUserHealthProfile().catch(() => null);
       setNasem(nasemCategoryFromLabel(hp?.nasemActivityCategory));
+      setRegional(regionalPreferenceFromLabel(hp?.regionalFoodPreference));
     } catch (e) { setError((e as Error).message); }
   };
   useEffect(() => { void load(); }, []);
@@ -180,6 +185,12 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
               const ok = await act(() => saveNasemActivityCategory(c));
               // the plan asked for this answer: once it is saved, go back to the plan, which is rebuilt automatically
               if (ok && focus?.field === "nasem_activity_category" && onOpenRecommendations) onOpenRecommendations();
+            })()} />
+          <RegionalPreferencePicker testID="profile-v3-regional-preference" value={regional}
+            onChange={(r) => void (async () => {
+              setRegional(r);
+              // saving changes the context fingerprint, so recommendations and the plan are rebuilt on the next request
+              await act(() => saveRegionalFoodPreference(r));
             })()} />
           <Text style={s.label}>{translate("v3.measurement.daily_steps")}</Text>
           <TextInput style={s.input} keyboardType="number-pad" value={steps} onChangeText={setSteps} />

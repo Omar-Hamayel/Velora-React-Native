@@ -18,13 +18,16 @@ import {
   getCurrentUser,
   getUserHealthProfile,
   nasemCategoryFromLabel,
+  regionalPreferenceFromLabel,
   stressLevelFromLabel,
   updateUserHealthProfile,
   type ActivityLevel,
   type NasemActivityCategory,
+  type RegionalFoodPreference,
   type UserHealthProfileRecord,
 } from "../api/authApi";
 import NasemActivityPicker, { nasemCategoryTitle } from "../components/NasemActivityPicker";
+import RegionalPreferencePicker, { regionalPreferenceTitle } from "../components/RegionalPreferencePicker";
 
 const MAX_CONTENT_WIDTH = 430;
 
@@ -151,6 +154,7 @@ export default function ProfileScreen({
   const [editWeight, setEditWeight] = useState("");
   const [editActivityLevel, setEditActivityLevel] = useState<ActivityLevel | null>(null);
   const [editNasem, setEditNasem] = useState<NasemActivityCategory | null>(null);
+  const [editRegional, setEditRegional] = useState<RegionalFoodPreference | null>(null);
   const [editWaterIntake, setEditWaterIntake] = useState("");
 
   const startEditing = () => {
@@ -159,6 +163,7 @@ export default function ProfileScreen({
     setEditWeight(String(healthProfile.weightKg));
     setEditActivityLevel(activityLevelFromLabel(healthProfile.activityLevel));
     setEditNasem(nasemCategoryFromLabel(healthProfile.nasemActivityCategory));
+    setEditRegional(regionalPreferenceFromLabel(healthProfile.regionalFoodPreference));
     setEditWaterIntake(String(healthProfile.waterIntakeLitersPerDay));
     setErrorMessage(null);
     setIsEditing(true);
@@ -195,6 +200,7 @@ export default function ProfileScreen({
         isSmoker: healthProfile.isSmoker,
         stressLevel,
         nasemActivityCategory: editNasem,
+        regionalFoodPreference: editRegional,
       });
       const refreshed = await getUserHealthProfile();
       setHealthProfile(refreshed);
@@ -264,6 +270,13 @@ export default function ProfileScreen({
           label: "nasemActivity.label",
           value: (() => { const c = nasemCategoryFromLabel(healthProfile.nasemActivityCategory);
             return c ? nasemCategoryTitle(c) : translate("nasemActivity.notAnswered"); })(),
+        },
+        {
+          // REC13D-AM: the user's own regional food preference (familiarity only)
+          icon: "restaurant-outline",
+          label: "regionalPreference.label",
+          value: (() => { const r = regionalPreferenceFromLabel(healthProfile.regionalFoodPreference);
+            return r ? regionalPreferenceTitle(r) : translate("regionalPreference.notAnswered"); })(),
         },
         {
           icon: "water-outline",
@@ -383,6 +396,8 @@ export default function ProfileScreen({
                   </View>
 
                   <NasemActivityPicker testID="profile-nasem-activity" value={editNasem} onChange={setEditNasem} />
+
+                  <RegionalPreferencePicker testID="profile-regional-preference" value={editRegional} onChange={setEditRegional} />
 
                   <Text style={styles.editLabel}>{translate("screens.Profile.waterGoalLDay")}</Text>
                   <TextInput

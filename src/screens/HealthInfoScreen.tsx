@@ -10,16 +10,18 @@ import AnimatedLogo from "../components/AnimatedLogo";
 import ErrorBanner from "../components/ErrorBanner";
 import LoadingVideoOverlay from "../components/LoadingVideoOverlay";
 import NasemActivityPicker from "../components/NasemActivityPicker";
+import RegionalPreferencePicker from "../components/RegionalPreferencePicker";
 import type { ScreenPoint } from "./OnboardingScreen";
 import {
   ApiError,
   completeOnboarding,
   submitBodyInfo,
-  getUserHealthProfile, getDiseaseCatalog, activityLevelFromLabel, stressLevelFromLabel, nasemCategoryFromLabel,
+  getUserHealthProfile, getDiseaseCatalog, activityLevelFromLabel, stressLevelFromLabel, nasemCategoryFromLabel, regionalPreferenceFromLabel,
   submitDiseases,
   submitFamilyHistory,
   type ActivityLevel,
   type NasemActivityCategory,
+  type RegionalFoodPreference,
   type DiseaseType,
   type FamilyRelation,
   type StressLevel,
@@ -115,6 +117,8 @@ export default function HealthInfoScreen({
   // REC13C (signed Q17): the explicit NASEM physical activity category, a separate question from the activity level
   const [nasemCategory, setNasemCategory] = useState<NasemActivityCategory | null>(null);
   const [nasemTouched, setNasemTouched] = useState(false);
+  // REC13D-AM: optional regional food preference (familiarity only; never inferred from language or location)
+  const [regionalPreference, setRegionalPreference] = useState<RegionalFoodPreference | null>(null);
   const [sleepHours, setSleepHours] = useState("");
   const [stressLevel, setStressLevel] = useState<StressLevel | null>(null);
   const [stressTouched, setStressTouched] = useState(false);
@@ -143,6 +147,7 @@ export default function HealthInfoScreen({
       setHeight(String(p.heightCm)); setWeight(String(p.weightKg)); setWaist(String(p.waistCircumferenceCm));
       setActivityLevel(activityLevelFromLabel(p.activityLevel)); setStressLevel(stressLevelFromLabel(p.stressLevel));
       setNasemCategory(nasemCategoryFromLabel(p.nasemActivityCategory));
+      setRegionalPreference(regionalPreferenceFromLabel(p.regionalFoodPreference));
       setSleepHours(String(p.sleepHours)); setWaterIntake(String(p.waterIntakeLitersPerDay)); setIsSmoker(p.isSmoker);
     }).catch(handleApiError);
   }, []);
@@ -267,6 +272,7 @@ export default function HealthInfoScreen({
         isSmoker,
         stressLevel,
         nasemActivityCategory: nasemCategory,
+        regionalFoodPreference: regionalPreference,
       });
       goToStep(3);
     } catch (err) {
@@ -296,7 +302,7 @@ export default function HealthInfoScreen({
       await completeOnboarding({
         heightCm: medicalNumber(height), weightKg: medicalNumber(weight), waistCircumferenceCm: medicalNumber(waist),
         activityLevel, sleepHours: medicalNumber(sleepHours), waterIntakeLitersPerDay: medicalNumber(waterIntake), isSmoker, stressLevel,
-        nasemActivityCategory: nasemCategory,
+        nasemActivityCategory: nasemCategory, regionalFoodPreference: regionalPreference,
       }, noDiseases ? [] : Array.from(selectedDiseases));
       if (!noFamilyHistory) {
         const entries = Array.from(familyEntries).map((key) => {
@@ -550,6 +556,12 @@ export default function HealthInfoScreen({
                   {touched.waterIntake && !waterValid && (
                     <Text style={styles.errorText}>{translate("validation.range", {min: WATER_MIN, max: WATER_MAX, unit: "L"})}</Text>
                   )}
+
+                  <RegionalPreferencePicker
+                    testID="onboarding-regional-preference"
+                    value={regionalPreference}
+                    onChange={setRegionalPreference}
+                  />
 
                   <View style={styles.buttonRow}>
                     <TouchableOpacity

@@ -14,6 +14,7 @@ import { useMeasurementsChanged } from "../wearables/useMeasurementsChanged";
 import { CATEGORIES, getPlanV3, getRecommendationsV3, sendRecommendationFeedback, type Category, type FeedbackAction,
   type PlanResponse, type RecommendationsResponse } from "../api/v3Api";
 import { itemName, reasons, type Lang } from "../v3/display";
+import { userFacingText } from "../localization/technicalText";
 import { categoryView, homePicks, todayMessages, updatedLine } from "../v3/experience";
 import { planStatusKind, todayRows } from "../v3/plan";
 import { CATEGORY_COLOR, CATEGORY_ICON } from "../v3/RecommendationCard";
@@ -125,7 +126,7 @@ export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (ta
                     <Ionicons name={CATEGORY_ICON[item.category]} size={17} color={fg} />
                   </View>
                   <View style={{ flex: 1, gap: 1 }}>
-                    <Text style={s.h3} numberOfLines={1}>{itemName(item, lang)}</Text>
+                    <Text style={s.h3} numberOfLines={lang === "ar" ? 2 : 1}>{userFacingText(itemName(item, lang))}</Text>
                     {!!why && <Text style={s.caption} numberOfLines={1}>{why}</Text>}
                   </View>
                 </TouchableOpacity>

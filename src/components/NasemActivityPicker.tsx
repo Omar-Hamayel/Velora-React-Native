@@ -41,7 +41,8 @@ export default function NasemActivityPicker({ value, onChange, showError, testID
             key={c}
             testID={`nasem-activity-${KEY[c]}`}
             accessibilityRole="radio"
-            accessibilityState={{ selected }}
+            accessibilityState={{ checked: selected }}
+            aria-checked={selected}
             activeOpacity={0.8}
             style={[styles.option, selected && styles.optionSelected]}
             onPress={() => onChange(c)}

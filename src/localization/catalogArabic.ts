@@ -58,12 +58,16 @@ const phrases: Record<string, string> = {
   "vigorous: perceived exertion 14-16 (no higher than 16) (Borg 6-20), 5-6 (CR-10); you can say only a few words": "شدة شديدة: إحساس بالجهد 14–16 (دون تجاوز 16) على مقياس بورغ (6–20)، أو 5–6 على مقياس الجهد (0–10)؛ لا تستطيع قول أكثر من كلمات قليلة"
 };
 import sharedPhrases from "./locales/catalog.ar.json";
+import catalog from "./locales/rec13f.catalog.ar.json";
+const encodingRepairs = Object.entries(catalog.arabic_encoding_repairs ?? {}).sort((a,b)=>b[0].length-a[0].length);
 const ordered = Object.entries({ ...phrases, ...sharedPhrases }).sort((a, b) => b[0].length - a[0].length);
 const equipment: Record<string, string> = { "garden tools": "أدوات البستنة", "mat": "حصيرة تمرين", "chair": "كرسي",
   "resistance band": "شريط مقاومة", "resistance bands": "أشرطة مقاومة", "dumbbells": "أثقال يدوية",
   "bicycle": "دراجة", "stationary bike": "دراجة ثابتة", "pool": "مسبح", "stairs": "درج" };
 export function arabicDisplayText(text: string): string {
   let out = text;
+  for (const [broken, correct] of encodingRepairs)
+    out = out.replaceAll(broken, correct);
   for (const [source, translated] of ordered) out = /^[A-Za-z]+$/.test(source)
     ? out.replace(new RegExp(`\\b${source}\\b`, 'g'), translated) : out.replaceAll(source, translated);
   out = out.replace(/\b(garden tools|mat|chair|resistance bands?|dumbbells|stationary bike|bicycle|pool|stairs)\b/g,

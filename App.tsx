@@ -333,7 +333,9 @@ function AppContent() {
           />
         )}
         {screen === "myHealth" && (
-          <MyHealthScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />
+          <MyHealthScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })}
+            onOpenActivityQuestion={() => { setProfileFocus({ field: "nasem_activity_category", section: "activity" });
+              transitionTo("healthProfileV3")({ x: contentLeft + 30, y: 60 }); }} />
         )}
         {screen === "recommendationsV3" && RECOMMENDATIONS_V3_ENABLED && (
           <RecommendationsV3Screen key={`${recommendationsTab ?? "all"}-${planRefresh}`} initialTab={recommendationsTab}

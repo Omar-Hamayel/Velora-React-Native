@@ -6,13 +6,15 @@ import type { EducationItem, PlanResponse } from "../api/v3Api";
 import { translate } from "../localization/core";
 import { presentationLabel } from "../localization/presentation";
 import { arabicDisplayText } from "../localization/catalogArabic";
+import { rec13fCatalogText, rec13fHasCatalogLabel } from "../localization/rec13fCatalog";
 import { userFacingText } from "../localization/technicalText";
 
 export type Lang = "en" | "ar";
 type AnyObj = Record<string, any>;
 
 const pick = (o: AnyObj | null | undefined, lang: Lang, base: string): string => {
-  const text = String((lang === "ar" ? o?.[`${base}_ar`] : null) || o?.[`${base}_en`] || o?.[base] || "");
+  const english = o?.[`${base}_en`] || o?.[base] || "";
+  const text = String(lang === "ar" ? rec13fCatalogText(english, o?.[`${base}_ar`] || undefined, lang) ?? "" : english);
   return userFacingText(lang === "ar" ? arabicDisplayText(text) : text);
 };
 
@@ -135,10 +137,15 @@ export function nutrientRows(n: AnyObj | null | undefined): { key: string; value
 }
 
 export type MealRow = { id: string; slot: string; name: string; ingredients: string[]; nutrients: AnyObj | null };
+function mealName(meal: AnyObj, lang: Lang): string {
+  const ingredients = meal.ingredients;
+  return lang === 'ar' && Array.isArray(ingredients) && ingredients.length > 0 && ingredients.every(i => rec13fHasCatalogLabel(i.name_en))
+    ? ingredients.map(i => rec13fCatalogText(i.name_en, i.name_ar, lang)).join(' + ') : pick(meal, lang, 'name');
+}
 export function mealRows(plan: AnyObj | null | undefined, lang: Lang, index = 0): MealRow[] {
   const day = plan?.food?.plans?.[index];
   return (day?.meals ?? []).map((m: AnyObj) => ({
-    id: String(m.meal_id), slot: presentationLabel("slot", String(m.meal_type ?? ""), lang), name: pick(m, lang, "name"),
+    id: String(m.meal_id), slot: presentationLabel("slot", String(m.meal_type ?? ""), lang), name: mealName(m, lang),
     ingredients: (m.ingredients ?? []).map((i: AnyObj) =>
       `${pick(i, lang, "name")} · ${i.grams} ${presentationLabel("unit", "g", lang)}${i.portion ? ` (${lang === "ar" ? arabicDisplayText(i.portion_ar || i.portion) : i.portion})` : ""}`),
     nutrients: m.nutrients ?? null }));
@@ -190,10 +197,11 @@ export function wellnessRows(plan: AnyObj | null | undefined, lang: Lang): { day
 }
 
 export function todayRows(plan: AnyObj | null | undefined, lang: Lang): { slot: string; kind: string; title: string }[] {
+  const meals = new Map<string, string>((plan?.food?.plans ?? []).flatMap((d: AnyObj) => (d.meals ?? []).map((m: AnyObj) => [m.meal_id, mealName(m, lang)])));
   return (plan?.integrated?.daily_plan?.timeline ?? []).filter((t:AnyObj)=>t.kind!=='exercise'||
     (!['postponed_today','withheld','withheld_today'].includes(String(t.status))&&plan?.release?.safety?.exercise_today?.allowed!==false))
     .map((t: AnyObj) => ({ slot: presentationLabel("slot", String(t.slot ?? ""), lang), kind: String(t.kind ?? ""),
-    title: pick(t, lang, "title") }));
+    title: lang === 'ar' && t.kind === 'meal' && meals.has(t.item_id) ? meals.get(t.item_id)! : pick(t, lang, "title") }));
 }
 
 /** The verified wording is English; Arabic users get the Arabic translation (marked pending clinical-language review)

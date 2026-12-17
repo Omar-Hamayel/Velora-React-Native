@@ -7,6 +7,7 @@ import React, { useEffect, useState } from "react";
 import { TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Text } from "../components/LocalizedText";
+import { userFacingText } from "../localization/technicalText";
 import { translate } from "../localization/core";
 import type { Category, FeedbackAction, RecommendationItem } from "../api/v3Api";
 import { itemDescription, itemName, precautions, reasons, stopCriteria, type Lang } from "./display";
@@ -34,8 +35,8 @@ export default function RecommendationCard({ item, lang, previous, onFeedback, r
   const steps = instructions(item, lang);
   const values = relevantMeasurements(item, lang);
   const conditions = conditionLabels(item);
-  const description = itemDescription(item, lang);
-  const name = itemName(item, lang);
+  const description = userFacingText(itemDescription(item, lang));
+  const name = userFacingText(itemName(item, lang));
   const [bg, fg] = CATEGORY_COLOR[item.category];
   const send = async (a: FeedbackAction, r?: number) => {
     if (!onFeedback || readOnly) return;

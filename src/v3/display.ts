@@ -3,22 +3,24 @@
 import type { Bilingual, CategoryResult, RecommendationItem, Restriction } from "../api/v3Api";
 import { presentationText, presentationLabel } from "../localization/presentation";
 import { arabicDisplayText } from "../localization/catalogArabic";
+import { rec13fCatalogText } from "../localization/rec13fCatalog";
 import { userFacingText } from "../localization/technicalText";
 
 export type Lang = "en" | "ar";
 
 export function pick(text: Bilingual | undefined | null, lang: Lang): string {
   if (!text) return "";
-  const value = (lang === "ar" ? text.ar || text.en : text.en || text.ar) ?? "";
+  const value = (lang === "ar" ? rec13fCatalogText(text.en || undefined, text.ar || undefined, lang) : text.en || text.ar) ?? "";
   return userFacingText(lang === "ar" ? arabicDisplayText(value) : value);
 }
 
 export function itemName(item: RecommendationItem, lang: Lang): string {
-  return lang === "ar" ? arabicDisplayText(item.name_ar || item.name_en) : item.name_en;
+  return lang === "ar" ? arabicDisplayText(rec13fCatalogText(item.name_en, item.name_ar, lang) ?? "") : item.name_en;
 }
 
 export function itemDescription(item: RecommendationItem, lang: Lang): string {
-  const text = (lang === "ar" ? item.description_ar || item.description_en : item.description_en || item.description_ar) ?? "";
+  const text = (lang === "ar" ? rec13fCatalogText(item.description_en || undefined, item.description_ar || undefined, lang)
+    : item.description_en || item.description_ar) ?? "";
   return lang === "ar" ? arabicDisplayText(text) : text;
 }
 

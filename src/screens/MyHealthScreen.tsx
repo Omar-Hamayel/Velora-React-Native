@@ -30,7 +30,7 @@ const GRID: MetricKey[][] = [["steps", "activity"], ["distance", "walking"], ["e
   ["sleep", "weight"], ["bloodPressure", "glucose"], ["oxygen"]];
 const ACTIVITY_WINDOW = "the last 7 complete days are not yet fully covered by consent and a later sync";
 
-export default function MyHealthScreen({ onBack }: { onBack: () => void }) {
+export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onBack: () => void; onOpenActivityQuestion?: () => void }) {
   const { i18n } = useTranslation();
   const locale = i18n.language === "ar" ? "ar" : "en";
   const bottom = useBottomInset();
@@ -133,6 +133,13 @@ export default function MyHealthScreen({ onBack }: { onBack: () => void }) {
           {!expoGo && providerName && connected && !view.action && !busy &&
             <Button kind="ghost" label={t("syncNow")} icon="sync-outline" onPress={() => run(() => healthSync().syncNow())} />}
         </Card>
+
+        {onOpenActivityQuestion && <Card>
+          <Text style={s.h3}>{translate("nasemActivity.label")}</Text>
+          <Text style={s.text}>{translate("nasemActivity.question")}</Text>
+          <Button kind="ghost" testID="my-health-nasem-question" label={translate("v3.plan.answerActivity")}
+            icon="walk-outline" onPress={onOpenActivityQuestion} />
+        </Card>}
 
         {/* Measurements */}
         <SectionHeader title={translate("experience.health.latest")} />

@@ -3,6 +3,7 @@ import en from "./locales/rec12e.en.json";
 import ar from "./locales/rec12e.ar.json";
 import { i18n, type Language } from "./core";
 import { arabicDisplayText } from "./catalogArabic";
+import { rec13fHasCatalogLabel } from "./rec13fCatalog";
 import { userFacingText } from "./technicalText";
 
 export const presentationResources = { en, ar };
@@ -58,7 +59,7 @@ export function hasEnglishFallback(item: {
   contraindications?: { restrictions?: { text_en?: string; text_ar?: string }[] }[] | null;
   exercise_safety?: { stop_criteria?: { criteria?: { en?: string | null; ar?: string | null }[] } | null } | null;
 }): boolean {
-  const missing = (en?: string | null, ar?: string | null) => !!(en && !ar && /[A-Za-z]/.test(arabicDisplayText(en)));
+  const missing = (en?: string | null, ar?: string | null) => !!(en && !ar && !rec13fHasCatalogLabel(en) && /[A-Za-z]/.test(arabicDisplayText(en)));
   return !!(missing(item.name_en, item.name_ar) || missing(item.description_en, item.description_ar) ||
     [...item.personal_reasons ?? [], ...item.measurement_explanations ?? [], ...item.rule_explanations ?? [],
       ...item.status_note ?? [], ...item.exercise_safety?.stop_criteria?.criteria ?? []].some(x => missing(x.en, x.ar)) ||
@@ -74,7 +75,7 @@ export function planStatusText(status: string | null | undefined, reason: string
 
 /** Inspect only content fields that plan rows display, not internal metadata or withheld content. */
 export function planHasEnglishFallback(plan: Record<string, any>): boolean {
-  const missing = (x: Record<string, any>, field: string) => !!(x[`${field}_en`] && !x[`${field}_ar`] && /[A-Za-z]/.test(arabicDisplayText(x[`${field}_en`])));
+  const missing = (x: Record<string, any>, field: string) => !!(x[`${field}_en`] && !x[`${field}_ar`] && !rec13fHasCatalogLabel(x[`${field}_en`]) && /[A-Za-z]/.test(arabicDisplayText(x[`${field}_en`])));
   const food = (plan.food?.plans?.[0]?.meals ?? []).some((m: Record<string, any>) => missing(m, "name") ||
       (m.ingredients ?? []).some((x: Record<string, any>) => missing(x, "name") || /[A-Za-z]/.test(arabicDisplayText(x.portion_ar || x.portion || ""))));
   const exercise = (plan.exercise?.plans?.[0]?.week ?? []).some((d: Record<string, any>) =>

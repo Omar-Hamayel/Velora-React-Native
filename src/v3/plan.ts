@@ -79,8 +79,10 @@ export function componentAvailability(plan: AnyObj | null | undefined, c: PlanCo
   const a = r.availability as AnyObj | undefined;
   if (a?.state) {
     if (a.state === "generated") return null;
+    // REC13D-AM-F: the Agent gives its own bilingual reason for a medicine whose food handling awaits review
+    const own = (lang === "ar" ? a.reason_ar : a.reason_en) || a.reason_en;
     return { state: a.state as AvailabilityState, status: String(r.status ?? a.state), missing: (a.missing_information ?? []).map(field),
-             reason, specialists: pendingSpecialists(plan, c) };
+             reason: a.review_pending && own ? String(own) : reason, specialists: pendingSpecialists(plan, c) };
   }
   if (r.released && r.status === "released") return null;
   const status = String(r.status ?? "withheld");

@@ -7,7 +7,7 @@ import { pick, type Lang } from "./display";
 import { measurementName, missingInformationText, presentationLabel } from "../localization/presentation";
 import { arabicDisplayText } from "../localization/catalogArabic";
 
-export type WithheldReason = { type: string; specialist?: string; questions?: string[]; item?: string; reason?: string; rule?: string };
+export type WithheldReason = { type: string; specialist?: string; questions?: string[]; item?: string; reason?: string; reason_ar?: string; medication_class?: string; rule?: string };
 export type CategoryKind = "available" | "withheld" | "safety" | "information" | "empty" | "unavailable";
 export type CategoryView = {
   kind: CategoryKind;
@@ -47,6 +47,11 @@ export function withheldDetails(reasons: WithheldReason[] | null | undefined, la
     } else if (r.type === "rule_not_approved") details.push(translate("experience.reasons.ruleNotApproved"));
     else if (r.type === "reviewer_question") details.push(translate("experience.reasons.reviewQuestion"));
     else if (r.type === "arabic_validation") details.push(translate("experience.reasons.arabicValidation"));
+    // REC13D-AM-F: a recognised medicine whose food interactions await pharmacist review (the Agent's own text)
+    else if (r.type === "medication_food_review_pending") {
+      const text = (lang === "ar" ? r.reason_ar : r.reason) || r.reason;
+      if (text) details.push(String(text));
+    }
   }
   return { details: [...new Set(details)], action };
 }

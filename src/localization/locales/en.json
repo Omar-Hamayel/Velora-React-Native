@@ -1232,6 +1232,17 @@
       "potassium_sparing_diuretic": "Potassium-sparing diuretic",
       "ccb": "Calcium channel blocker",
       "statin": "Statin",
+      "thiazolidinedione": "Thiazolidinedione (pioglitazone)",
+      "alpha_glucosidase_inhibitor": "Alpha-glucosidase inhibitor (acarbose, miglitol)",
+      "renin_inhibitor": "Direct renin inhibitor (aliskiren)",
+      "alpha_blocker": "Alpha blocker (doxazosin)",
+      "central_alpha_agonist": "Centrally acting antihypertensive (clonidine)",
+      "cholesterol_absorption_inhibitor": "Cholesterol absorption inhibitor (ezetimibe)",
+      "fibrate": "Fibrate (fenofibrate, gemfibrozil)",
+      "bile_acid_sequestrant": "Bile acid sequestrant (colesevelam, cholestyramine)",
+      "pcsk9_inhibitor": "PCSK9 inhibitor antibody (evolocumab, alirocumab)",
+      "acl_inhibitor": "ACL inhibitor (bempedoic acid)",
+      "pcsk9_sirna": "PCSK9-directed small interfering RNA (inclisiran)",
       "other": "Other"
     },
     "complication": {

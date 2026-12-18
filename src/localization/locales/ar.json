@@ -1222,6 +1222,17 @@
       "potassium_sparing_diuretic": "مدرّات البول الحافظة للبوتاسيوم",
       "ccb": "حاصرات قنوات الكالسيوم",
       "statin": "الستاتينات",
+      "thiazolidinedione": "ثيازوليدينديون (بيوجليتازون)",
+      "alpha_glucosidase_inhibitor": "مثبط ألفا غلوكوزيداز (أكاربوز، ميغليتول)",
+      "renin_inhibitor": "مثبط الرينين المباشر (أليسكيرين)",
+      "alpha_blocker": "حاصر ألفا (دوكسازوسين)",
+      "central_alpha_agonist": "خافض ضغط مركزي التأثير (كلونيدين)",
+      "cholesterol_absorption_inhibitor": "مثبط امتصاص الكوليسترول (إيزيتيميب)",
+      "fibrate": "فايبرات (فينوفايبرات، جيمفيبروزيل)",
+      "bile_acid_sequestrant": "رابط أحماض الصفراء (كوليسيفيلام، كوليسترامين)",
+      "pcsk9_inhibitor": "جسم مضاد مثبط لـ PCSK9 (إيفولوكوماب، أليروكوماب)",
+      "acl_inhibitor": "مثبط ACL (حمض البيمبيدويك)",
+      "pcsk9_sirna": "حمض نووي ريبي صغير متداخل موجه لـ PCSK9 (إنكليسيران)",
       "other": "أخرى"
     },
     "complication": {

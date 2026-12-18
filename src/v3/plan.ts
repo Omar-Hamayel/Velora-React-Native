@@ -158,6 +158,12 @@ export function foodDay(plan: AnyObj | null | undefined, index = 0) {
            reason: plan?.food?.reason as string | null | undefined };
 }
 
+/** REC13D-AM Part 2: medication-food notes of a daily meal plan (bilingual text from the Agent's knowledge base). */
+export function medicationFoodNotes(plan: AnyObj | null | undefined, lang: Lang, index = 0): string[] {
+  const notes = (plan?.food?.plans?.[index]?.medication_food?.notes ?? []) as AnyObj[];
+  return [...new Set(notes.map(n => String((lang === "ar" ? n?.ar : n?.en) || n?.en || "")).filter(Boolean))];
+}
+
 const PENDING = /not_specified_pending_specialist_review/;
 export const isPending = (v: unknown) => typeof v === "string" && PENDING.test(v);
 

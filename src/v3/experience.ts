@@ -62,7 +62,8 @@ export function categoryView(c: CategoryResult | undefined, lang: Lang = "en"): 
       headline: eligible !== null && eligible > items.length
         ? translate("experience.countOfEligible", { count: items.length, eligible })
         : translate("experience.count", { count: items.length }),
-      details: [] };
+      // REC13D-AM Part 2: medication-food notes for the whole list (what was left out and why, timing advice)
+      details: [...new Set(((c as any).medication_food_notes ?? []).map((n: any) => String((lang === "ar" ? n?.ar : n?.en) || n?.en || "")).filter(Boolean))] as string[] };
   }
   if (c.status === "withheld") {
     const w = withheldDetails(c.withheld_because as WithheldReason[] | null | undefined, lang);

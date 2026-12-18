@@ -9,7 +9,7 @@ import { translate } from "../localization/core";
 import type { PlanResponse } from "../api/v3Api";
 import { nutrientLine } from "./display";
 import { planHasEnglishFallback, planStatusText, presentationText } from "../localization/presentation";
-import { componentAvailability, energyActivityUnknown, exerciseWeek, foodDay, habitRows, mealRows, nutrientRows,
+import { componentAvailability, energyActivityUnknown, exerciseWeek, foodDay, medicationFoodNotes, habitRows, mealRows, nutrientRows,
   planStatusKind, safetyMessages, stopCriteria, todayRows, todaySafety, wellnessRows, withheldComponent, type Lang,
   type MissingField, type PlanComponent } from "./plan";
 import { Button, Card, COLORS, s } from "./ui";
@@ -57,6 +57,7 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
       </Card>);
   const plan = data.plan!;
   const day = foodDay(plan);
+  const medNotes = medicationFoodNotes(plan, lang);
   const ex = exerciseWeek(plan, lang);
   const changed = data.changed_components ?? [];
   const production = kind === "production";
@@ -78,6 +79,10 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
         {today.messages.map((m, i) => <Text key={i} style={s.text}>• {m}</Text>)}
         {today.allowed && today.before.length > 0 && <Text style={s.label}>{translate("v3.plan.beforeStarting")}</Text>}
         {today.allowed && today.before.map((m, i) => <Text key={"b" + i} style={s.text} testID="plan-before-starting">• {m}</Text>)}
+      </Card>}
+      {medNotes.length > 0 && <Card tone="soft">
+        <Text style={s.h2}>{translate("v3.plan.medicationFoodTitle")}</Text>
+        {medNotes.map((m, i) => <Text key={i} style={s.text}>• {m}</Text>)}
       </Card>}
       <Card tone="notice">
         {/* REC13B-W: one plan heading for every account; no pilot, test or review-process banner */}

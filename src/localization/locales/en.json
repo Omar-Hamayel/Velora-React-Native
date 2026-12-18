@@ -952,6 +952,7 @@
       "specialistsPending": "Waiting for: {{list}}",
       "beforeStarting": "Before you start",
       "todaySafetyTitle": "Today's exercise safety",
+      "medicationFoodTitle": "Your medicines and food",
       "stopCriteria": "When to stop",
       "safetyTitle": "Needs a medical review",
       "stopTitle": "When to stop",

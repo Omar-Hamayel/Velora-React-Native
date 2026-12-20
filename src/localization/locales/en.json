@@ -948,6 +948,8 @@
       "notGenerated": "Not generated: {{reason}}",
       "refresh": "Regenerate plan",
       "minutes": "{{n}} min",
+      "dayTotal": "{{n}} min in all with warm-up and cool-down",
+      "belowGoal": "This week stays below the general goal. The reasons are listed under the sessions.",
       "status": "Status: {{status}}",
       "specialistsPending": "Waiting for: {{list}}",
       "beforeStarting": "Before you start",

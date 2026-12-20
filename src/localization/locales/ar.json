@@ -938,6 +938,8 @@
       "notGenerated": "لم تُنشأ: {{reason}}",
       "refresh": "إعادة إنشاء الخطة",
       "minutes": "{{n}} دقيقة",
+      "dayTotal": "المجموع {{n}} دقيقة مع الإحماء والتهدئة",
+      "belowGoal": "هذا الأسبوع أقل من الهدف العام. الأسباب مذكورة أسفل الجلسات.",
       "status": "الحالة: {{status}}",
       "specialistsPending": "بانتظار: {{list}}",
       "beforeStarting": "قبل أن تبدأ",

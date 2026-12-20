@@ -126,11 +126,13 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
       <Card>
         <Text style={s.h2}>{translate("v3.plan.exercise")}</Text>
         {off("exercise") ? <Withheld plan={plan} c="exercise" lang={lang} onOpenProfile={onOpenProfile} /> : <>
-        {ex.status !== "generated" && <Text style={s.muted}>{planStatusText(ex.status, ex.reason, lang)}</Text>}
+        {ex.status !== "generated" && <Text testID="plan-exercise-status" style={s.muted}>{ex.status === "incomplete" && ex.sessions.length > 0
+          ? translate("v3.plan.belowGoal") : planStatusText(ex.status, ex.reason, lang)}</Text>}
         {ex.sessions.map((x, i) => (
           <Text key={i} style={s.text}>• {x.day}: {x.status==='postponed_today'?`${translate('v3.status.postponedToday')} · `:''}{x.name}
             {x.status!=='postponed_today'&&x.minutes !== null ? ` · ${translate("v3.plan.minutes", { n: x.minutes })}` : ""}
-            {x.status!=='postponed_today'&&x.intensity ? ` · ${x.intensity}` : ""}</Text>))}
+            {x.status!=='postponed_today'&&x.intensity ? ` · ${x.intensity}` : ""}
+            {x.status!=='postponed_today'&&x.dayTotal ? ` · ${translate("v3.plan.dayTotal", { n: x.dayTotal })}` : ""}</Text>))}
         {ex.explanations.map((e, i) => <Text key={i} style={s.muted}>{e}</Text>)}
         {stops.length > 0 && <>
           <Text style={s.label}>{translate("v3.plan.stopTitle")}</Text>

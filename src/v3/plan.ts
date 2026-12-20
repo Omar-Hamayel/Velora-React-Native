@@ -169,17 +169,22 @@ export function medicationFoodNotes(plan: AnyObj | null | undefined, lang: Lang,
 const PENDING = /not_specified_pending_specialist_review/;
 export const isPending = (v: unknown) => typeof v === "string" && PENDING.test(v);
 
-export type SessionRow = { day: string; name: string; type: string; minutes: number | null; intensity: string | null; status?: string };
+export type SessionRow = { day: string; name: string; type: string; minutes: number | null; intensity: string | null; status?: string; dayTotal?: number };
 export function exerciseWeek(plan: AnyObj | null | undefined, lang: Lang): { status: string; reason: string | null;
   sessions: SessionRow[]; explanations: string[] } {
   const ex = plan?.exercise ?? {};
   const p = ex.plans?.[0];
   const sessions: SessionRow[] = [];
-  for (const d of p?.week ?? [])
-    for (const x of d.sessions ?? [])
+  for (const d of p?.week ?? []) {
+    const rows = d.sessions ?? [];
+    // REC13E: the whole time the day takes, with one warm-up and cool-down (shown once, on the last session of the day)
+    const total = typeof d.total_min === "number" && d.total_min > 0 ? d.total_min : null;
+    rows.forEach((x: AnyObj, i: number) =>
       sessions.push({ day: lang === "ar" ? (d.day_ar || presentationLabel("day", d.day, lang)) : d.day, name: pick(x, lang, "name"), type: String(x.type ?? ""), ...(x.status ? {status:String(x.status)} : {}),
         minutes: typeof x.duration_min === "number" ? x.duration_min : null,
-        intensity: typeof x.intensity === "string" && !isPending(x.intensity) ? presentationLabel("intensity", x.intensity, lang) : null });
+        intensity: typeof x.intensity === "string" && !isPending(x.intensity) ? presentationLabel("intensity", x.intensity, lang) : null,
+        ...(total !== null && i === rows.length - 1 ? { dayTotal: total } : {}) }));
+  }
   return { status: String(p?.status ?? ex.status ?? "unknown"), reason: (p?.reason ?? ex.reason ?? null) as string | null, sessions,
            explanations: (p?.explanations ?? []).map((e: AnyObj) => lang === "ar" ? arabicDisplayText(String(e.ar || e.en || "")) : userFacingText(String(e.en || ""))) };
 }

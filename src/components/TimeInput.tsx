@@ -2,6 +2,7 @@
 import React, { useRef, useState } from "react";
 import { Keyboard, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Text } from "./LocalizedText";
+import LocalizedView from "./LocalizedView";
 import PickerField from "./PickerField";
 import PickerSheet from "./PickerSheet";
 import { nativePicker, uses12Hour } from "./nativePicker";
@@ -40,12 +41,12 @@ export default function TimeInput({ label, value, onChange, optional = false, hi
       {draft && (
         <PickerSheet title={label} testID={`${testID}-sheet`} onCancel={() => setDraft(null)} onDone={() => { onChange(timeText(draft)); setDraft(null); }}>
           {Ios ? <Ios mode="time" display="spinner" value={draft} locale={lang} themeVariant="light" onValueChange={(_e, d) => setDraft(d)} />
-            : <View style={{ flexDirection: "row", gap: 12 }}>
+            : <LocalizedView layoutDirection="ltr" style={{ flexDirection: "row", gap: 12 }}>
                 {list(Array.from({ length: 24 }, (_, i) => i), draft.getHours(), h => at(h, draft.getMinutes()), "hour",
                   h => new Intl.DateTimeFormat(lang, { hour: "2-digit", hourCycle: hour12 ? "h12" : "h23" }).format(new Date(2026, 0, 15, h)))}
                 {list([...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), draft.getMinutes()])].sort((a, b) => a - b), draft.getMinutes(),
                   m => at(draft.getHours(), m), "minute", m => new Intl.NumberFormat(lang, { minimumIntegerDigits: 2 }).format(m) || two(m))}
-              </View>}
+              </LocalizedView>}
         </PickerSheet>)}
     </>);
 }

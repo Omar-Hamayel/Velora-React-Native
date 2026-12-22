@@ -163,7 +163,7 @@ describe("choices instead of typing", () => {
     expect(addWords("activity", ["سباحه"], "Football (soccer)، مشي")).toEqual(["سباحه", "football", "walking"]); expect(addWords("activity", ["كرة القدم"], "football")).toEqual(["كرة القدم"]);
     expect(toggleWord(["Swimming pool"], "swimming pool")).toEqual([]);
     for (const lang of ["en", "ar"]) { await i18n.changeLanguage(lang); for (const k of Object.keys(VOCABULARY) as (keyof typeof VOCABULARY)[]) for (const w of VOCABULARY[k]) expect(i18n.exists(`rec18.words.${k}.${w.replace(/[ _]+/g, "_")}`, { fallbackLng: false } as any), `${lang} ${w}`).toBe(true); }
-    expect(wordLabel("activity", "football")).toBe("كرة القدم"); 
+    expect(wordLabel("activity", "football")).toBe("كرة القدم");
     // a word typed earlier is recognised in either language and spelling: its choice is selected, and tapping it removes it
     expect(wordLabel("activity", "سباحه")).toBe(wordLabel("activity", "swimming")); expect(hasWord(["سباحه", "كرة قدم"], "football", "activity")).toBe(true);
     expect(toggleWord(["سباحه", "كرة قدم"], "swimming", "activity")).toEqual(["كرة قدم"]); expect(wordLabel("activity", "chess boxing")).toBe("chess boxing");

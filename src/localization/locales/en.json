@@ -984,7 +984,9 @@
         "medication_list_status": "Whether your medication list is complete",
         "medication_class": "The type of each medicine you take",
         "medical_clearance": "Medical clearance from your doctor before starting an exercise programme",
-        "kidney_labs": "A recent potassium and kidney function (eGFR) result"
+        "kidney_labs": "A recent potassium and kidney function (eGFR) result",
+        "blood_pressure_now": "A blood pressure reading taken now, saved with its time",
+        "measurement_date": "The correct date of a result you saved"
       },
       "wellnessDay": {
         "rest_day": "Rest and recovery day",
@@ -992,7 +994,7 @@
         "evidence_not_verified": "This day's suggestion is not shown yet: its source is still being checked.",
         "no_eligible_focus": "No suitable wellness suggestion was available for this day."
       },
-      "profileFocus": "Fill in this field so we can build your exercise plan.",
+      "option": "Option {{n}}", "profileFocus": "Fill in this field so we can build your exercise plan.",
       "palUnknown": "Your energy estimate covers all four activity categories because the physical activity question has not been answered yet. Answer it for a more precise meal plan.",
       "answerActivity": "Answer the activity question"
     },

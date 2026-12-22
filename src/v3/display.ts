@@ -95,6 +95,7 @@ export function categoryMessageKey(c: CategoryResult | undefined): string | null
     case "information_required": return "v3.status.informationRequired";
     case "medical_review_required": return "v3.status.medicalReview";
     case "withheld_test_only": return "v3.status.withheld";
+    case "withheld_failed_validation": return "rec18.notes.failedCheck";
     // REC-08: today's safety decision and the specialist sign-off gate
     case "emergency": return "v3.status.emergency";
     case "postponed_today": return "v3.status.postponedToday";

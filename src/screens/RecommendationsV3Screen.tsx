@@ -48,8 +48,8 @@ function ActivityList({ entries, lang }: { entries: FeedbackEntry[] | null; lang
     </Card>);
 }
 
-export default function RecommendationsV3Screen({ onBack, onOpenProfile, initialTab, refreshPlan }: { onBack: () => void;
-  onOpenProfile: (focus?: MissingField) => void; initialTab?: RecommendationsTab | null; refreshPlan?: boolean }) {
+export default function RecommendationsV3Screen({ onBack, onOpenProfile, initialTab, updating }: { onBack: () => void;
+  onOpenProfile: (focus?: MissingField, tab?: RecommendationsTab | null) => void; initialTab?: RecommendationsTab | null; updating?: boolean }) {
   const { i18n } = useTranslation();
   const lang: Lang = i18n.language === "ar" ? "ar" : "en";
   const [tab, setTab] = useState<RecommendationsTab | null>(initialTab ?? null);
@@ -83,8 +83,9 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
     catch (e) { setError(e instanceof ApiError && e.status === 404 ? translate("v3.status.unavailable") : (e as Error).message); }
     finally { setLoading(false); }
   }, []);
-  // REC13B (D1): coming back after saving the information a plan asked for rebuilds the plan from the saved record
-  useEffect(() => { if (tab === "plan" && !plan) void loadPlan(!!refreshPlan); }, [tab, plan, loadPlan, refreshPlan]);
+  // REC18: coming back after saving a requested value needs no forced generation: the changed record has a new fingerprint,
+  // so the server computes once and every other reader of the same record gets that result.
+  useEffect(() => { if (tab === "plan" && !plan) void loadPlan(); }, [tab, plan, loadPlan]);
   // REC13B-W: synchronised measurements that changed the recommendation context reload this screen's content.
   useMeasurementsChanged(() => { void load(); if (plan) void loadPlan(); });
 
@@ -118,13 +119,14 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
         {(!!updated || !!sit) && (
           <Text style={s.caption} testID="recommendations-updated">{[updated, data?.cached ? translate("experience.cachedNote") : null, sit]
             .filter(Boolean).join(" · ")}</Text>)}
-        {loading && <ActivityIndicator color={COLORS.teal} />}
+        {loading && <View style={{ gap: 8, paddingVertical: 12 }}><ActivityIndicator color={COLORS.teal} accessibilityLabel={translate("common.loading")} />
+          {(updating || tab === "plan") && <Text testID="recommendations-updating" style={[s.caption, { textAlign: "center" }]}>{translate("rec18.missing.updating")}</Text>}</View>}
         {error && <ErrorBanner message={error} />}
         {tab === "activity" && <ActivityList entries={activity} lang={lang} />}
-        {!loading && tab === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} onOpenProfile={f => onOpenProfile(f)} />}
+        {!loading && tab === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} onOpenProfile={f => onOpenProfile(f, "plan")} />}
         {!loading && isCategory && data && (
           <RecommendationBoard data={data} category={tab as Category} lang={lang} marks={marks} onFeedback={feedback}
-            onOpenProfile={() => onOpenProfile()} />)}
+            onOpenProfile={f => onOpenProfile(f, tab)} />)}
         {!loading && isCategory && data && (data.categories[tab as Category]?.items ?? []).length === 0 &&
           <EducationSection data={education?.categories[tab as Category]} lang={lang} />}
         {!!data && <Text style={s.caption}>{translate("v3.disclaimer")}</Text>}

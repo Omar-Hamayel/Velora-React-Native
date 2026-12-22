@@ -36,6 +36,8 @@ export function defineHealthSyncTask(): void {
       const auth = require("../api/authApi");
       if (!auth.getAuthToken()) await auth.loadPersistedSession();
       if (!auth.getAuthToken()) return BackgroundTaskResult.Success;   // signed out: nothing to do
+      // REC18: a medicine or schedule removed on another phone also stops here without opening the app
+      await require("../reminders/sync").requestReminderSync(99);
       await require("./appHealthSync").healthSync().backgroundSync();
       return BackgroundTaskResult.Success;
     } catch {

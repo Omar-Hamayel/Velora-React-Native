@@ -6,11 +6,12 @@ import { Text } from "./LocalizedText";
 import LocalizedView from "./LocalizedView";
 import ErrorBanner from "./ErrorBanner";
 import DateInput, { ddmmyyyyToIso, isoToDdmmyyyy, isValidOrEmptyDate } from "./DateInput";
-import { translate } from "../localization/core";
+import { i18n, translate } from "../localization/core";
+import { dateLabel } from "../v3/timing";
 import { ApiError, SUPPORTED_CONDITIONS, getDiseaseCatalog, getUserDiseases, addUserDisease,
   updateUserDisease, removeUserDisease, type DiseaseRecord, type DiseaseType, type UserDiseaseRecord } from "../api/authApi";
 
-export default function UserConditions() {
+export default function UserConditions({ onChanged, embedded }: { onChanged?: () => void; embedded?: boolean } = {}) {
   useTranslation();
   const [records, setRecords] = useState<UserDiseaseRecord[]>([]);
   const [catalog, setCatalog] = useState<DiseaseRecord[]>([]);
@@ -47,7 +48,7 @@ export default function UserConditions() {
     try {
       const saved = editing.record ? await updateUserDisease(editing.record, ddmmyyyyToIso(date)) : await addUserDisease(editing.code, ddmmyyyyToIso(date));
       setRecords(current => [...current.filter(record => record.id !== saved.id), saved]);
-      setEditing(null); setNotice(translate("conditionsUi.saved"));
+      setEditing(null); setNotice(translate("conditionsUi.saved")); onChanged?.();
     } catch (failure) {
       setError(failure instanceof ApiError ? failure.message : translate("errors.server"));
       // A response timeout can happen after a successful commit. Read before another explicit retry.
@@ -61,11 +62,11 @@ export default function UserConditions() {
       await removeUserDisease(removing.id);
       setRecords(current => current.filter(record => record.id !== removing.id));
       if (editing?.record?.id === removing.id) setEditing(null);
-      setRemoving(null); setNotice(translate("conditionsUi.removed"));
+      setRemoving(null); setNotice(translate("conditionsUi.removed")); onChanged?.();
     } catch (failure) {setRemoving(null);setError(failure instanceof ApiError ? failure.message : translate("errors.server"));await load();}
     finally {setBusy(false);}
   };
-  return <View testID="user-conditions" style={styles.card}>
+  return <View testID="user-conditions" style={[styles.card, embedded && { padding: 0, marginTop: 10 }]}>
     <View style={styles.heading}><View style={styles.icon}><Ionicons name="heart-outline" size={20} color="#14919B" /></View>
       <View style={{flex:1}}><Text style={styles.title}>{translate("conditionsUi.title")}</Text><Text style={styles.hint}>{translate("conditionsUi.hint")}</Text></View>
       <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("conditionsUi.refresh")} disabled={loading||busy}
@@ -83,7 +84,7 @@ export default function UserConditions() {
           <Ionicons name={record ? "checkmark-circle" : "add-circle-outline"} color={record ? "#14919B" : "#80938F"} size={22} />
           <View style={{flex:1,gap:5}}><Text style={styles.name}>{translate(choice.label)}</Text>
             <Text style={[styles.badge,record&&styles.recordedBadge]}>{translate(record ? (record.isDiagnosed ? "conditionsUi.recorded" : "conditionsUi.unconfirmed") : "conditionsUi.notRecorded")}</Text>
-            {record?.diagnosisDate && <Text style={styles.hint}>{isoToDdmmyyyy(record.diagnosisDate)}</Text>}
+            {record?.diagnosisDate && <Text style={styles.hint}>{dateLabel(isoToDdmmyyyy(record.diagnosisDate), i18n.language)}</Text>}
           </View>
           <View style={styles.actions}>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate(record ? "conditionsUi.editLabel" : "conditionsUi.addLabel",{condition:translate(choice.label)})}
@@ -103,7 +104,7 @@ export default function UserConditions() {
       </View>}
       {editing && <View style={styles.form}><Text style={styles.title}>{translate(editing.record ? "conditionsUi.editLabel" : "conditionsUi.addLabel",{condition:translate(SUPPORTED_CONDITIONS.find(choice=>choice.code===editing.code)!.label)})}</Text>
         {!editing.record && <Text style={styles.hint}>{translate("conditionsUi.diagnosedHint")}</Text>}
-        <DateInput label={translate("conditionsUi.diagnosisDate")} value={date} onChangeText={setDate} invalid={!isValidOrEmptyDate(date)} />
+        <DateInput label={translate("conditionsUi.diagnosisDate")} value={date} onChangeText={setDate} invalid={!isValidOrEmptyDate(date)} optional maximumDate={new Date()} testID="diagnosis-date" />
         <View style={styles.formActions}><TouchableOpacity accessibilityRole="button" onPress={() => setEditing(null)} disabled={busy} style={styles.actionButton}><Text>{translate("common.cancel")}</Text></TouchableOpacity>
           <TouchableOpacity accessibilityRole="button" onPress={save} disabled={busy||!isValidOrEmptyDate(date)} style={[styles.saveButton,(busy||!isValidOrEmptyDate(date))&&styles.disabled]}>
             {busy ? <ActivityIndicator color="white" /> : <Text style={styles.saveText}>{translate("conditionsUi.save")}</Text>}</TouchableOpacity></View>

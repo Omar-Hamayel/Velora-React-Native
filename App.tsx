@@ -2,11 +2,17 @@ import { I18nextProvider, useTranslation } from "react-i18next";
 import { i18n } from "./src/localization/core";
 import LocalizedView from "./src/components/LocalizedView";
 import { initializeLocalization, synchronizeLanguage } from "./src/localization/runtime";
-import { getOnboardingStatus } from "./src/api/authApi";
+import { getCurrentUser, getOnboardingStatus } from "./src/api/authApi";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as SplashScreen from "expo-splash-screen";
+import { decideStart, isFirstLaunch, markIntroSeen, rememberedStatus, rememberStatus, type OnboardingState } from "./src/startup";
+import { leaveScreen, useAndroidBack } from "./src/components/unsaved";
+import { missingTarget, type MissingField } from "./src/v3/plan";
+import type { LabFocus } from "./src/screens/LabResultsScreen";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Dimensions, Easing, PanResponder, StyleSheet, View } from "react-native";
+import { Animated, AppState, Dimensions, Easing, PanResponder, StyleSheet, View } from "react-native";
 import OnboardingScreen, { ScreenPoint } from "./src/screens/OnboardingScreen";
-import SplashVideoScreen from "./src/screens/SplashVideoScreen";
+import IntroScreen from "./src/screens/IntroScreen";
 import WelcomeScreen from "./src/screens/WelcomeScreen";
 import SignUpScreen from "./src/screens/SignUpScreen";
 import HealthInfoScreen from "./src/screens/HealthInfoScreen";
@@ -30,7 +36,6 @@ import { EXERCISE_SAFETY_CHECK_ENABLED, RECOMMENDATIONS_V3_ENABLED } from "./src
 import { loadPersistedSession, mapNextStepToUiStep } from "./src/api/authApi";
 import { ScreenVisibleContext } from "./src/analytics/ScreenVisibility";
 
-const FADE_DURATION = 500;
 const BUBBLE_BASE_SIZE = 36;
 // Sampled directly from assets/images/logo.png so the transition circle
 // matches the logo's actual teal, not the app's generic accent color.
@@ -77,7 +82,6 @@ type Screen =
 // their "previous" isn't a fixed lookup — it's resolved from recordsOrigin
 // inside getPreviousScreen below instead of this table.
 const PREVIOUS_SCREEN: Partial<Record<Screen, Screen>> = {
-  welcome: "onboarding",
   signup: "welcome",
   healthInfo: "welcome",
   profile: "home",
@@ -86,6 +90,9 @@ const PREVIOUS_SCREEN: Partial<Record<Screen, Screen>> = {
   healthProfileV3: "home",
   myHealth: "home",
 };
+
+// REC18: the native splash stays until the first real screen is drawn, so there is no white flash and no artificial wait.
+void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 // REC13B-W: the background health synchronisation task must be defined when the bundle loads.
 defineHealthSyncTask();
@@ -97,9 +104,7 @@ export default function App() { return <SafeAreaProvider><I18nextProvider i18n={
 function AppContent() {
   useTranslation();
   const [initialized, setInitialized] = useState(false);
-  const [splashMounted, setSplashMounted] = useState(true);
-  const splashOpacity = useRef(new Animated.Value(1)).current;
-  const contentOpacity = useRef(new Animated.Value(0)).current;
+  const [introVisible, setIntroVisible] = useState(false);
 
   const [screen, setScreen] = useState<Screen>("onboarding");
   useEffect(()=>{
@@ -111,27 +116,51 @@ function AppContent() {
   // REC-09C: foreground sync of a connected health app while a signed-in screen is shown
   useWearableForegroundSync(!["onboarding", "welcome", "signup"].includes(screen));
 
-  // Restores a previous login (if any) during the splash screen — content
-  // stays invisible (opacity 0) until the splash finishes regardless, so
-  // there's no visible flicker between "onboarding" and "home" here.
+  // REC18: decides the first screen behind the native splash (src/startup.ts). Recommendations are never waited for.
+  const [recheck, setRecheck] = useState(false);
+  const knownStatus = (s: OnboardingState) => rememberStatus(AsyncStorage, getCurrentUser()?.userId, s);
   useEffect(() => {
     void (async () => {
       try {
-        await initializeLocalization();
-        if (await loadPersistedSession()) {
-          const status = await getOnboardingStatus();
-          setOnboardingStartStep(mapNextStepToUiStep(status.nextStep));
-          setScreen(status.requiresProfileCompletion ? "healthInfo" : "home");
-          await synchronizeLanguage().catch(() => undefined);
-        }
-      } catch { /* The existing login UI remains available on expired sessions or offline startup. */ }
+        const firstLaunch = await isFirstLaunch(AsyncStorage);       // before anything writes to the storage
+        const [, signedIn] = await Promise.all([initializeLocalization().catch(() => undefined), loadPersistedSession()]);
+        const start = await decideStart({ firstLaunch, signedIn, remembered: signedIn ? await rememberedStatus(AsyncStorage, getCurrentUser()?.userId) : null,
+          fetchStatus: async () => { const s = await getOnboardingStatus(); void knownStatus(s); return s; } });
+        void markIntroSeen(AsyncStorage);
+        setOnboardingStartStep(mapNextStepToUiStep(start.nextStep));
+        setScreen(start.screen); setIntroVisible(start.intro); setRecheck(start.recheck);
+        if (signedIn && start.screen !== "welcome") void synchronizeLanguage().catch(() => undefined);
+      } catch { setScreen("welcome"); }
       finally { setInitialized(true); }
     })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Opened from the remembered status: confirm it when the server answers, now or when the app returns to the foreground.
+  useEffect(() => {
+    if (!recheck) return;
+    let done = false;
+    const confirm = async () => {
+      const user = getCurrentUser()?.userId;
+      if (done) return;
+      if (!user) { setRecheck(false); return; }
+      try {
+        const s = await getOnboardingStatus();
+        if (done || getCurrentUser()?.userId !== user) return;
+        void knownStatus(s); setRecheck(false);
+        if (s.requiresProfileCompletion && screenRef.current === "home") { setOnboardingStartStep(mapNextStepToUiStep(s.nextStep)); setScreen("healthInfo"); }
+      } catch (e) {
+        if (!done && (e as { status?: number }).status === 401) { setRecheck(false); setScreen("welcome"); }
+      }
+    };
+    void confirm();
+    const sub = AppState.addEventListener("change", st => { if (st === "active") void confirm(); });
+    return () => { done = true; sub.remove(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recheck]);
 
   // Lab Results / Blood Pressure / Medication are reachable from both Home
   // and Profile — this remembers which one to return to.
-  const [recordsOrigin, setRecordsOrigin] = useState<"home" | "profile">("home");
+  const [recordsOrigin, setRecordsOrigin] = useState<"home" | "profile" | "healthProfileV3" | "recommendationsV3">("home");
   const recordsOriginRef = useRef(recordsOrigin);
   recordsOriginRef.current = recordsOrigin;
   // Exercise Safety Check entry (gated by EXERCISE_SAFETY_CHECK_ENABLED; disabled until approval).
@@ -162,21 +191,6 @@ function AppContent() {
   // they left off instead of restarting from Body Info.
   const [onboardingStartStep, setOnboardingStartStep] = useState<1 | 2 | 3>(1);
 
-  const handleSplashFinish = () => {
-    Animated.parallel([
-      Animated.timing(splashOpacity, {
-        toValue: 0,
-        duration: FADE_DURATION,
-        useNativeDriver: true,
-      }),
-      Animated.timing(contentOpacity, {
-        toValue: 1,
-        duration: FADE_DURATION,
-        useNativeDriver: true,
-      }),
-    ]).start(() => setSplashMounted(false));
-  };
-
   const transitionTo = (target: Screen) => (origin: ScreenPoint) => {
     const targetScale = (getRequiredRadius(origin) * 2 * 1.05) / BUBBLE_BASE_SIZE;
 
@@ -205,8 +219,24 @@ function AppContent() {
   const [recommendationsTab, setRecommendationsTab] = useState<RecommendationsTab | null>(null);
   // REC13B (D1): the health-profile field a plan asked for, and whether the plan is rebuilt when the user comes back
   const [profileFocus, setProfileFocus] = useState<ProfileFocus | null>(null);
-  const [planRefresh, setPlanRefresh] = useState(0);
-  const openRecommendations = (tab?: RecommendationsTab) => { setRecommendationsTab(tab ?? null); transitionTo("recommendationsV3")({ x: contentLeft + 30, y: 60 }); };
+  // REC18: a value was just saved for the recommendations, so the screen says that they are being updated
+  const [updating, setUpdating] = useState(0);
+  const openRecommendations = (tab?: RecommendationsTab, saved = false) => { setRecommendationsTab(tab ?? null); setUpdating(n => (saved ? n + 1 : 0));
+    transitionTo("recommendationsV3")({ x: contentLeft + 30, y: 60 }); };
+  // REC18 (D2): a missing value opens the screen that holds it, and saving it returns to the tab that asked
+  const [labFocus, setLabFocus] = useState<LabFocus | null>(null);
+  const [bpRequested, setBpRequested] = useState(false);
+  const openMissing = (m?: MissingField, tab?: RecommendationsTab | null) => {
+    const origin = { x: contentLeft + 30, y: 60 }, target = m ? missingTarget(m) : "profile";
+    if (m) setRecommendationsTab(tab ?? null);
+    if (!m || target === "profile") { setProfileFocus(m ? { field: m.field, section: m.section } : null); transitionTo("healthProfileV3")(origin); return; }
+    setRecordsOrigin("recommendationsV3");
+    if (target === "bp") { setBpRequested(true); transitionTo("bloodPressure")(origin); return; }
+    const kidney = m.section === "kidney_labs" || ["serum_potassium", "egfr", "uacr"].includes(m.field);
+    setLabFocus({ fields: kidney ? ["serum_potassium", "egfr"] : m.field === "ldl" || /chol|hdl|trig/.test(m.field) ? ["ldl"] : ["hbA1c"], invalidDate: target === "date" });
+    transitionTo("labResults")(origin);
+  };
+  const returnToRecommendations = () => { setLabFocus(null); setBpRequested(false); openRecommendations(recommendationsTab ?? undefined, true); };
   const handleGetStarted = transitionTo("welcome");
   const handleSignUp = transitionTo("signup");
   const handleBackToLogin = transitionTo("welcome");
@@ -215,6 +245,7 @@ function AppContent() {
   const handleSignUpNext = transitionTo("welcome");
   // With the Exercise Safety Check disabled (default) this is exactly the previous behaviour: go Home.
   const handleHealthInfoNext = (origin: ScreenPoint) => {
+    void knownStatus({ requiresProfileCompletion: false });
     setAfterOnboardingReminders(true);setReminderOrigin("home");setReminderMedicationId(undefined);
     return transitionTo("reminders")(origin);
   };
@@ -239,7 +270,8 @@ function AppContent() {
   const goToRecordsScreen = (target: "labResults" | "bloodPressure" | "medication") => (
     origin: ScreenPoint
   ) => {
-    setRecordsOrigin(screenRef.current === "profile" ? "profile" : "home");
+    setRecordsOrigin(screenRef.current === "profile" || screenRef.current === "healthProfileV3" ? screenRef.current : "home");
+    setLabFocus(null); setBpRequested(false);
     transitionTo(target)(origin);
   };
   const handleGoToLabResults = goToRecordsScreen("labResults");
@@ -263,6 +295,7 @@ function AppContent() {
     nextStep?: string | null
   ) => {
     void synchronizeLanguage().catch(() => undefined);
+    void knownStatus({ requiresProfileCompletion, nextStep });
     if (requiresProfileCompletion) {
       setOnboardingStartStep(mapNextStepToUiStep(nextStep));
       transitionTo("healthInfo")(origin);
@@ -271,14 +304,21 @@ function AppContent() {
     }
   };
 
-  // Swipe right anywhere (except the splash video) to go back a screen —
+  useAndroidBack(initialized && !introVisible && getPreviousScreen(screen) ? () => {
+    if (bubbleVisibleRef.current) return;
+    if (screenRef.current === "reminders") { handleRemindersBack(); return; }
+    const previous = getPreviousScreen(screenRef.current);
+    if (previous) transitionTo(previous)({ x: contentLeft + 30, y: 60 });
+  } : null);
+
+  // Swipe right anywhere (except the intro) to go back a screen —
   // an alternative to a visible back button. Ignored while a transition is
   // already animating, or on Onboarding, which has no previous screen.
   const panResponder = useMemo(
     () =>
       PanResponder.create({
         onMoveShouldSetPanResponder: (_evt, gestureState) => {
-          if (splashMounted || bubbleVisibleRef.current) return false;
+          if (introVisible || bubbleVisibleRef.current) return false;
           if (!getPreviousScreen(screenRef.current)) return false;
           return gestureState.dx * (i18n.language === "ar" ? -1 : 1) > 24 && Math.abs(gestureState.dy) < 24;
         },
@@ -289,19 +329,20 @@ function AppContent() {
             gestureState.dx * (i18n.language === "ar" ? -1 : 1) > SWIPE_DISTANCE_THRESHOLD &&
             Math.abs(gestureState.dy) < SWIPE_DIRECTION_TOLERANCE
           ) {
-            transitionTo(previous)({ x: evt.nativeEvent.pageX, y: evt.nativeEvent.pageY });
+            const at = { x: evt.nativeEvent.pageX, y: evt.nativeEvent.pageY };
+            leaveScreen(() => transitionTo(previous)(at));
           }
         },
       }),
-    [splashMounted]
+    [introVisible]
   );
 
   if (!initialized) return <View style={styles.container} />;
   return (
-    <LocalizedView testID="app-layout" style={styles.container} {...panResponder.panHandlers}>
-      {/* Impressions only count once the splash and transition overlays are gone. */}
-      <ScreenVisibleContext.Provider value={!splashMounted && !bubbleVisible}>
-      <Animated.View style={[styles.layer, { opacity: contentOpacity }]}>
+    <LocalizedView testID="app-layout" style={styles.container} onLayout={() => SplashScreen.hide()} {...panResponder.panHandlers}>
+      {/* Impressions only count once the intro and transition overlays are gone. */}
+      <ScreenVisibleContext.Provider value={!introVisible && !bubbleVisible}>
+      <Animated.View style={styles.layer}>
         {screen === "onboarding" && <OnboardingScreen onGetStarted={handleGetStarted} />}
         {screen === "welcome" && (
           <WelcomeScreen onSignUp={handleSignUp} onLoginSuccess={handleLoginSuccess} />
@@ -338,11 +379,10 @@ function AppContent() {
               transitionTo("healthProfileV3")({ x: contentLeft + 30, y: 60 }); }} />
         )}
         {screen === "recommendationsV3" && RECOMMENDATIONS_V3_ENABLED && (
-          <RecommendationsV3Screen key={`${recommendationsTab ?? "all"}-${planRefresh}`} initialTab={recommendationsTab}
-            refreshPlan={planRefresh > 0}
+          <RecommendationsV3Screen key={`${recommendationsTab ?? "all"}-${updating}`} initialTab={recommendationsTab}
+            updating={updating > 0}
             onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })}
-            onOpenProfile={focus => { setProfileFocus(focus ? { field: focus.field, section: focus.section } : null);
-              transitionTo("healthProfileV3")({ x: contentLeft + 30, y: 60 }); }} />
+            onOpenProfile={openMissing} />
         )}
         {screen === "foodCamera" && RECOMMENDATIONS_V3_ENABLED && (
           <FoodCameraScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })} />
@@ -350,8 +390,12 @@ function AppContent() {
         {screen === "healthProfileV3" && RECOMMENDATIONS_V3_ENABLED && (
           <HealthProfileV3Screen onBack={() => { setProfileFocus(null); transitionTo("home")({ x: contentLeft + 30, y: 60 }); }}
             focus={profileFocus}
-            onOpenRecommendations={() => { const back = profileFocus ? "plan" : undefined; setProfileFocus(null);
-              if (back) setPlanRefresh(n => n + 1); openRecommendations(back); }} />
+            onOpenLabs={() => handleGoToLabResults({ x: contentLeft + 30, y: 200 })}
+            onOpenBloodPressure={() => handleGoToBloodPressure({ x: contentLeft + 30, y: 200 })}
+            onOpenMedications={() => handleGoToMedication({ x: contentLeft + 30, y: 200 })}
+            onOpenReminders={() => handleGoToReminders({ x: contentLeft + 30, y: 200 })}
+            onOpenConnected={() => transitionTo("myHealth")({ x: contentLeft + 30, y: 200 })}
+            onOpenRecommendations={() => { const back = profileFocus ? recommendationsTab ?? "plan" : undefined; setProfileFocus(null); openRecommendations(back, true); }} />
         )}
         {screen === "profile" && (
           <ProfileScreen
@@ -362,20 +406,21 @@ function AppContent() {
             onGoToReminders={handleGoToReminders}
             onGoToExerciseSafety={EXERCISE_SAFETY_CHECK_ENABLED ? handleGoToExerciseSafety : undefined}
             onLogout={handleLogout}
+            onGoToHealthProfile={RECOMMENDATIONS_V3_ENABLED ? transitionTo("healthProfileV3") : undefined}
             onGoToMyHealth={transitionTo("myHealth")}
             onGoToRecommendationsV3={RECOMMENDATIONS_V3_ENABLED ? () => openRecommendations() : undefined}
             onGoToFoodCamera={RECOMMENDATIONS_V3_ENABLED ? transitionTo("foodCamera") : undefined}
           />
         )}
         {screen === "labResults" && (
-          <LabResultsScreen
+          <LabResultsScreen focus={labFocus} onSaved={labFocus ? returnToRecommendations : undefined}
             onBack={() =>
               handleRecordsBack({ x: contentLeft + 30, y: 60 })
             }
           />
         )}
         {screen === "bloodPressure" && (
-          <BloodPressureScreen
+          <BloodPressureScreen startNew={bpRequested} onSaved={bpRequested ? returnToRecommendations : undefined}
             onBack={() =>
               handleRecordsBack({ x: contentLeft + 30, y: 60 })
             }
@@ -403,14 +448,7 @@ function AppContent() {
       </Animated.View>
       </ScreenVisibleContext.Provider>
 
-      {splashMounted && (
-        <Animated.View
-          testID="launch-splash"
-          style={[styles.layer, { opacity: splashOpacity, pointerEvents: "none" }]}
-        >
-          <SplashVideoScreen onFinish={handleSplashFinish} />
-        </Animated.View>
-      )}
+      {introVisible && <IntroScreen onDone={() => setIntroVisible(false)} />}
 
       {bubbleVisible && (
         <Animated.View

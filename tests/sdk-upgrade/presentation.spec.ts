@@ -400,9 +400,8 @@ test("Arabic Remember me aligns text and checkbox right, reverses for English an
     throw Error("Unexpected request in the isolated gateway/RTL fixture");
   });
   await page.goto("/");
-  await expect(page.getByText(ar.screens.Onboarding.getStarted,{exact:true})).toBeVisible();
+  // REC18: an installation with a saved language is not a first launch, so it opens on the sign-in screen.
   await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
-  await page.getByText(ar.screens.Onboarding.getStarted,{exact:true}).click();
   const checkbox=page.getByRole("checkbox",{name:ar.accountUi.rememberMe,exact:true});
   await expect(checkbox).toBeVisible();
   await expect(page.getByText(ar.accountUi.rememberMe,{exact:true})).toHaveCSS("text-align","right");

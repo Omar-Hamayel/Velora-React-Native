@@ -1,456 +1,193 @@
-import { translate, i18n } from "../localization/core";
-import React, { useEffect, useState } from "react";
-import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from "react-native";
-import { Text } from "../components/LocalizedText";
+// Medicines. REC18: the dose is an amount with a chosen unit, the form is chosen, dates use the platform picker, and the
+// reminders of a medicine follow it: they are edited from here, end with its last day and are removed with it.
+import React, { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import ErrorBanner from "../components/ErrorBanner";
+import { useTranslation } from "react-i18next";
+import { Text } from "../components/LocalizedText";
 import LocalizedView from "../components/LocalizedView";
-import LabeledInput from "../components/LabeledInput";
-import DateInput, {
-  ddmmyyyyToIso,
-  isoToDdmmyyyy,
-  isValidOrEmptyDate,
-} from "../components/DateInput";
-import {
-  ApiError,
-  deleteMedication,
-  getMedications,
-  submitMedication,
-  updateMedication,
-  type MedicationRecord,
-  type MedicationRequest,
-} from "../api/authApi";
-import type { ScreenPoint } from "./OnboardingScreen";
+import ErrorBanner from "../components/ErrorBanner";
+import FormField from "../components/FormField";
+import DateInput from "../components/DateInput";
+import { ConfirmDialog, useUnsavedGuard } from "../components/unsaved";
+import { uses12Hour } from "../components/nativePicker";
+import { translate } from "../localization/core";
+import { ApiError, deleteMedication, getMedications, getReminders, submitMedication, updateMedication, type MedicationRecord, type ReminderRecord } from "../api/authApi";
+import { cancelMedicationNotifications } from "../reminders/device";
+import { remindersChanged, requestReminderSync } from "../reminders/sync";
+import { COMMON_UNITS, COUNTED, DOSE_UNITS, doseLabel, FORMULATIONS, isCurrent, medicationForm, medicationOrder, medicationPayload, medicationProblems, newMedication,
+  STRENGTH_UNITS, type MedicationForm } from "../medications/dose";
+import { dateLabel, dateText, timeLabel } from "../v3/timing";
+import { isoToDdmmyyyy, ddmmyyyyToIso } from "../components/dateText";
+import { Button, Card, Chip, COLORS, EmptyState, Header, IconBadge, IconButton, Pill, s, SectionHeader, useBottomInset } from "../v3/ui";
 
-const MAX_CONTENT_WIDTH = 430;
-const HEADER_TOP_INSET = Platform.OS === "ios" ? 54 : (StatusBar.currentHeight ?? 24) + 12;
-
-const COLORS = {
-  teal: "#14919B",
-  tealDark: "#0F7A82",
-  tealTint: "#E3F7F1",
-  black: "#1A1A1A",
-  gray: "#6B7280",
-  grayLight: "#9CA3AF",
-  border: "#E4E7E7",
-  white: "#FFFFFF",
-  background: "#F5F8F7",
-  error: "#D64545",
-};
-
-type FormState = {
-  name: string;
-  dose: string;
-  frequency: string;
-  relatedDisease: string;
-  startDate: string;
-  endDate: string;
-  notes: string;
-};
-
-const EMPTY_FORM: FormState = {
-  name: "",
-  dose: "",
-  frequency: "",
-  relatedDisease: "",
-  startDate: "",
-  endDate: "",
-  notes: "",
-};
-
-function recordToForm(record: MedicationRecord): FormState {
-  return {
-    name: record.name,
-    dose: record.dose ?? "",
-    frequency: record.frequency ?? "",
-    relatedDisease: record.relatedDisease ?? "",
-    startDate: isoToDdmmyyyy(record.startDate),
-    endDate: isoToDdmmyyyy(record.endDate),
-    notes: record.notes ?? "",
-  };
-}
-
-function formToPayload(form: FormState): MedicationRequest {
-  return {
-    name: form.name.trim(),
-    dose: form.dose.trim() === "" ? undefined : form.dose.trim(),
-    frequency: form.frequency.trim() === "" ? undefined : form.frequency.trim(),
-    relatedDisease: form.relatedDisease.trim() === "" ? undefined : form.relatedDisease.trim(),
-    startDate: ddmmyyyyToIso(form.startDate),
-    endDate: ddmmyyyyToIso(form.endDate),
-    notes: form.notes.trim() === "" ? undefined : form.notes.trim(),
-  };
-}
-
-export default function MedicationScreen({
-  onBack,
-  onConfigureReminder,
-}: {
-  onBack?: (origin: ScreenPoint) => void;
-  onConfigureReminder?: (medicationId?:number)=>void;
-}) {
+export default function MedicationScreen({ onBack, onConfigureReminder }: { onBack: () => void; onConfigureReminder?: (medicationId?: number) => void }) {
+  const { i18n } = useTranslation();
+  const lang = i18n.language === "ar" ? "ar" : "en", hour12 = uses12Hour(), bottom = useBottomInset();
   const [records, setRecords] = useState<MedicationRecord[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [reminders, setReminders] = useState<ReminderRecord[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [editing, setEditing] = useState<MedicationRecord | "new" | null>(null);
+  const [form, setForm] = useState<MedicationForm>(newMedication);
+  const [initial, setInitial] = useState("");
+  const [allUnits, setAllUnits] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<MedicationRecord | null>(null);
+  const today = ddmmyyyyToIso(dateText(new Date()))!;
 
-  const [editingId, setEditingId] = useState<number | "new" | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
-
-  const loadRecords = () => {
-    setIsLoading(true);
-    getMedications()
-      .then((list) => setRecords([...list].reverse()))
-      .catch((err) => {
-        setErrorMessage(err instanceof ApiError ? err.message : translate("screens.Medication.couldnTLoadMedications"));
-      })
-      .finally(() => setIsLoading(false));
+  const load = useCallback(async () => {
+    try {
+      // reminders are an addition to this screen: their failure never hides the medicines
+      const [m, r] = await Promise.all([getMedications(), getReminders().catch(() => [] as ReminderRecord[])]);
+      setRecords(m); setReminders(r); setState("ready");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : translate("screens.Medication.couldnTLoadMedications"));
+      setState(x => (x === "ready" ? x : "failed"));
+    }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const begin = (r: MedicationRecord | "new") => {
+    const f = r === "new" ? newMedication() : medicationForm(r);
+    setForm(f); setInitial(JSON.stringify(f)); setAllUnits(!!f.doseUnit && !COMMON_UNITS.includes(f.doseUnit)); setEditing(r); setError(null); setNotice(null);
   };
-
-  useEffect(loadRecords, []);
-
-  const startAdd = () => {
-    setForm(EMPTY_FORM);
-    setEditingId("new");
-    setErrorMessage(null);
-  };
-
-  const startEdit = (record: MedicationRecord) => {
-    setForm(recordToForm(record));
-    setEditingId(record.id);
-    setErrorMessage(null);
-  };
-
-  const cancelForm = () => {
-    setEditingId(null);
-    setConfirmingDelete(false);
-    setErrorMessage(null);
-  };
-
-  const formValid =
-    form.name.trim() !== "" &&
-    isValidOrEmptyDate(form.startDate) &&
-    isValidOrEmptyDate(form.endDate);
+  const set = (patch: Partial<MedicationForm>) => setForm(f => ({ ...f, ...patch }));
+  const problems = medicationProblems(form);
+  const dirty = editing !== null && JSON.stringify(form) !== initial;
+  const { dialog, guard } = useUnsavedGuard(dirty);
+  const linked = (id: number) => reminders.filter(r => r.kind === "medication" && r.medicationId === id && r.enabled);
 
   const save = async () => {
-    if (!formValid || isSaving || editingId === null) return;
-    setIsSaving(true);
-    setErrorMessage(null);
+    if (problems.length || saving || editing === null) return;
+    setSaving(true); setError(null);
     try {
-      const payload = formToPayload(form);
-      if (editingId === "new") {
-        const saved=await submitMedication(payload);
-        onConfigureReminder?.(saved.id);
+      if (editing === "new") {
+        const saved = await submitMedication(medicationPayload(form));
+        setEditing(null);
+        if (onConfigureReminder) { onConfigureReminder(saved.id); return; }
       } else {
-        await updateMedication(editingId, payload);
+        await updateMedication(editing.id, medicationPayload(form));     // the saved change re-plans this medicine's notifications
+        setEditing(null); remindersChanged();
       }
-      setEditingId(null);
-      loadRecords();
-    } catch (err) {
-      setErrorMessage(err instanceof ApiError ? err.message : translate("screens.Medication.couldnTSaveThisMedication"));
-    } finally {
-      setIsSaving(false);
-    }
+      setNotice(translate("rec18.med.saved")); await load();
+    } catch (e) { setError(e instanceof ApiError ? e.message : translate("screens.Medication.couldnTSaveThisMedication")); }
+    finally { setSaving(false); }
+  };
+  const remove = async () => {
+    if (!removing) return;
+    setSaving(true); setError(null);
+    const { id } = removing, ids = linked(id).map(r => r.id);
+    try {
+      await deleteMedication(id);                                        // the server removes its reminders in the same transaction
+      setRecords(x => x.filter(r => r.id !== id)); setReminders(x => x.filter(r => r.medicationId !== id));
+      setEditing(null);
+      const stopped = await cancelMedicationNotifications(id, ids).then(() => true, () => false);
+      const synced = await requestReminderSync();
+      remindersChanged();
+      setNotice(translate(stopped || synced ? ids.length ? "rec18.med.deletedWithReminders" : "rec18.med.deleted" : "rec18.med.deletedRetry"));
+      await load();
+    } catch (e) { setError(e instanceof ApiError ? e.message : translate("screens.Medication.couldnTDeleteThisMedication")); }
+    finally { setRemoving(null); setSaving(false); }
   };
 
-  const performDelete = async () => {
-    if (typeof editingId !== "number") return;
-    setIsDeleting(true);
-    setErrorMessage(null);
-    try {
-      await deleteMedication(editingId);
-      setEditingId(null);
-      setConfirmingDelete(false);
-      loadRecords();
-    } catch (err) {
-      setErrorMessage(err instanceof ApiError ? err.message : translate("screens.Medication.couldnTDeleteThisMedication"));
-    } finally {
-      setIsDeleting(false);
-    }
+  const units = allUnits ? DOSE_UNITS : DOSE_UNITS.filter(u => COMMON_UNITS.includes(u));
+  const showStrength = COUNTED.includes(form.doseUnit) || !!form.strengthAmount;
+  const list = medicationOrder(records, today);
+  const current = list.filter(m => isCurrent(m, today)), past = list.filter(m => !isCurrent(m, today));
+  const card = (m: MedicationRecord) => {
+    const own = linked(m.id), dose = doseLabel(m, translate), active = isCurrent(m, today);
+    return (
+      <TouchableOpacity key={m.id} testID={`medication-${m.id}`} activeOpacity={0.85} accessibilityRole="button" onPress={() => begin(m)}>
+        <Card><View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+          <IconBadge icon="medkit-outline" color={active ? COLORS.teal : COLORS.grayLight} background={active ? COLORS.tealTint : "#F1F3F3"} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={s.h2}>{m.name}</Text>
+            {(!!dose || !!m.frequency) && <Text style={s.text}>{[dose, m.frequency].filter(Boolean).join(" · ")}</Text>}
+            {!!m.formulation && m.formulation !== "unknown" && <Text style={s.caption}>{translate(`rec18.form.${m.formulation}`)}</Text>}
+            {!!m.relatedDisease && <Text style={s.caption}>{translate("screens.Medication.for")} {m.relatedDisease}</Text>}
+            <Text style={s.caption}>{translate(active ? "rec18.med.since" : "rec18.med.until", { date: dateLabel(isoToDdmmyyyy(active ? m.startDate : m.endDate), lang) })}</Text>
+            {active && <View style={s.row}>{own.length ? own.map(r => <Pill key={r.id} icon="alarm-outline" label={timeLabel(r.localTime, lang, hour12)} />)
+              : <Pill tone="gray" icon="notifications-off-outline" label={translate("rec18.med.noReminder")} />}</View>}
+          </View>
+          <Ionicons name="create-outline" size={18} color={COLORS.gray} />
+        </View></Card>
+      </TouchableOpacity>);
   };
 
   return (
-    <View style={styles.outer}>
-      <StatusBar barStyle="dark-content" />
-      <View style={styles.safeArea}>
-        <View style={styles.header}>
-          <TouchableOpacity
-            activeOpacity={0.7}
-            hitSlop={8}
-            accessibilityRole="button" accessibilityLabel={translate("common.back")} onPress={(e) => onBack?.({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
-            style={styles.backButton}
-          >
-            <Ionicons name={i18n.language === "ar" ? "arrow-forward" : "arrow-back"} size={20} color={COLORS.black} />
-          </TouchableOpacity>
-          <Text style={styles.headerTitle}>{translate("screens.Medication.medication")}</Text>
-          <TouchableOpacity activeOpacity={0.85} hitSlop={8} accessibilityRole="button" accessibilityLabel={translate("screens.Medication.addMedication")} onPress={startAdd} style={styles.addButton}>
-            <Ionicons name="add" size={22} color={COLORS.white} />
-          </TouchableOpacity>
-        </View>
+    <LocalizedView style={s.screen} testID="medication-screen">
+      <Header title={translate("rec18.med.title")} onBack={() => guard(onBack)}
+        right={editing === null ? <IconButton icon="add" label={translate("screens.Medication.addMedication")} onPress={() => begin("new")} size={22} tint={COLORS.white} background={COLORS.teal} /> : undefined} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView contentContainerStyle={[s.body, styles.column, { paddingBottom: 48 + bottom }]} keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl refreshing={refreshing} tintColor={COLORS.teal} onRefresh={() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }} />}>
+          <ErrorBanner message={error} onDismiss={() => setError(null)} />
+          <ErrorBanner message={notice} tone="success" onDismiss={() => setNotice(null)} />
+          {editing !== null && <Card>
+            <Text style={s.h2} accessibilityRole="header">{translate(editing === "new" ? "screens.Medication.addMedication" : "screens.Medication.editMedication")}</Text>
+            <FormField testID="med-name" label={translate("screens.Medication.name")} value={form.name} onChange={name => set({ name })} placeholder={translate("screens.Medication.eGMetformin")} maxLength={150} />
 
-        <KeyboardAvoidingView
-          style={styles.keyboardAvoider}
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 16 : 0}
-        >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.scrollContent}
-        >
-          <ErrorBanner message={errorMessage} onDismiss={() => setErrorMessage(null)} />
+            <Text style={s.label}>{translate("rec18.med.form")}</Text>
+            <View style={s.row}>{FORMULATIONS.map(f => <Chip key={f} testID={`med-form-${f}`} label={translate(`rec18.form.${f}`)} active={form.formulation === f}
+              onPress={() => set({ formulation: form.formulation === f ? "" : f })} />)}</View>
+            <Text style={s.caption}>{translate("rec18.med.formHint")}</Text>
 
-          {onConfigureReminder && <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("reminders.appointments")} style={styles.reminderButton} onPress={()=>onConfigureReminder()}>
-            <LocalizedView layoutDirection="ltr" style={styles.reminderButtonRow}>
-              <Ionicons name="alarm-outline" size={21} color={COLORS.teal}/>
-              <View style={{flex:1}}><Text style={styles.reminderButtonTitle}>{translate("reminders.appointments")}</Text>
-                <Text style={styles.reminderButtonHint}>{translate("reminders.quickAccess")}</Text></View>
-            </LocalizedView>
-          </TouchableOpacity>}
-
-          {editingId !== null && (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>{editingId === "new" ? translate("screens.Medication.addMedication") : translate("screens.Medication.editMedication")}</Text>
-              <LabeledInput label={translate("screens.Medication.name")} value={form.name} onChangeText={(v) => setForm((f) => ({ ...f, name: v }))} placeholder={translate("screens.Medication.eGMetformin")} />
-              <LabeledInput label={translate("screens.Medication.dose")} value={form.dose} onChangeText={(v) => setForm((f) => ({ ...f, dose: v }))} placeholder={translate("screens.Medication.eG500mg")} />
-              <LabeledInput label={translate("screens.Medication.frequency")} value={form.frequency} onChangeText={(v) => setForm((f) => ({ ...f, frequency: v }))} placeholder={translate("screens.Medication.eGTwiceDaily")} />
-              <LabeledInput label={translate("screens.Medication.relatedCondition")} value={form.relatedDisease} onChangeText={(v) => setForm((f) => ({ ...f, relatedDisease: v }))} placeholder={translate("screens.Medication.eGDiabetes")} />
-              {typeof editingId==="number" && <TouchableOpacity accessibilityRole="button" style={styles.reminderButton} onPress={()=>onConfigureReminder?.(editingId)}>
-                <LocalizedView layoutDirection="ltr" style={styles.reminderButtonRow}>
-                  <Ionicons name="alarm-outline" size={21} color={COLORS.teal}/>
-                  <Text style={[styles.reminderButtonTitle,{flex:1}]}>{translate("reminders.medicationSchedule")}</Text>
-                </LocalizedView>
-              </TouchableOpacity>}
-              <DateInput
-                label={translate("screens.Medication.startDate")}
-                value={form.startDate}
-                onChangeText={(v) => setForm((f) => ({ ...f, startDate: v }))}
-                invalid={!isValidOrEmptyDate(form.startDate)}
-              />
-              <DateInput
-                label={translate("screens.Medication.endDate")}
-                value={form.endDate}
-                onChangeText={(v) => setForm((f) => ({ ...f, endDate: v }))}
-                invalid={!isValidOrEmptyDate(form.endDate)}
-              />
-              <LabeledInput label={translate("screens.Medication.notes")} value={form.notes} onChangeText={(v) => setForm((f) => ({ ...f, notes: v }))} placeholder={translate("screens.Medication.optionalNotes")} />
-
-              <View style={styles.formButtonRow}>
-                <TouchableOpacity activeOpacity={0.8} style={styles.cancelButton} onPress={cancelForm}>
-                  <Text style={styles.cancelButtonText}>{translate("screens.Medication.cancel")}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  style={[styles.saveButton, (!formValid || isSaving) && styles.saveButtonDisabled]}
-                  onPress={save}
-                  disabled={!formValid || isSaving}
-                >
-                  {isSaving ? <ActivityIndicator color={COLORS.white} /> : <Text style={styles.saveButtonText}>{translate("screens.Medication.save")}</Text>}
-                </TouchableOpacity>
-              </View>
-
-              {typeof editingId === "number" && !confirmingDelete && (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  style={styles.deleteButton}
-                  onPress={() => setConfirmingDelete(true)}
-                >
-                  <Ionicons name="trash-outline" size={16} color={COLORS.error} />
-                  <Text style={styles.deleteButtonText}>{translate("screens.Medication.deleteMedication")}</Text>
-                </TouchableOpacity>
-              )}
-
-              {typeof editingId === "number" && confirmingDelete && (
-                <View style={styles.confirmDeleteWrap}>
-                  <Text style={styles.confirmDeleteText}>{translate("screens.Medication.deleteThisMedicationThisCanTBeUndone")}</Text>
-                  <View style={styles.formButtonRow}>
-                    <TouchableOpacity
-                      activeOpacity={0.8}
-                      style={styles.cancelButton}
-                      onPress={() => setConfirmingDelete(false)}
-                    >
-                      <Text style={styles.cancelButtonText}>{translate("screens.Medication.cancel")}</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      activeOpacity={0.85}
-                      style={[styles.confirmDeleteButton, isDeleting && styles.saveButtonDisabled]}
-                      onPress={performDelete}
-                      disabled={isDeleting}
-                    >
-                      {isDeleting ? (
-                        <ActivityIndicator color={COLORS.white} />
-                      ) : (
-                        <Text style={styles.saveButtonText}>{translate("screens.Medication.yesDelete")}</Text>
-                      )}
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              )}
-            </View>
-          )}
-
-          {isLoading ? (
-            <ActivityIndicator style={styles.loadingIndicator} color={COLORS.teal} />
-          ) : records.length === 0 && editingId === null ? (
-            <View style={styles.emptyWrap}>
-              <Ionicons name="medkit-outline" size={36} color={COLORS.grayLight} />
-              <Text style={styles.emptyText}>{translate("screens.Medication.noMedicationsYetTapToAddOne")}</Text>
-            </View>
-          ) : (
-            records.map((record) => (
-              <TouchableOpacity
-                key={record.id}
-                activeOpacity={0.85}
-                style={styles.recordCard}
-                onPress={() => startEdit(record)}
-              >
-                <View style={styles.recordCardHeader}>
-                  <Text style={styles.recordName}>{record.name}</Text>
-                  <Ionicons name="pencil-outline" size={16} color={COLORS.gray} />
-                </View>
-                <View style={styles.recordMetaRow}>
-                  {record.dose ? <Text style={styles.recordMeta}>{record.dose}</Text> : null}
-                  {record.frequency ? <Text style={styles.recordMeta}>{record.frequency}</Text> : null}
-                </View>
-                {record.relatedDisease ? (
-                  <Text style={styles.recordTag}>{translate("screens.Medication.for")} {record.relatedDisease}</Text>
-                ) : null}
-              </TouchableOpacity>
-            ))
-          )}
+            {!!form.legacyDose && !form.doseAmount.trim() && <View style={styles.legacy} testID="med-legacy-dose">
+              <Text style={s.caption}>{translate("rec18.med.legacy")}</Text><Text style={s.h3}>{form.legacyDose}</Text>
+              <Text style={s.caption}>{translate("rec18.med.legacyHint")}</Text></View>}
+            <FormField testID="med-dose" label={translate("rec18.med.dose")} value={form.doseAmount} onChange={doseAmount => set({ doseAmount })} numeric="decimal"
+              unit={form.doseUnit ? translate(`rec18.doseUnit.${form.doseUnit}`) : undefined} error={problems.includes("dose") ? translate("rec18.med.amountError") : null} />
+            <Text style={s.label}>{translate("rec18.med.unit")}</Text>
+            <View style={s.row}>{units.map(u => <Chip key={u} testID={`med-unit-${u}`} label={translate(`rec18.doseUnit.${u}`)} active={form.doseUnit === u} onPress={() => set({ doseUnit: u })} />)}
+              {!allUnits && <Chip testID="med-unit-more" icon="ellipsis-horizontal" label={translate("rec18.med.moreUnits")} onPress={() => setAllUnits(true)} />}</View>
+            {problems.includes("doseUnit") && <Text style={[s.caption, { color: COLORS.error }]}>{translate("rec18.med.unitError")}</Text>}
+            {showStrength && <>
+              <FormField testID="med-strength" label={translate("rec18.med.strength")} value={form.strengthAmount} onChange={strengthAmount => set({ strengthAmount })} numeric="decimal"
+                unit={translate(`rec18.strengthUnit.${form.strengthUnit}`)} hint={translate("rec18.med.strengthHint")} error={problems.includes("strength") ? translate("rec18.med.amountError") : null} />
+              <View style={[s.row, { marginTop: 6 }]}>{STRENGTH_UNITS.map(u => <Chip key={u} testID={`med-strength-${u}`} label={translate(`rec18.strengthUnit.${u}`)} active={form.strengthUnit === u} onPress={() => set({ strengthUnit: u })} />)}</View>
+            </>}
+            <FormField label={translate("screens.Medication.frequency")} value={form.frequency} onChange={frequency => set({ frequency })} placeholder={translate("screens.Medication.eGTwiceDaily")} maxLength={100} />
+            <FormField label={translate("screens.Medication.relatedCondition")} value={form.relatedDisease} onChange={relatedDisease => set({ relatedDisease })} placeholder={translate("screens.Medication.eGDiabetes")} maxLength={150} />
+            <DateInput testID="med-start" label={translate("screens.Medication.startDate")} value={form.startDate} onChangeText={startDate => set({ startDate })}
+              invalid={problems.includes("start")} hint={editing === "new" ? translate("rec18.med.startHint") : undefined} />
+            <DateInput testID="med-end" optional label={translate("rec18.med.lastDay")} value={form.endDate} onChangeText={endDate => set({ endDate })}
+              invalid={problems.includes("end")} errorMessage={translate("rec18.med.endError")} hint={translate("rec18.med.lastDayHint")} />
+            {editing !== "new" && !form.endDate && <TouchableOpacity testID="med-stop" accessibilityRole="button" style={styles.linkRow} onPress={() => set({ endDate: dateText(new Date()) })}>
+              <Text style={s.link}>{translate("rec18.med.stopToday")}</Text></TouchableOpacity>}
+            <FormField label={translate("screens.Medication.notes")} value={form.notes} onChange={notes => set({ notes })} placeholder={translate("screens.Medication.optionalNotes")} multiline maxLength={500} />
+            {editing !== "new" && onConfigureReminder && <Button kind="ghost" icon="alarm-outline" label={translate("rec18.med.reminders", { count: linked(editing.id).length })}
+              onPress={() => guard(() => onConfigureReminder(editing.id))} />}
+            <View style={{ height: 6 }} />
+            <Button testID="med-save" label={translate("screens.Medication.save")} onPress={() => void save()} disabled={problems.length > 0} busy={saving} />
+            <Button label={translate("screens.Medication.cancel")} kind="ghost" onPress={() => guard(() => setEditing(null))} disabled={saving} />
+            {editing !== "new" && <Button testID="med-delete" label={translate("screens.Medication.deleteMedication")} icon="trash-outline" kind="ghost" tone="danger" onPress={() => setRemoving(editing)} disabled={saving} />}
+          </Card>}
+          {state === "loading" && <ActivityIndicator style={{ marginTop: 24 }} color={COLORS.teal} accessibilityLabel={translate("common.loading")} />}
+          {state === "failed" && editing === null && <Card><EmptyState icon="cloud-offline-outline" title={translate("rec18.med.loadFailed")} action={translate("common.retry")}
+            onAction={() => { setState("loading"); setError(null); void load(); }} /></Card>}
+          {editing === null && state === "ready" && <>
+            {onConfigureReminder && <TouchableOpacity testID="medication-all-reminders" accessibilityRole="button" onPress={() => onConfigureReminder()}>
+              <Card tone="soft"><View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}><IconBadge icon="alarm-outline" background={COLORS.white} />
+                <View style={{ flex: 1 }}><Text style={s.h3}>{translate("reminders.appointments")}</Text><Text style={s.caption}>{translate("reminders.quickAccess")}</Text></View></View></Card>
+            </TouchableOpacity>}
+            {list.length === 0 && <Card><EmptyState icon="medkit-outline" title={translate("rec18.med.emptyTitle")} text={translate("rec18.med.emptyText")} />
+              <Button icon="add" label={translate("screens.Medication.addMedication")} onPress={() => begin("new")} /></Card>}
+            {current.length > 0 && <SectionHeader title={translate("rec18.med.current")} />}{current.map(card)}
+            {past.length > 0 && <SectionHeader title={translate("rec18.med.past")} subtitle={translate("rec18.med.pastHint")} />}{past.map(card)}
+          </>}
         </ScrollView>
-        </KeyboardAvoidingView>
-      </View>
-    </View>
-  );
+      </KeyboardAvoidingView>
+      {dialog}
+      {removing && <ConfirmDialog testID="med-delete-dialog" title={translate("rec18.med.deleteTitle", { name: removing.name })}
+        text={translate(linked(removing.id).length ? "rec18.med.deleteWithReminders" : "rec18.med.deleteText", { count: linked(removing.id).length })}
+        confirm={translate("screens.Medication.yesDelete")} danger busy={saving} onCancel={() => setRemoving(null)} onConfirm={() => void remove()} />}
+    </LocalizedView>);
 }
 
 const styles = StyleSheet.create({
-  reminderButton:{backgroundColor:COLORS.tealTint,borderColor:COLORS.teal,borderWidth:1,borderRadius:14,padding:14,marginBottom:12},
-  reminderButtonRow:{flexDirection:"row",alignItems:"center",gap:12},
-  reminderButtonTitle:{color:COLORS.tealDark,fontWeight:"700",fontSize:14},
-  reminderButtonHint:{color:COLORS.gray,fontSize:12,lineHeight:19,marginTop:3},
-  outer: { flex: 1, backgroundColor: COLORS.background },
-  safeArea: { flex: 1, width: "100%", maxWidth: MAX_CONTENT_WIDTH, alignSelf: "center" },
-  keyboardAvoider: { flex: 1 },
-  header: {
-    paddingTop: HEADER_TOP_INSET,
-    paddingBottom: 14,
-    paddingHorizontal: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    backgroundColor: COLORS.white,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  backButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 16, fontWeight: "700", color: COLORS.black },
-  addButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: COLORS.teal,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scrollContent: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24 },
-  card: {
-    backgroundColor: COLORS.white,
-    borderRadius: 22,
-    padding: 18,
-    marginBottom: 16,
-    shadowColor: "#04372F",
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 4,
-  },
-  cardTitle: { fontSize: 14.5, fontWeight: "700", color: COLORS.black },
-  formButtonRow: { flexDirection: "row", gap: 10, marginTop: 20 },
-  cancelButton: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-  },
-  cancelButtonText: { fontSize: 13.5, fontWeight: "700", color: COLORS.gray },
-  saveButton: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: COLORS.teal,
-  },
-  saveButtonDisabled: { opacity: 0.5 },
-  saveButtonText: { fontSize: 13.5, fontWeight: "700", color: COLORS.white },
-  deleteButton: {
-    flexDirection: "row",
-    gap: 7,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 12,
-    paddingVertical: 12,
-    borderRadius: 15,
-    borderWidth: 1.5,
-    borderColor: COLORS.error,
-  },
-  deleteButtonText: { fontSize: 13, fontWeight: "700", color: COLORS.error },
-  confirmDeleteWrap: {
-    marginTop: 12,
-    padding: 14,
-    borderRadius: 14,
-    backgroundColor: "#FDECEC",
-    borderWidth: 1,
-    borderColor: "#F3B7B7",
-  },
-  confirmDeleteText: { fontSize: 12.5, fontWeight: "600", color: COLORS.error },
-  confirmDeleteButton: {
-    flex: 1,
-    paddingVertical: 13,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: COLORS.error,
-  },
-  loadingIndicator: { marginTop: 30 },
-  emptyWrap: { alignItems: "center", justifyContent: "center", marginTop: 50, gap: 10 },
-  emptyText: { width: "100%", fontSize: 13, color: COLORS.gray, textAlign: "center" },
-  recordCard: {
-    backgroundColor: COLORS.white,
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 12,
-    shadowColor: "#04372F",
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 3,
-  },
-  recordCardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  recordName: { fontSize: 15, fontWeight: "700", color: COLORS.black },
-  recordMetaRow: { marginTop: 6, flexDirection: "row", gap: 14 },
-  recordMeta: { fontSize: 12.5, color: COLORS.gray },
-  recordTag: {
-    marginTop: 8,
-    alignSelf: "flex-start",
-    fontSize: 11,
-    fontWeight: "700",
-    color: COLORS.tealDark,
-    backgroundColor: COLORS.tealTint,
-    paddingVertical: 4,
-    paddingHorizontal: 9,
-    borderRadius: 8,
-  },
+  column: { width: "100%", maxWidth: 560, alignSelf: "center" },
+  legacy: { marginTop: 10, padding: 12, gap: 4, borderRadius: 12, backgroundColor: COLORS.amberTint },
+  linkRow: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
 });

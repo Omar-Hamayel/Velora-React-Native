@@ -17,11 +17,18 @@ export function occurrence(day:string,clock:string,zone:string):Date|null {
   }
   return null;
 }
+/** The day of a stored reading in the reminder's time zone: an instant is converted, a date without a time is that date. */
+export function readingDay(raw:string|null|undefined,zone:string):string|null {
+  if(!raw || raw.startsWith("0001"))return null;
+  if(raw.length<=10 || /T00:00(:00(\.0+)?)?Z?$/.test(raw))return raw.slice(0,10);
+  const at=new Date(/Z$|[+-]\d\d:\d\d$/.test(raw) ? raw : raw+"Z");
+  return Number.isNaN(+at) ? raw.slice(0,10) : dateInZone(at,zone);
+}
 export type MeasurementHistory={labs:LabResultRecord[];pressure:BloodPressureReadingRecord[]};
 export function recordedForDay(r:ReminderRecord,day:string,history:MeasurementHistory):boolean {
   if(r.kind==="medication")return false;
-  if(r.kind==="blood_pressure")return history.pressure.some(p=>p.measuredAt?.slice(0,10)===day);
-  return history.labs.some(p=>p.testDate?.slice(0,10)===day && (r.kind==="lab" || p.fastingGlucose!=null || p.randomGlucose!=null || p.ogtt!=null));
+  if(r.kind==="blood_pressure")return history.pressure.some(p=>readingDay(p.measuredAt,r.timeZoneId)===day);
+  return history.labs.some(p=>readingDay(p.testDate,r.timeZoneId)===day && (r.kind==="lab" || p.fastingGlucose!=null || p.randomGlucose!=null || p.ogtt!=null));
 }
 export function dueToday(r:ReminderRecord,now:Date,history:MeasurementHistory):boolean {
   const day=dateInZone(now,r.timeZoneId),gap=daysBetween(r.startDate,day);
@@ -32,12 +39,14 @@ export function plannedNotifications(rows:ReminderRecord[],now:Date,history:Meas
   for(const r of rows) {
     if(!r.enabled || !Number.isInteger(r.intervalDays) || r.intervalDays<1 || r.intervalDays>365 || !/^\d{4}-\d{2}-\d{2}$/.test(r.startDate) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(r.localTime))continue;
     const medication=r.kind==="medication" ? medications.find(m=>m.id===r.medicationId) : undefined;
+    // REC18: a reminder never outlives its medicine: none for a deleted medicine, none after its last day
     if(r.kind==="medication" && !medication)continue;
+    const lastDay=[medication?.endDate,r.medicationEndDate].filter((d):d is string=>!!d).map(d=>d.slice(0,10)).sort()[0];
     const today=dateInZone(now,r.timeZoneId),elapsed=Math.max(0,daysBetween(r.startDate,today));
     const first=addDays(r.startDate,Math.ceil(elapsed/r.intervalDays)*r.intervalDays);
     for(let n=0;n<60;n++) {
       const day=addDays(first,n*r.intervalDays);
-      if(medication && ((medication.startDate && day<medication.startDate.slice(0,10)) || (medication.endDate && day>medication.endDate.slice(0,10))))continue;
+      if(medication && ((medication.startDate && day<medication.startDate.slice(0,10)) || (lastDay && day>lastDay)))continue;
       const at=occurrence(day,r.localTime,r.timeZoneId);
       if(at && at>now && !recordedForDay(r,day,history))output.push({reminder:r,at});
     }

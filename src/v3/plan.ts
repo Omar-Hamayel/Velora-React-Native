@@ -64,7 +64,29 @@ export function pendingSpecialists(plan: AnyObj | null | undefined, c: PlanCompo
 }
 
 export type AvailabilityState = "generated" | "information_required" | "clinical_restriction" | "infeasible" | "specialist_review" | "withheld";
-export type MissingField = { key: string; field: string; section: string; text: string };
+/** ``why``: the Agent's reason, in the user's language, when it gives one (REC18). */
+export type MissingField = { key: string; field: string; section: string; text: string; why?: string | null };
+/** REC18: the screen where a missing piece of information is entered. */
+export type MissingTarget = "labs" | "date" | "bp" | "profile";
+export function missingTarget(m: { key?: string; section: string }): MissingTarget {
+  if (m.key === "measurement_date") return "date";
+  return m.section === "kidney_labs" || m.section === "lab_results" ? "labs" : m.section === "blood_pressure" ? "bp" : "profile";
+}
+export function missingField(m: AnyObj, lang: Lang): MissingField {
+  return { key: String(m.key), field: String(m.field ?? m.key), section: String(m.section ?? ""), why: (lang === "ar" ? m.reason_ar : m.reason_en) || null,
+    text: translate(`v3.plan.missing.${m.key}`, { defaultValue: String((lang === "ar" ? m.ar : m.en) || m.en || m.key) }) };
+}
+const LAB_ITEMS = /^(serum_potassium|egfr|uacr|hba1c|fasting_glucose|random_glucose|ogtt|ldl|hdl|total_cholesterol|triglycerides|fasting_insulin)$/;
+/** REC18: a category's data request -> the field to fill in, or null when no screen can answer it. */
+export function requestField(d: AnyObj, lang: Lang): MissingField | null {
+  const name = String(d?.item ?? "").split(":")[0].trim(), why = (lang === "ar" ? d?.reason_ar : d?.reason_en) || null;
+  const make = (key: string, section: string, text: string): MissingField => ({ key, field: name, section, text, why });
+  if (d?.state === "invalid_date") return make("measurement_date", "lab_results", translate("v3.plan.missing.measurement_date"));
+  if (LAB_ITEMS.test(name)) return make(name, "lab_results", translate(`v3.measurement.${name}`));
+  if (/^(systolic|diastolic)_bp$/.test(name)) return make(name, "blood_pressure", translate("v3.measurement.systolic_bp"));
+  if (/^(complete )?medication (list|type)/i.test(name)) return make("medication_list_status", "medications", translate("v3.missing.medicationList"));
+  return null;
+}
 /** REC13B (D1): why a plan component has no content, separated into missing information (with the exact fields and the
  * health-profile section that holds them), a clinical safety restriction, an infeasible plan, a specialist sign-off
  * that withholds it, or another release reason. Uses the Agent's ``availability``; plans stored before REC13B are
@@ -74,8 +96,7 @@ export function componentAvailability(plan: AnyObj | null | undefined, c: PlanCo
   const r = plan?.release?.components?.[c];
   if (!r) return null;
   const reason = (plan?.[c]?.reason ?? r.reason ?? null) as string | null;
-  const field = (m: AnyObj): MissingField => ({ key: String(m.key), field: String(m.field ?? m.key), section: String(m.section ?? ""),
-    text: translate(`v3.plan.missing.${m.key}`, { defaultValue: String((lang === "ar" ? m.ar : m.en) || m.en || m.key) }) });
+  const field = (m: AnyObj) => missingField(m, lang);
   const a = r.availability as AnyObj | undefined;
   if (a?.state) {
     if (a.state === "generated") return null;
@@ -164,6 +185,19 @@ export function foodDay(plan: AnyObj | null | undefined, index = 0) {
 export function medicationFoodNotes(plan: AnyObj | null | undefined, lang: Lang, index = 0): string[] {
   const notes = (plan?.food?.plans?.[index]?.medication_food?.notes ?? []) as AnyObj[];
   return [...new Set(notes.map(n => String((lang === "ar" ? n?.ar : n?.en) || n?.en || "")).filter(Boolean))];
+}
+
+/** REC18: what the Agent says about a daily plan: less than ideal points, medicine-related reporting, fewer alternatives. */
+export function planNotes(plan: AnyObj | null | undefined, lang: Lang, index = 0): string[] {
+  const p = plan?.food?.plans?.[index] ?? {}, a = plan?.food?.alternatives ?? {};
+  const text = (n: AnyObj, base = "") => String((lang === "ar" ? n[`${base}ar`] : n[`${base}en`]) || n[`${base}en`] || "");
+  return [...new Set([...(p.quality_notes ?? []).map((n: AnyObj) => text(n)), ...(p.nutrition_notes ?? []).map((n: AnyObj) => text(n, "text_")),
+    a.reason_en ? text(a, "reason_") : ""].filter(Boolean))] as string[];
+}
+/** REC18: today's exercise permission next to the weekly plan, and what happened to each activity the user asked for. */
+export function weekNotes(plan: AnyObj | null | undefined, lang: Lang): { today: string | null; allowed: boolean; preferences: string[] } {
+  const w = plan?.integrated?.weekly_plan ?? {}, text = (n: AnyObj) => String((lang === "ar" ? n?.ar : n?.en) || n?.en || "");
+  return { today: text(w.today) || null, allowed: w.today?.allowed !== false, preferences: (w.preference_notes ?? []).map(text).filter(Boolean) };
 }
 
 const PENDING = /not_specified_pending_specialist_review/;

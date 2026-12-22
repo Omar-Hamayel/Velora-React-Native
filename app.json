@@ -45,9 +45,12 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#ffffff",
+          "image": "./assets/images/logo.png",
+          "imageWidth": 200
         }
-      ]
+      ],
+      "@react-native-community/datetimepicker"
     ]
   }
 }

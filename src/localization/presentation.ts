@@ -28,7 +28,7 @@ export function presentationLabel(group: Group, value: string, lang: Language): 
   }
   const values = presentationResources[lang][group] as Record<string, string>;
   if (Object.hasOwn(values, value)) return values[value];
-  if (group === "unit") return value; // Never replace an unrecognised medical unit or imply conversion.
+  if (group === "unit") return value === "mL/min/1.73m2" ? "mL/min/1.73 m²" : value; // Never replace an unrecognised medical unit or imply conversion.
   // A server-authored sentence (e.g. an intensity with its source) retains its exact meaning.
   // Unrecognised machine tokens get a neutral display label; the response retains the original token.
   if (/\s/.test(value) || /[\u0600-\u06ff]/.test(value)) return value;

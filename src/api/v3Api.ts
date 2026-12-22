@@ -71,16 +71,20 @@ export function getRecommendationsV3(categories: Category[] = CATEGORIES, refres
   });
 }
 
-// Another request can own the per-account generation lock. Read its result once after a short wait;
-// never force another generation on retry, retry other errors, or switch the retry to a different account.
+// Another request can own the per-account generation lock (for example the automatic refresh after a saved value). Its
+// result is read as soon as it is ready: REC18 keeps waiting up to the time one generation may take, instead of failing
+// after one retry. Never force another generation on retry, retry other errors, or switch to a different account.
+const GENERATION_WAIT_MS = 120000;
 async function generationRead<T>(read: (retry: boolean) => Promise<T>): Promise<T> {
   const session=getAuthToken();
-  try { return await read(false); }
-  catch(error) {
-    if (!(error instanceof ApiError) || error.status!==409) throw error;
-    await new Promise(resolve=>setTimeout(resolve,2000));
-    if(getAuthToken()!==session) throw error;
-    return read(true);
+  const until=Date.now()+GENERATION_WAIT_MS;
+  for(let retry=false;;retry=true) {
+    try { return await read(retry); }
+    catch(error) {
+      if (!(error instanceof ApiError) || error.status!==409 || Date.now()>=until) throw error;
+      await new Promise(resolve=>setTimeout(resolve,2000));
+      if(getAuthToken()!==session) throw error;
+    }
   }
 }
 
@@ -112,9 +116,10 @@ export type HealthProfileV3 = {
   complications: { id: number; code: string; diagnosed_at?: string | null }[];
   medications: { id: number; name: string; dose?: string | null; medication_class?: string | null; active: boolean;
     // REC13B: the classes the engine receives (chosen class, else from the name) and how they were obtained
-    engine_classes?: string[]; class_source?: "user_selected" | "name_dictionary" | "unclassified" }[];
-  measurements: { name: string; value: number; unit: string; measured_at: string; source: string; value_status: string }[];
-  vocabulary: { medication_classes: string[]; complications: string[]; measurements: string[] };
+    formulation?: string | null; engine_classes?: string[]; class_source?: "user_selected" | "name_dictionary" | "unclassified" }[];
+  measurements: { name: string; value: number; unit: string; measured_at: string; source: string; value_status: string;
+    id?: number; context?: string | null }[];
+  vocabulary: { medication_classes: string[]; complications: string[]; measurements: string[]; measurement_contexts?: string[] };
 };
 export const getHealthProfileV3 = () => apiRequest<HealthProfileV3>("/api/v3/health-profile");
 export const updateHealthProfileV3 = (patch: Record<string, unknown>) =>
@@ -129,11 +134,21 @@ export const MEASUREMENT_UNITS: Record<string, string> = {
   mscoff_yes: "count", paid5_total: "score",
   daily_steps: "steps/day", resting_heart_rate: "bpm", exercise_heart_rate: "bpm", weekly_activity_minutes: "min/week",
   sedentary_minutes: "min/day", sleep_duration: "h/night", waist_circumference: "cm", weight: "kg", random_glucose: "mg/dL",
+  premeal_glucose: "mg/dL", postmeal_glucose: "mg/dL",
   // REC-08 (Q15): kidney and potassium results (lab report, entered with the test date)
   serum_potassium: "mmol/L", egfr: "mL/min/1.73m2", uacr: "mg/g" };
-export const addMeasurementV3 = (name: string, value: number, measuredAt: string, source = "user_entry") =>
-  apiRequest("/api/v3/health-profile/measurements", { method: "POST",
-    body: JSON.stringify({ name, value, unit: MEASUREMENT_UNITS[name], measuredAt, source, valueStatus: source === "device" ? "observed" : "user_reported" }) });
+const measurementBody = (name: string, value: number, measuredAt: string, source: string, context?: string | null) =>
+  JSON.stringify({ name, value, unit: MEASUREMENT_UNITS[name], measuredAt, source, valueStatus: source === "device" ? "observed" : "user_reported",
+    ...(context ? { context } : {}) });
+export const addMeasurementV3 = (name: string, value: number, measuredAt: string, source = "user_entry", context?: string | null) =>
+  apiRequest<{ id: number }>("/api/v3/health-profile/measurements", { method: "POST", body: measurementBody(name, value, measuredAt, source, context) });
+// REC18: the stored readings of some measurements (newest first), and correcting or removing one's own reading
+export type StoredMeasurement = { id: number; name: string; value: number; unit: string; measured_at: string; source: string; value_status: string; context?: string | null };
+export const getMeasurementsV3 = (names: string[], take = 200) =>
+  apiRequest<{ measurements: StoredMeasurement[] }>(`/api/v3/health-profile/measurements?names=${names.join(",")}&take=${take}`);
+export const updateMeasurementV3 = (id: number, name: string, value: number, measuredAt: string, source = "user_entry", context?: string | null) =>
+  apiRequest<StoredMeasurement>(`/api/v3/health-profile/measurements/${id}`, { method: "PUT", body: measurementBody(name, value, measuredAt, source, context) });
+export const deleteMeasurementV3 = (id: number) => apiRequest(`/api/v3/health-profile/measurements/${id}`, { method: "DELETE" });
 
 // ---------------------------------------------------------------- food camera and meals
 export type FoodCandidate = { rank: number; label: string; display_name: string; name_ar?: string | null; kb_food_id?: string | null;

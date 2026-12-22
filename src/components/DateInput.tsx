@@ -1,59 +1,18 @@
-import { translate, normalizeDigits, i18n } from "../localization/core";
+import { translate, i18n } from "../localization/core";
 import React, { useState } from "react";
-import { Keyboard, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
-import { Text, TextInput } from "./LocalizedText";
+import { Keyboard, Modal, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Text } from "./LocalizedText";
 import LocalizedView from "./LocalizedView";
+import { ddmmyyyyToIso, isValidOrEmptyDate } from "./dateText";
+import PickerField from "./PickerField";
+import PickerSheet from "./PickerSheet";
+import { nativePicker } from "./nativePicker";
+import { dateLabel, dateText } from "../v3/timing";
 import { Ionicons } from "@expo/vector-icons";
 
-const COLORS = {
-  black: "#1A1A1A",
-  gray: "#6B7280",
-  grayLight: "#9CA3AF",
-  border: "#E4E7E7",
-  error: "#D64545",
-  white: "#FFFFFF",
-};
+const COLORS = { black: "#1A1A1A", gray: "#6B7280" };
 
-const DATE_REGEX = /^(\d{2})\/(\d{2})\/(\d{4})$/;
-
-// Same digit-only auto-formatting used for Date of Birth in sign-up, so a
-// user can never type an unpadded/ambiguous date like "2026-10-5" — typing
-// is always coerced into a complete DD/MM/YYYY shape.
-export function formatDateDigits(text: string): string {
-  const digits = normalizeDigits(text).replace(/\D/g, "").slice(0, 8);
-  if (digits.length > 4) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-  if (digits.length > 2) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  return digits;
-}
-
-// This app's dates are always optional on these forms (unlike DOB), so an
-// empty value is valid — only a partially/incorrectly filled date is not.
-export function isValidOrEmptyDate(value: string): boolean {
-  if (value.trim() === "") return true;
-  const match = DATE_REGEX.exec(value);
-  if (!match) return false;
-  const day = parseInt(match[1], 10);
-  const month = parseInt(match[2], 10);
-  const year = parseInt(match[3], 10);
-  const date = new Date(year, month - 1, day);
-  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
-}
-
-// Converts a valid "DD/MM/YYYY" to the "YYYY-MM-DD" the API expects.
-export function ddmmyyyyToIso(value: string): string | undefined {
-  const match = DATE_REGEX.exec(value);
-  if (!match) return undefined;
-  const [, day, month, year] = match;
-  return `${year}-${month}-${day}`;
-}
-
-// Converts an ISO date ("YYYY-MM-DDT...") back to "DD/MM/YYYY" for display.
-export function isoToDdmmyyyy(iso: string | null | undefined): string {
-  if (!iso || iso.startsWith("0001")) return "";
-  const [year, month, day] = iso.slice(0, 10).split("-");
-  if (!year || !month || !day) return "";
-  return `${day}/${month}/${year}`;
-}
+export { ddmmyyyyToIso, isoToDdmmyyyy, isValidOrEmptyDate } from "./dateText";
 
 export default function DateInput({
   label,
@@ -64,6 +23,9 @@ export default function DateInput({
   maximumDate,
   initialDate,
   errorMessage,
+  optional = false,
+  hint,
+  testID = "date-input",
 }: {
   label: string;
   value: string;
@@ -73,7 +35,14 @@ export default function DateInput({
   maximumDate?: Date;
   initialDate?: Date;
   errorMessage?: string;
+  /** an optional date can be cleared */
+  optional?: boolean;
+  hint?: string;
+  testID?: string;
 }) {
+  // REC18: the platform's own picker; the in-app calendar below is the fallback of the web preview and of older builds
+  const native = nativePicker();
+  const [iosDraft, setIosDraft] = useState<Date | null>(null);
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(new Date());
   const [mode, setMode] = useState<"days" | "months" | "years">("days");
@@ -86,6 +55,13 @@ export default function DateInput({
     let selected = iso ? new Date(Number(iso.slice(0,4)), Number(iso.slice(5,7))-1, Number(iso.slice(8,10)), 12) : initialDate ?? new Date();
     if (maximumDate && dateNumber(selected) > dateNumber(maximumDate)) selected = maximumDate;
     if (minimumDate && dateNumber(selected) < dateNumber(minimumDate)) selected = minimumDate;
+    if (native && Platform.OS === "android") {
+      // a date of birth starts on the list of years
+      native.DateTimePickerAndroid.open({ mode: "date", value: selected, minimumDate, maximumDate, startOnYearSelection: !value && !!initialDate,
+        onValueChange: (_event, date) => onChangeText(dateText(date)) });
+      return;
+    }
+    if (native && Platform.OS === "ios") { setIosDraft(selected); return; }
     setMonth(new Date(selected.getFullYear(), selected.getMonth(), 1, 12));
     setMode("days"); setOpen(true);
   };
@@ -98,26 +74,18 @@ export default function DateInput({
     (!minimumDate || dateNumber(new Date(targetYear, targetMonth + 1, 0)) >= dateNumber(minimumDate)) &&
     (!maximumDate || dateNumber(new Date(targetYear, targetMonth, 1)) <= dateNumber(maximumDate));
   const selectedDate = (day: number) => `${String(day).padStart(2,"0")}/${String(monthIndex+1).padStart(2,"0")}/${year}`;
+  const Ios = native && Platform.OS === "ios" ? native.default : null;
   return (
-    <View style={styles.wrap}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={[styles.inputRow, invalid && styles.inputRowError]}>
-        <TextInput
-          accessibilityLabel={label}
-          style={styles.input}
-          placeholder={translate("screens.DateInput.ddMmYyyy")}
-          placeholderTextColor={COLORS.grayLight}
-          keyboardType="number-pad"
-          maxLength={10}
-          value={value}
-          onChangeText={(text) => onChangeText(formatDateDigits(text))}
-        />
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={translate("dateUi.open", {field:label})}
-          onPress={openCalendar} style={styles.calendarButton} hitSlop={8}>
-          <Ionicons name="calendar-outline" size={21} color="#14919B" />
-        </TouchableOpacity>
-      </View>
-      {invalid && <Text style={styles.errorText}>{errorMessage ?? translate("screens.DateInput.enterAValidDateDdMmYyyy")}</Text>}
+    <>
+      <PickerField label={label} value={isValidOrEmptyDate(value) ? dateLabel(value, locale) : value} placeholder={translate("rec18.picker.chooseDate")}
+        icon="calendar-outline" onPress={openCalendar} onClear={optional ? () => onChangeText("") : undefined}
+        clearLabel={translate("rec18.picker.clearDate")} invalid={invalid} error={errorMessage ?? translate("rec18.picker.chooseValidDate")}
+        hint={hint} testID={testID} openLabel={translate("dateUi.open", { field: label })} />
+      {iosDraft && Ios && (
+        <PickerSheet title={label} onCancel={() => setIosDraft(null)} onDone={() => { onChangeText(dateText(iosDraft)); setIosDraft(null); }}>
+          <Ios mode="date" display={initialDate ? "spinner" : "inline"} value={iosDraft} minimumDate={minimumDate} maximumDate={maximumDate}
+            locale={locale} themeVariant="light" accentColor="#14919B" onValueChange={(_event, date) => setIosDraft(date)} />
+        </PickerSheet>)}
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <LocalizedView style={styles.backdrop}><View testID="date-calendar" style={styles.calendar} accessibilityViewIsModal>
           <Text style={styles.calendarTitle}>{label}</Text>
@@ -166,7 +134,7 @@ export default function DateInput({
           </TouchableOpacity>
         </View></LocalizedView>
       </Modal>
-    </View>
+    </>
   );
 }
 
@@ -187,39 +155,4 @@ const styles = StyleSheet.create({
   chosen: {backgroundColor:"#DDF3ED"},
   disabled: {opacity:0.3},
   closeButton: {alignSelf:"flex-end",paddingHorizontal:14,paddingVertical:12},
-  wrap: {
-    width: "100%",
-    marginTop: 14,
-  },
-  label: {
-    fontSize: 12.5,
-    fontWeight: "600",
-    color: COLORS.black,
-  },
-  inputRow: {
-    marginTop: 7,
-    flexDirection: "row",
-    alignItems: "center",
-    height: 44,
-    borderWidth: 1.5,
-    borderColor: COLORS.border,
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    backgroundColor: COLORS.white,
-    gap: 8,
-  },
-  inputRowError: {
-    borderColor: COLORS.error,
-  },
-  input: {
-    flex: 1,
-    fontSize: 14,
-    color: COLORS.black,
-    height: "100%",
-  },
-  errorText: {
-    marginTop: 5,
-    fontSize: 11.5,
-    color: COLORS.error,
-  },
 });

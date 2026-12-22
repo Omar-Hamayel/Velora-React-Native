@@ -135,7 +135,7 @@ async function request<T>(path: string, options: RequestInit = {}, timeoutMs = 2
         : describeFailure(response.status, data, options.method ?? "GET", path, debugErrors), response.status);
     }
     if(options.method && options.method!=="GET" && /^\/api\/User\/(LabResult|BloodPressureReading|Medication)(\/|$)/.test(path)) {
-      void import("../reminders/sync").then(m=>m.refreshDeviceReminders()).catch(()=>undefined);
+      void import("../reminders/sync").then(m=>m.requestReminderSync()).catch(()=>undefined);
     }
     return data as T;
   } catch (error) {
@@ -361,31 +361,21 @@ export function updateUserHealthProfile(id: number, payload: BodyInfoRequest): P
   });
 }
 
-/** REC13C: saves only the explicit NASEM activity category (the other profile fields are sent back unchanged).
- * Saving changes the plan fingerprint in the Backend, so the next plan request regenerates the meal plan. */
-export async function saveNasemActivityCategory(category: NasemActivityCategory): Promise<unknown> {
+/** REC18: saves only the given body or lifestyle answers. The stored record is read first and every other value is sent back
+ * exactly as stored, so an edit never overwrites a value the user did not change (and the server keeps its date). */
+export async function patchUserHealthProfile(changes: Partial<BodyInfoRequest>): Promise<void> {
   const p = await getUserHealthProfile();
   if (!p) throw new Error("no health profile");
   const activityLevel = activityLevelFromLabel(p.activityLevel);
   const stressLevel = stressLevelFromLabel(p.stressLevel);
   if (!activityLevel || !stressLevel) throw new Error("incomplete health profile");
-  return updateUserHealthProfile(p.id, { heightCm: p.heightCm, weightKg: p.weightKg, waistCircumferenceCm: p.waistCircumferenceCm,
-    activityLevel, sleepHours: p.sleepHours, waterIntakeLitersPerDay: p.waterIntakeLitersPerDay, isSmoker: p.isSmoker, stressLevel,
-    nasemActivityCategory: category });
+  await updateUserHealthProfile(p.id, { heightCm: p.heightCm, weightKg: p.weightKg, waistCircumferenceCm: p.waistCircumferenceCm,
+    activityLevel, sleepHours: p.sleepHours, waterIntakeLitersPerDay: p.waterIntakeLitersPerDay, isSmoker: p.isSmoker, stressLevel, ...changes });
 }
-
-/** REC13D-AM: saves only the regional food preference (the other profile fields are sent back unchanged). Saving
- * changes the context fingerprint in the Backend, so recommendations and the plan are regenerated on the next request. */
-export async function saveRegionalFoodPreference(preference: RegionalFoodPreference): Promise<unknown> {
-  const p = await getUserHealthProfile();
-  if (!p) throw new Error("no health profile");
-  const activityLevel = activityLevelFromLabel(p.activityLevel);
-  const stressLevel = stressLevelFromLabel(p.stressLevel);
-  if (!activityLevel || !stressLevel) throw new Error("incomplete health profile");
-  return updateUserHealthProfile(p.id, { heightCm: p.heightCm, weightKg: p.weightKg, waistCircumferenceCm: p.waistCircumferenceCm,
-    activityLevel, sleepHours: p.sleepHours, waterIntakeLitersPerDay: p.waterIntakeLitersPerDay, isSmoker: p.isSmoker, stressLevel,
-    regionalFoodPreference: preference });
-}
+/** REC13C: saves only the explicit NASEM activity category; the next plan request regenerates the meal plan. */
+export const saveNasemActivityCategory = (category: NasemActivityCategory) => patchUserHealthProfile({ nasemActivityCategory: category });
+/** REC13D-AM: saves only the regional food preference. */
+export const saveRegionalFoodPreference = (preference: RegionalFoodPreference) => patchUserHealthProfile({ regionalFoodPreference: preference });
 
 export type DiseaseType = "type_2_diabetes" | "hypertension" | "hypercholesterolemia" | "insulin_resistance";
 export const SUPPORTED_CONDITIONS: { code: DiseaseType; label: string }[] = [
@@ -483,7 +473,7 @@ export function setWeatherConsent(useWeather: boolean, coordinates?: {latitude: 
 }
 export type ReminderKind = "glucose"|"blood_pressure"|"lab"|"medication";
 export type ReminderRequest = {kind:ReminderKind;medicationId?:number|null;intervalDays:number;startDate:string;localTime:string;timeZoneId:string;enabled:boolean};
-export type ReminderRecord = ReminderRequest & {id:number};
+export type ReminderRecord = ReminderRequest & {id:number;medicationName?:string|null;medicationEndDate?:string|null};
 export function getReminders():Promise<ReminderRecord[]> {return request("/api/User/Reminder");}
 export function saveReminder(value:ReminderRequest):Promise<ReminderRecord> {return request("/api/User/Reminder",{method:"POST",body:JSON.stringify(value)});}
 export function deleteReminder(id:number):Promise<void> {return request(`/api/User/Reminder/${id}`,{method:"DELETE"});}
@@ -538,7 +528,7 @@ export type LabResultRequest = {
   hdl?: number;
   triglycerides?: number;
   fastingInsulin?: number;
-  testDate?: string; // ISO "YYYY-MM-DD"
+  testDate?: string; // ISO instant, or "YYYY-MM-DD" when the time is not known (the server requires it)
 };
 
 export type MeasurementAlert = {code:string;measurement:string;value:number;secondValue:number|null;unit:string;measuredAt:string;sourceUrl:string};
@@ -579,8 +569,9 @@ export type BloodPressureReadingRequest = {
   systolic: number;
   diastolic: number;
   pulse?: number;
-  measuredAt?: string; // ISO "YYYY-MM-DD"
+  measuredAt?: string; // ISO instant, or "YYYY-MM-DD" when the time is not known
   notes?: string;
+  context?: string | null; // REC18: resting | before_exercise | after_exercise | other
 };
 
 export type BloodPressureReadingRecord = BloodPressureReadingRequest & {
@@ -620,6 +611,12 @@ export function deleteBloodPressureReading(id: number): Promise<void> {
 export type MedicationRequest = {
   name: string;
   dose?: string;
+  // REC18: structured dose, strength and form
+  doseAmount?: number | null;
+  doseUnit?: string | null;
+  strengthAmount?: number | null;
+  strengthUnit?: string | null;
+  formulation?: string | null;
   frequency?: string;
   relatedDisease?: string;
   startDate?: string; // ISO "YYYY-MM-DD"

@@ -9,12 +9,14 @@ import { Text } from "../components/LocalizedText";
 import type { Category, FeedbackAction, RecommendationItem, RecommendationsResponse } from "../api/v3Api";
 import { directTodaySafety, type Lang } from "./display";
 import { categoryView } from "./experience";
+import MissingInformation from "./MissingInformation";
+import type { MissingField } from "./plan";
 import RecommendationCard, { CATEGORY_COLOR, CATEGORY_ICON } from "./RecommendationCard";
 import { Button, Card, COLORS, IconBadge, Pill, s } from "./ui";
 
 export default function RecommendationBoard({ data, category, lang, marks, onFeedback, onOpenProfile, readOnly }: {
   data: RecommendationsResponse; category: Category; lang: Lang; marks?: Record<string, FeedbackAction>;
-  onFeedback?: (item: RecommendationItem, a: FeedbackAction, rating?: number) => Promise<boolean>; onOpenProfile?: () => void;
+  onFeedback?: (item: RecommendationItem, a: FeedbackAction, rating?: number) => Promise<boolean>; onOpenProfile?: (field?: MissingField) => void;
   readOnly?: boolean }) {
   const c = data.categories[category];
   const view = categoryView(c, lang);
@@ -41,8 +43,9 @@ export default function RecommendationBoard({ data, category, lang, marks, onFee
         </View>
         {view.details.map((d, i) => <Text key={i} style={s.muted}>• {d}</Text>)}
         {!!view.notice && <Pill tone="blue" icon="language-outline" label={view.notice} />}
-        {view.action === "profile" && onOpenProfile && (
-          <Button kind="ghost" icon="create-outline" label={translate("v3.updateProfile")} onPress={onOpenProfile} />)}
+        {!!view.missing?.length && <MissingInformation prefix={`category-${category}`} rows={view.missing} onOpen={readOnly ? undefined : onOpenProfile} />}
+        {!view.missing?.length && view.action === "profile" && onOpenProfile && (
+          <Button kind="ghost" icon="create-outline" label={translate("v3.updateProfile")} onPress={() => onOpenProfile()} />)}
       </Card>
       {(c?.items ?? []).map(item => (
         <RecommendationCard key={item.id} item={item} lang={lang} previous={marks?.[item.id] ?? null} readOnly={readOnly}

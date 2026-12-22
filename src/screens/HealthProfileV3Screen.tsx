@@ -1,245 +1,279 @@
-// STEP 5E: the extra health information the personalised engine needs and the app did not store before:
-// medication classes and whether the list is complete, assessed complications, medical clearance, limitations,
-// allergies, dietary and exercise preferences, equipment, time, and activity measurements (steps, weekly activity
-// minutes, resting heart rate, sleep) plus a non-fasting glucose reading. Only values the user types are saved, with the
-// time of entry; an empty field saves nothing (missing stays missing).
-import React, { useEffect, useRef, useState } from "react";
+// REC18: the Health Profile. Everything the recommendations use, in eight sections: personal, conditions, measurements and
+// labs, medicines and reminders, nutrition, physical activity, sleep and lifestyle, and connected health data. One section is
+// open at a time; its changes are saved together and only what changed is sent. Records with their own screen (lab results,
+// blood pressure, medicines, reminders, connected data) are linked, not entered twice.
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { ActivityIndicator, ScrollView, View } from "react-native";
-import { Text, TextInput } from "../components/LocalizedText";
+import { Text } from "../components/LocalizedText";
 import LocalizedView from "../components/LocalizedView";
 import ErrorBanner from "../components/ErrorBanner";
-import { translate } from "../localization/core";
-import { addComplicationV3, addMeasurementV3, getHealthProfileV3, removeComplicationV3, setMedicationClassV3, updateHealthProfileV3,
-  type HealthProfileV3 } from "../api/v3Api";
-import { Button, Card, Chip, COLORS, Header, s } from "../v3/ui";
-import { parseMeasurement } from "../v3/display";
-import { labDateIso } from "../v3/timing";
-import { testingCopy } from "../localization/rec12f";
-import { measurementDateLabel, presentationLabel } from "../localization/presentation";
-import { getUserHealthProfile, nasemCategoryFromLabel, regionalPreferenceFromLabel, saveNasemActivityCategory,
-  saveRegionalFoodPreference, type NasemActivityCategory, type RegionalFoodPreference } from "../api/authApi";
-import NasemActivityPicker from "../components/NasemActivityPicker";
+import FormField from "../components/FormField";
+import WhenFields from "../components/WhenFields";
+import UserConditions from "../components/UserConditions";
+import NasemActivityPicker, { nasemCategoryTitle } from "../components/NasemActivityPicker";
 import RegionalPreferencePicker from "../components/RegionalPreferencePicker";
+import { useUnsavedGuard } from "../components/unsaved";
+import { medicalNumber, translate } from "../localization/core";
+import { measurementName, presentationLabel } from "../localization/presentation";
+import { addComplicationV3, addMeasurementV3, getHealthProfileV3, removeComplicationV3, setMedicationClassV3, updateHealthProfileV3, type HealthProfileV3 } from "../api/v3Api";
+import { activityLevelFromLabel, ApiError, getBloodPressureReadings, getCurrentUser, getLabResults, getReminders, getUserDiseases, getUserHealthProfile, nasemCategoryFromLabel,
+  patchUserHealthProfile, regionalPreferenceFromLabel, stressLevelFromLabel, SUPPORTED_CONDITIONS, type ActivityLevel, type BloodPressureReadingRecord, type NasemActivityCategory,
+  type RegionalFoodPreference, type StressLevel, type UserHealthProfileRecord } from "../api/authApi";
+import { KIDNEY_NAMES, labEntries, latestValues } from "../labs/labEntries";
+import { dateLabel, localDateAndTime, measuredAtPayload, nowFields, timeKey, whenProblem } from "../v3/timing";
+import { isoToDdmmyyyy } from "../components/dateText";
+import { Button, Card, Chip, COLORS, EmptyState, Header, s, useBottomInset } from "../v3/ui";
+import { Choices, Fact, LinkRow, ProfileSection, SaveBar, WordPicker } from "../profile/parts";
+import { sectionFor, SECTIONS, wordLabel, type SectionKey } from "../profile/vocabulary";
 
-/** REC13B (D1): the field a plan asked for (``field``) and the card that holds it (``section``). */
+/** REC13B (D1): the field a plan asked for (``field``) and the section that holds it (``section``). */
 export type ProfileFocus = { field: string; section: string };
 
-const splitList = (t: string) => t.split(/[,،]/).map(x => x.trim()).filter(Boolean);
+type Draft = {
+  height: string; weight: string; waist: string; water: string; sleep: string; smoker: boolean | null; stress: StressLevel | null; activityLevel: ActivityLevel | null;
+  nasem: NasemActivityCategory | null; regional: RegionalFoodPreference | null; allergies: string[]; diet: string | null;
+  fitness: string; setting: string | null; limitations: string[]; equipment: string[]; preferences: string[]; minutes: string;
+  steps: string; heartRate: string; weekly: string;
+  glucose: string; glucoseContext: string; measuredAt: string; time: string };
+/** What the server accepts (typing errors), not a normal range. */
+const LIMITS: Partial<Record<keyof Draft, [number, number]>> = { height: [100, 250], weight: [20, 350], waist: [40, 250], water: [0, 15], sleep: [0, 24], minutes: [1, 600],
+  steps: [0, 100000], heartRate: [25, 220], weekly: [0, 5000], glucose: [10, 1000] };
+const FIELDS: Record<SectionKey, (keyof Draft)[]> = { personal: ["height", "weight", "waist"], conditions: [], measurements: ["glucose"], medications: [],
+  nutrition: ["allergies", "diet", "regional", "water"], activity: ["nasem", "activityLevel", "fitness", "minutes", "preferences", "equipment", "setting", "limitations", "steps", "heartRate", "weekly"],
+  lifestyle: ["sleep", "stress", "smoker"], connected: [] };
+const ICON = { personal: "person-outline", conditions: "heart-outline", measurements: "flask-outline", medications: "medkit-outline", nutrition: "nutrition-outline",
+  activity: "walk-outline", lifestyle: "moon-outline", connected: "watch-outline" } as const;
+const GLUCOSE_CONTEXTS = ["random", "before_meal", "after_meal", "before_exercise", "low_symptoms_gone"] as const;
+const ACTIVITY_LEVELS: ActivityLevel[] = ["Sedentary", "Light", "Moderate", "Active", "VeryActive"];
+const MINUTES = [15, 20, 30, 45, 60];
 
-/** REC-12B: how each kind of information is used by the recommendation engine (verified against the engine with fictional profiles:
- * docs/ml/v2/rec12b/measurement_effects_s1.md and _s6.md in the Agent repository). Shown so a user knows why a value matters before and after saving it. */
-const EFFECTS: [string, string][] = [["bloodPressure", "safety"], ["glucose", "safety"], ["hba1c", "scoring"],
-  ["cholesterol", "information"], ["weight", "scoring"], ["activity", "scoring"], ["sleep", "scoring"], ["medications", "safety"],
-  ["conditions", "eligibility"]];
+const draftOf = (p: HealthProfileV3, b: UserHealthProfileRecord | null): Draft => ({
+  height: b ? String(b.heightCm) : "", weight: b ? String(b.weightKg) : "", waist: b ? String(b.waistCircumferenceCm) : "", water: b ? String(b.waterIntakeLitersPerDay) : "",
+  sleep: b ? String(b.sleepHours) : "", smoker: b?.isSmoker ?? null, stress: b ? stressLevelFromLabel(b.stressLevel) : null, activityLevel: b ? activityLevelFromLabel(b.activityLevel) : null,
+  nasem: nasemCategoryFromLabel(b?.nasemActivityCategory), regional: regionalPreferenceFromLabel(b?.regionalFoodPreference), allergies: p.allergies, diet: p.dietary_pattern ?? null,
+  fitness: p.fitness_level, setting: p.indoor_outdoor_preference ?? null, limitations: p.physical_limitations, equipment: p.available_equipment, preferences: p.exercise_preferences,
+  minutes: p.available_minutes_per_day ? String(p.available_minutes_per_day) : "", steps: "", heartRate: "", weekly: "", glucose: "", glucoseContext: "", ...nowFields() });
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, focus }: { onBack: () => void;
-  onOpenRecommendations?: () => void; focus?: ProfileFocus | null }) {
-  // REC13B (D1): opened from a plan that needs a field: scroll to its card, focus it, and after it is saved go back to
-  // the plan, which is rebuilt from the saved record (the Backend fingerprint changes, so no stored plan is reused)
-  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
-  const sectionY = useRef<Record<string, number>>({});
-  const at = (section: string) => ({ onLayout: (e: { nativeEvent: { layout: { y: number } } }) => {
-    sectionY.current[section] = e.nativeEvent.layout.y;
-    if (focus?.section === section) scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 12), animated: true });
-  } });
-  const focused = (section: string) => focus?.section === section ? { borderWidth: 2, borderColor: COLORS.teal } : undefined;
+export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, focus, onOpenLabs, onOpenBloodPressure, onOpenMedications, onOpenReminders, onOpenConnected }: {
+  onBack: () => void; onOpenRecommendations?: () => void; focus?: ProfileFocus | null; onOpenLabs?: () => void; onOpenBloodPressure?: () => void; onOpenMedications?: () => void;
+  onOpenReminders?: () => void; onOpenConnected?: () => void }) {
   const { i18n } = useTranslation();
-  const lang = i18n.language === "ar" ? "ar" : "en";
-  const copy = testingCopy[lang];
+  const lang = i18n.language === "ar" ? "ar" : "en", sep = lang === "ar" ? "، " : ", ", bottom = useBottomInset();
   const [p, setP] = useState<HealthProfileV3 | null>(null);
+  const [body, setBody] = useState<UserHealthProfileRecord | null>(null);
+  const [conditions, setConditions] = useState<string[]>([]);
+  const [latest, setLatest] = useState<{ labs: ReturnType<typeof latestValues>; bp: BloodPressureReadingRecord | null; reminders: number }>({ labs: [], bp: null, reminders: 0 });
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [stored, setStored] = useState<Draft | null>(null);
+  const [timeChosen, setTimeChosen] = useState(false);
+  const wanted = sectionFor(focus?.section, focus?.field);
+  const [open, setOpen] = useState<SectionKey | null>(wanted);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [allergies, setAllergies] = useState("");
-  const [limitations, setLimitations] = useState("");
-  const [equipment, setEquipment] = useState("");
-  const [prefs, setPrefs] = useState("");
-  const [minutes, setMinutes] = useState("");
-  const [steps, setSteps] = useState("");
-  const [hr, setHr] = useState("");
-  const [weekly, setWeekly] = useState("");
-  const [sleep, setSleep] = useState("");
-  const [glucose, setGlucose] = useState("");
-  const [potassium, setPotassium] = useState("");
-  const [egfr, setEgfr] = useState("");
-  const [uacr, setUacr] = useState("");
-  const [labDate, setLabDate] = useState("");
+  const [busy, setBusy] = useState(false);
   const [changed, setChanged] = useState(false);
-  // REC13C (signed Q17): the explicit NASEM physical activity category (stored on the health profile)
-  const [nasem, setNasem] = useState<NasemActivityCategory | null>(null);
-  // REC13D-AM: optional regional food preference (stored on the health profile; familiarity only)
-  const [regional, setRegional] = useState<RegionalFoodPreference | null>(null);
-  const [showEffects, setShowEffects] = useState(false);
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const jumped = useRef(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     try {
-      const d = await getHealthProfileV3(); setP(d);
-      setAllergies(d.allergies.join(", ")); setLimitations(d.physical_limitations.join(", "));
-      setEquipment(d.available_equipment.join(", ")); setPrefs(d.exercise_preferences.join(", "));
-      setMinutes(d.available_minutes_per_day ? String(d.available_minutes_per_day) : "");
-      const hp = await getUserHealthProfile().catch(() => null);
-      setNasem(nasemCategoryFromLabel(hp?.nasemActivityCategory));
-      setRegional(regionalPreferenceFromLabel(hp?.regionalFoodPreference));
+      const [d, b] = await Promise.all([getHealthProfileV3(), getUserHealthProfile().catch(() => null)]);
+      const next = draftOf(d, b);
+      setP(d); setBody(b); setDraft(next); setStored(next); setTimeChosen(false);
+      // the summaries below the titles; a failure leaves them out and never hides the profile
+      void Promise.all([getUserDiseases().catch(() => []), getLabResults().catch(() => []), getBloodPressureReadings().catch(() => []), getReminders().catch(() => [])]).then(([dis, labs, bp, rem]) => {
+        setConditions(dis.filter(x => x.isDiagnosed).map(x => { const known = SUPPORTED_CONDITIONS.find(c => c.code === x.conditionCode); return known ? translate(known.label) : x.diseaseName; }));
+        const kidney = d.measurements.filter(m => KIDNEY_NAMES.includes(m.name)).map((m, i) => ({ ...m, id: m.id ?? -i - 1 }));
+        setLatest({ labs: latestValues(labEntries(labs, kidney)), bp: [...bp].sort((x, y) => timeKey(y.measuredAt) - timeKey(x.measuredAt) || y.id - x.id)[0] ?? null, reminders: rem.filter(r => r.enabled).length });
+      });
     } catch (e) { setError((e as Error).message); }
-  };
-  useEffect(() => { void load(); }, []);
-  const act = async (fn: () => Promise<unknown>): Promise<boolean> => { setError(null); setNotice(null);
-    try { await fn(); await load(); setNotice(translate("v3.profile.saved")); setChanged(true); return true; }
-    catch (e) { setError((e as Error).message); return false; } };
+  }, []);
+  useEffect(() => { void load(); }, [load]);
 
-  if (!p) return <LocalizedView style={s.screen}><Header title={translate("v3.profile.title")} onBack={onBack} />
-    {error ? <ErrorBanner message={error} /> : <ActivityIndicator color={COLORS.teal} />}</LocalizedView>;
-  const update = (patch: Record<string, unknown>) => act(() => updateHealthProfileV3(patch));
+  const keys = open ? FIELDS[open] : [];
+  const edited = draft && stored ? keys.filter(k => !same(draft[k], stored[k])) : [];
+  const dirty = edited.length > 0;
+  const { dialog, guard } = useUnsavedGuard(dirty);
+  const set = (patch: Partial<Draft>) => setDraft(d => (d ? { ...d, ...patch } : d));
+  const reset = () => { setDraft(stored); setTimeChosen(false); };
+  const problem = (k: keyof Draft): string | null => {
+    const limit = LIMITS[k], text = String(draft?.[k] ?? "").trim();
+    if (!limit || !draft) return null;
+    if (!text) return stored?.[k] && k !== "minutes" ? translate("rec18.profile.required") : null;
+    const v = medicalNumber(text);
+    if (!Number.isFinite(v)) return translate("v3.profile.invalidNumber");
+    if (["steps", "heartRate", "minutes", "weekly"].includes(k) && !Number.isInteger(v)) return translate("rec18.bp.whole");
+    return v < limit[0] || v > limit[1] ? translate("rec18.profile.range", { min: limit[0], max: limit[1] }) : null;
+  };
+  const valid = edited.every(k => !problem(k)) && !(edited.includes("glucose") && !!whenProblem(draft!.measuredAt, draft!.time));
+
+  /** Runs one saving action, shows its result, and goes back to the plan that asked for the field once it is answered. */
+  const act = async (fn: () => Promise<unknown>, answered = false) => {
+    if (busy) return;
+    setBusy(true); setError(null); setNotice(null);
+    try { await fn(); await load(); setNotice(translate("v3.profile.saved")); setChanged(true); if (answered && onOpenRecommendations) onOpenRecommendations(); }
+    catch (e) { setError(e instanceof ApiError || e instanceof Error ? e.message : translate("errors.server")); }
+    finally { setBusy(false); }
+  };
+  const ANSWERS: Record<string, keyof Draft> = { available_minutes_per_day: "minutes", nasem_activity_category: "nasem", current_activity: "weekly", weight: "weight" };
+  const save = () => act(async () => {
+    const d = draft!, on = (k: keyof Draft) => edited.includes(k), num = (k: keyof Draft) => medicalNumber(String(d[k]));
+    const bodyPatch = { ...(on("height") && { heightCm: num("height") }), ...(on("weight") && { weightKg: num("weight") }), ...(on("waist") && { waistCircumferenceCm: num("waist") }),
+      ...(on("water") && { waterIntakeLitersPerDay: num("water") }), ...(on("sleep") && { sleepHours: num("sleep") }), ...(on("stress") && d.stress && { stressLevel: d.stress }),
+      ...(on("smoker") && d.smoker !== null && { isSmoker: d.smoker }), ...(on("activityLevel") && d.activityLevel && { activityLevel: d.activityLevel }),
+      ...(on("nasem") && { nasemActivityCategory: d.nasem }), ...(on("regional") && { regionalFoodPreference: d.regional }) };
+    const profilePatch = { ...(on("allergies") && { allergies: d.allergies }), ...(on("diet") && { dietaryPattern: d.diet }), ...(on("fitness") && { fitnessLevel: d.fitness }),
+      ...(on("setting") && { indoorOutdoorPreference: d.setting }), ...(on("limitations") && { physicalLimitations: d.limitations }), ...(on("equipment") && { availableEquipment: d.equipment }),
+      ...(on("preferences") && { exercisePreferences: d.preferences }), ...(on("minutes") && { availableMinutesPerDay: d.minutes.trim() ? num("minutes") : null }) };
+    if (Object.keys(bodyPatch).length) await patchUserHealthProfile(bodyPatch);
+    if (Object.keys(profilePatch).length) await updateHealthProfileV3(profilePatch);
+    const now = new Date().toISOString();
+    for (const [k, name] of [["steps", "daily_steps"], ["heartRate", "resting_heart_rate"], ["weekly", "weekly_activity_minutes"]] as const)
+      if (on(k) && d[k].trim()) await addMeasurementV3(name, num(k), now);
+    if (on("glucose")) {
+      const name = d.glucoseContext === "before_meal" ? "premeal_glucose" : d.glucoseContext === "after_meal" ? "postmeal_glucose" : "random_glucose";
+      await addMeasurementV3(name, num("glucose"), measuredAtPayload(d.measuredAt, d.time)!, "user_entry", d.glucoseContext || null);
+    }
+  }, !!focus && edited.includes(ANSWERS[focus.field]));
+
+  if (!p || !draft) return (
+    <LocalizedView style={s.screen}><Header title={translate("rec18.profile.title")} onBack={onBack} />
+      <View style={s.body}>{error ? <Card><EmptyState icon="cloud-offline-outline" title={translate("rec18.profile.loadFailed")} text={error} action={translate("common.retry")}
+        onAction={() => { setError(null); void load(); }} /></Card> : <ActivityIndicator color={COLORS.teal} accessibilityLabel={translate("common.loading")} />}</View></LocalizedView>);
+
+  const user = getCurrentUser();
+  const unit = (u: string) => presentationLabel("unit", u, lang);
+  const day = (raw: string) => dateLabel(localDateAndTime(raw).measuredAt, lang);
+  const active = p.medications.filter(m => m.active);
+  const none = translate("rec18.profile.notRecorded");
+  const list = (kind: Parameters<typeof wordLabel>[0], words: string[]) => words.map(w => wordLabel(kind, w)).join(sep);
+  const summary: Record<SectionKey, string> = {
+    personal: body ? [`${body.heightCm} ${unit("cm")}`, `${body.weightKg} ${unit("kg")}`, translate("rec18.profile.bmi", { value: Math.round(body.bmi * 10) / 10 })].join(" · ") : none,
+    conditions: conditions.length ? conditions.join(sep) : translate("rec18.profile.noConditions"),
+    measurements: [latest.bp ? `${translate("screens.BloodPressure.bloodPressure")} ${latest.bp.systolic}/${latest.bp.diastolic}` : "",
+      ...latest.labs.slice(0, 2).map(v => `${translate(`rec18.labs.test.${v.field.key}`)} ${v.value}`)].filter(Boolean).join(" · ") || none,
+    medications: [active.length ? active.map(m => m.name).join(sep) : translate("rec18.profile.noMedicines"), latest.reminders ? translate("rec18.profile.reminders", { count: latest.reminders }) : ""].filter(Boolean).join(" · "),
+    nutrition: [p.dietary_pattern ? translate(`v3.diet.${p.dietary_pattern}`, { defaultValue: p.dietary_pattern }) : "", p.allergies.length ? `${translate("v3.profile.allergies")}: ${list("allergy", p.allergies)}` : ""].filter(Boolean).join(" · ") || none,
+    activity: [stored?.nasem ? nasemCategoryTitle(stored.nasem) : translate("rec18.profile.activityUnanswered"), p.available_minutes_per_day ? translate("v3.plan.minutes", { n: p.available_minutes_per_day }) : "",
+      p.exercise_preferences.length ? list("activity", p.exercise_preferences) : ""].filter(Boolean).join(" · "),
+    lifestyle: body ? [translate("rec18.profile.sleepLine", { hours: body.sleepHours }), translate(body.isSmoker ? "rec18.profile.smoker" : "rec18.profile.nonSmoker")].join(" · ") : none,
+    connected: translate("rec18.profile.connectedLine") };
+  const missing: Partial<Record<SectionKey, boolean>> = { activity: !stored?.nasem || !p.available_minutes_per_day,
+    medications: p.medication_list_status !== "complete" || active.some(m => !m.medication_class && !(m.engine_classes ?? []).length) };
+  const field = (k: keyof Draft, label: string, u: string | undefined, numeric: "decimal" | "integer", extra: Partial<React.ComponentProps<typeof FormField>> = {}) => (
+    <FormField testID={`profile-${k}`} label={label} unit={u} numeric={numeric} value={String(draft[k] ?? "")} onChange={t => set({ [k]: t } as Partial<Draft>)}
+      error={!same(draft[k], stored?.[k]) ? problem(k) : null} {...extra} />);
+  const saved = (name: string) => { const m = p.measurements.find(x => x.name === name); return m ? translate("rec18.profile.lastValue", { value: m.value, unit: unit(m.unit), date: day(m.measured_at) }) : undefined; };
+  const status = (v: string) => translate(`v3.profile.status.${v}`);
+
+  const content: Record<SectionKey, () => React.ReactNode> = {
+    personal: () => <>
+      <Fact label={translate("screens.Profile.fullName")} value={user?.fullName || "—"} />
+      {!!user?.dateOfBirth && <Fact label={translate("screens.Profile.dateOfBirth")} value={dateLabel(isoToDdmmyyyy(user.dateOfBirth), lang)} />}
+      {!!user?.gender && <Fact label={translate("screens.Profile.gender")} value={translate(`enums.${user.gender === "male" ? "Male" : "Female"}`)} />}
+      {body ? <>{field("height", translate("rec18.profile.height"), unit("cm"), "decimal")}{field("weight", translate("rec18.profile.weight"), unit("kg"), "decimal")}
+        {field("waist", translate("rec18.profile.waist"), unit("cm"), "decimal")}<Text style={[s.caption, { marginTop: 8 }]}>{translate("rec18.profile.bodyHint")}</Text></>
+        : <Text style={s.muted}>{translate("screens.Profile.noHealthProfileDataYet")}</Text>}
+    </>,
+    conditions: () => <>
+      <UserConditions onChanged={() => { setChanged(true); void load(); }} embedded />
+      <View style={{ gap: 8, marginTop: 14 }}><Text style={s.h3}>{translate("v3.profile.complications")}</Text>
+        <View style={s.row}>{p.vocabulary.complications.map(c => { const rec = p.complications.find(x => x.code === c);
+          return <Chip key={c} label={translate(`v3.complication.${c}`, { defaultValue: c })} active={!!rec} onPress={() => void act(() => rec ? removeComplicationV3(rec.id) : addComplicationV3(c))} />; })}</View></View>
+      <Choices label={translate("v3.profile.assessed")} options={["assessed", "not_assessed", "unknown"] as const} value={p.complication_status} text={status}
+        onChange={v => void act(() => updateHealthProfileV3({ complicationStatus: v }), focus?.field === "complication_status")} />
+      <Choices testID="clearance" label={translate("v3.profile.clearance")} options={["obtained", "not_obtained", "unknown"] as const} value={p.medical_clearance_status} text={status}
+        onChange={v => void act(() => updateHealthProfileV3({ medicalClearanceStatus: v }), focus?.section === "clearance")} />
+    </>,
+    measurements: () => <>
+      <LinkRow testID="profile-open-labs" icon="flask-outline" title={translate("screens.LabResults.labResults")} onPress={onOpenLabs && (() => guard(onOpenLabs))}
+        value={latest.labs.slice(0, 3).map(v => `${translate(`rec18.labs.test.${v.field.key}`)} ${v.value} ${unit(v.field.unit)}`).join(" · ") || translate("rec18.profile.labsHint")} />
+      <LinkRow testID="profile-open-bp" icon="heart-outline" title={translate("screens.BloodPressure.bloodPressure")} onPress={onOpenBloodPressure && (() => guard(onOpenBloodPressure))}
+        value={latest.bp ? `${latest.bp.systolic}/${latest.bp.diastolic} ${unit("mmHg")} · ${day(latest.bp.measuredAt ?? "")}` : none} />
+      <Text style={[s.h3, { marginTop: 14 }]}>{translate("rec18.profile.glucoseTitle")}</Text>
+      <Text style={s.caption}>{translate("rec18.profile.glucoseHint")}</Text>
+      {field("glucose", translate("rec18.profile.glucose"), unit("mg/dL"), "decimal", { hint: saved("random_glucose") })}
+      {!!draft.glucose.trim() && <>
+        <WhenFields value={draft} timeChosen={timeChosen} onChange={(w, chosen) => { set(w); setTimeChosen(chosen); }} dateText={translate("screens.BloodPressure.dateMeasured")} timeText={translate("rec18.when.time")}
+          hint={translate("rec18.profile.glucoseTime")} />
+        <Choices label={translate("rec18.context.title")} options={GLUCOSE_CONTEXTS} value={draft.glucoseContext} text={c => translate(`rec18.context.${c}`)}
+          onChange={c => set({ glucoseContext: draft.glucoseContext === c ? "" : c })} /></>}
+    </>,
+    medications: () => <>
+      <LinkRow testID="profile-open-medications" icon="medkit-outline" title={translate("rec18.profile.manageMedicines")} value={active.length ? active.map(m => m.name).join(sep) : translate("rec18.profile.noMedicines")}
+        onPress={onOpenMedications && (() => guard(onOpenMedications))} />
+      <LinkRow testID="profile-open-reminders" icon="alarm-outline" title={translate("reminders.title")} value={translate("rec18.profile.reminders", { count: latest.reminders })}
+        onPress={onOpenReminders && (() => guard(onOpenReminders))} />
+      <Choices testID="medication-list" label={translate("v3.profile.listComplete")} options={["complete", "incomplete", "unknown"] as const} value={p.medication_list_status} text={status}
+        onChange={v => void act(() => updateHealthProfileV3({ medicationListStatus: v }), focus?.field === "medication_list_status")} />
+      {active.length > 0 && <><Text style={[s.h3, { marginTop: 14 }]}>{translate("rec18.profile.medicineTypes")}</Text><Text style={s.caption}>{translate("v3.profile.medicationsHint")}</Text></>}
+      {active.map(m => <MedicineType key={m.id} m={m} classes={p.vocabulary.medication_classes} sep={sep} onChange={c => void act(() => setMedicationClassV3(m.id, c), focus?.field === "medication_class")} />)}
+    </>,
+    nutrition: () => <>
+      <Choices label={translate("v3.profile.diet")} options={["regular", "vegetarian", "lacto_vegetarian", "vegan", "pescetarian"] as const} value={draft.diet} text={v => translate(`v3.diet.${v}`)} onChange={diet => set({ diet })} />
+      <WordPicker kind="allergy" label={translate("v3.profile.allergies")} hint={translate("rec18.profile.allergyHint")} value={draft.allergies} onChange={allergies => set({ allergies })} />
+      {body && <RegionalPreferencePicker testID="profile-v3-regional-preference" value={draft.regional} onChange={regional => set({ regional })} />}
+      {body && field("water", translate("rec18.profile.water"), translate("rec18.profile.litres"), "decimal")}
+    </>,
+    activity: () => <>
+      {body && <NasemActivityPicker testID="profile-v3-nasem-activity" value={draft.nasem} showError={focus?.field === "nasem_activity_category"} onChange={nasem => set({ nasem })} />}
+      <View style={{ gap: 8, marginTop: 4 }}>{field("minutes", translate("v3.profile.minutes"), translate("rec18.profile.min"), "integer", { testID: "profile-available-minutes", hint: translate("rec18.profile.minutesHint"), maxLength: 3 })}
+        <View style={s.row}>{MINUTES.map(n => <Chip key={n} testID={`minutes-${n}`} label={translate("v3.plan.minutes", { n })} active={draft.minutes.trim() === String(n)} onPress={() => set({ minutes: String(n) })} />)}</View></View>
+      <WordPicker kind="activity" label={translate("v3.profile.preferences")} hint={translate("rec18.profile.preferencesHint")} value={draft.preferences} onChange={preferences => set({ preferences })} />
+      <WordPicker kind="equipment" label={translate("rec18.profile.equipment")} value={draft.equipment} onChange={equipment => set({ equipment })} />
+      <WordPicker kind="limitation" label={translate("v3.profile.limitations")} value={draft.limitations} onChange={limitations => set({ limitations })} />
+      <Choices label={translate("v3.profile.fitness")} options={["low", "moderate", "high", "unknown"] as const} value={draft.fitness} text={v => translate(`v3.profile.fitnessLevel.${v}`)} onChange={fitness => set({ fitness })} />
+      <Choices label={translate("v3.profile.setting")} options={["indoor", "outdoor", "either"] as const} value={draft.setting} text={v => translate(`v3.profile.settingValue.${v}`)} onChange={setting => set({ setting })} />
+      {body && <Choices label={translate("screens.Profile.activityLevel")} hint={translate("rec18.profile.activityLevelHint")} options={ACTIVITY_LEVELS} value={draft.activityLevel}
+        text={v => translate(`screens.Profile.${v === "VeryActive" ? "veryActive" : v.toLowerCase()}`)} onChange={activityLevel => set({ activityLevel })} />}
+      <Text style={[s.h3, { marginTop: 16 }]}>{translate("v3.profile.activityTitle")}</Text><Text style={s.caption}>{translate("rec18.profile.measuredHint")}</Text>
+      {field("weekly", translate("v3.measurement.weekly_activity_minutes"), undefined, "integer", { hint: saved("weekly_activity_minutes") })}
+      {field("steps", translate("v3.measurement.daily_steps"), undefined, "integer", { hint: saved("daily_steps") })}
+      {field("heartRate", translate("v3.measurement.resting_heart_rate"), undefined, "integer", { hint: saved("resting_heart_rate") })}
+    </>,
+    lifestyle: () => body ? <>
+      {field("sleep", translate("rec18.profile.sleep"), translate("rec18.profile.hours"), "decimal", { hint: saved("sleep_duration") })}
+      <Choices label={translate("rec18.profile.stress")} options={["Low", "Medium", "High"] as StressLevel[]} value={draft.stress} text={v => translate(`rec18.profile.stressLevel.${v}`)} onChange={stress => set({ stress })} />
+      <Choices label={translate("rec18.profile.smoking")} options={["yes", "no"] as const} value={draft.smoker === null ? null : draft.smoker ? "yes" : "no"} text={v => translate(`rec18.profile.${v}`)} onChange={v => set({ smoker: v === "yes" })} />
+    </> : <Text style={s.muted}>{translate("screens.Profile.noHealthProfileDataYet")}</Text>,
+    connected: () => <LinkRow testID="profile-open-connected" icon="watch-outline" title={translate("wearables.homeEntry")} value={translate("rec18.profile.connectedHint")} onPress={onOpenConnected && (() => guard(onOpenConnected))} /> };
+
   return (
-    <LocalizedView style={s.screen}>
-      <Header title={translate("v3.profile.title")} onBack={onBack} />
-      <ScrollView ref={scrollRef} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-        {focus && <Card tone="notice"><Text testID="profile-focus-notice" style={s.text}>{translate("v3.plan.profileFocus")}</Text></Card>}
-        {error && <ErrorBanner message={error} />}
-        {notice && <ErrorBanner message={notice} tone="success" />}
-        {changed && onOpenRecommendations && (
-          <Card tone="soft">
-            <Text style={s.text}>{translate("experience.profileChanged")}</Text>
-            <Button label={translate("experience.seeUpdated")} icon="sparkles-outline" onPress={onOpenRecommendations} />
-          </Card>)}
-        <Card>
-          <Chip label={translate("experience.effects.title")} icon={showEffects ? "chevron-up" : "information-circle-outline"}
-            active={showEffects} onPress={() => setShowEffects(v => !v)} />
-          {showEffects && EFFECTS.map(([k, kind]) => (
-            <View key={k} style={{ gap: 1 }}>
-              <Text style={s.h3}>{translate(`experience.effects.${k}.name`)} · <Text style={[s.caption, { color: COLORS.tealDark }]}>
-                {translate(`experience.effects.kinds.${kind}`)}</Text></Text>
-              <Text style={s.caption}>{translate(`experience.effects.${k}.text`)}</Text>
+    <LocalizedView style={s.screen} testID="health-profile-screen">
+      <Header title={translate("rec18.profile.title")} onBack={() => guard(onBack)} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+        <ScrollView ref={scroll} contentContainerStyle={[s.body, { width: "100%", maxWidth: 560, alignSelf: "center", paddingBottom: 48 + bottom }]} keyboardShouldPersistTaps="handled">
+          <Text style={s.muted}>{translate("rec18.profile.intro")}</Text>
+          {focus && <Card tone="notice"><Text testID="profile-focus-notice" style={s.text}>{translate("rec18.profile.focus")}</Text></Card>}
+          <ErrorBanner message={error} onDismiss={() => setError(null)} />
+          <ErrorBanner message={notice} tone="success" onDismiss={() => setNotice(null)} />
+          {changed && onOpenRecommendations && <Card tone="soft"><Text style={s.text}>{translate("experience.profileChanged")}</Text>
+            <Button label={translate("experience.seeUpdated")} icon="sparkles-outline" onPress={() => guard(onOpenRecommendations)} /></Card>}
+          {SECTIONS.map(k => (
+            <View key={k} onLayout={e => { if (k === wanted && !jumped.current) { jumped.current = true; scroll.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 12), animated: false }); } }}>
+              <ProfileSection id={k} icon={ICON[k]} title={translate(`rec18.profile.section.${k}`)} summary={summary[k]} open={open === k} missing={missing[k]}
+                onToggle={() => guard(() => { reset(); setOpen(o => (o === k ? null : k)); })}>
+                {open === k && <>{content[k]()}<SaveBar testID={`profile-save-${k}`} dirty={dirty} valid={valid} busy={busy} onSave={() => void save()} onCancel={reset} /></>}
+              </ProfileSection>
             </View>))}
-        </Card>
-        <View {...at("medications")}><Card style={focused("medications")}>
-          <Text style={s.h2}>{translate("v3.profile.medications")}</Text>
-          <Text style={s.muted}>{translate("v3.profile.medicationsHint")}</Text>
-          {p.medications.filter(m => m.active).map(m => (
-            <View key={m.id} style={{ gap: 4 }}>
-              <Text style={s.text}>{m.name}{m.dose ? ` · ${m.dose}` : ""}</Text>
-              {!m.medication_class && <Text testID="profile-medication-engine-class" style={s.caption}>{(m.engine_classes ?? []).length
-                ? translate("v3.profile.engineClass", { list: (m.engine_classes ?? []).map(c => translate(`v3.medClass.${c}`, { defaultValue: c }))
-                    .join(lang === "ar" ? "، " : ", ") })
-                : translate("v3.profile.unclassified")}</Text>}
-              <View style={s.row}>{p.vocabulary.medication_classes.map(c => (
-                <Chip key={c} label={translate(`v3.medClass.${c}`, { defaultValue: c })} active={m.medication_class === c}
-                  onPress={() => void act(() => setMedicationClassV3(m.id, m.medication_class === c ? null : c))} />))}</View>
-            </View>))}
-          <Text style={s.label}>{translate("v3.profile.listComplete")}</Text>
-          <View style={s.row}>{(["complete", "incomplete", "unknown"] as const).map(v => (
-            <Chip key={v} label={translate(`v3.profile.status.${v}`)} active={p.medication_list_status === v} onPress={() => void update({ medicationListStatus: v })} />))}</View>
-        </Card></View>
-        <View {...at("clearance")}><Card style={focused("clearance")}>
-          <Text style={s.h2}>{translate("v3.profile.complications")}</Text>
-          <View style={s.row}>{p.vocabulary.complications.map(c => {
-            const rec = p.complications.find(x => x.code === c);
-            return <Chip key={c} label={translate(`v3.complication.${c}`, { defaultValue: c })} active={!!rec}
-              onPress={() => void act(() => rec ? removeComplicationV3(rec.id) : addComplicationV3(c))} />; })}</View>
-          <Text style={s.label}>{translate("v3.profile.assessed")}</Text>
-          <View style={s.row}>{(["assessed", "not_assessed", "unknown"] as const).map(v => (
-            <Chip key={v} label={translate(`v3.profile.status.${v}`)} active={p.complication_status === v} onPress={() => void update({ complicationStatus: v })} />))}</View>
-          <Text style={s.label}>{translate("v3.profile.clearance")}</Text>
-          <View style={s.row}>{(["obtained", "not_obtained", "unknown"] as const).map(v => (
-            <Chip key={v} label={translate(`v3.profile.status.${v}`)} active={p.medical_clearance_status === v} onPress={() => void update({ medicalClearanceStatus: v })} />))}</View>
-        </Card></View>
-        <Card>
-          <Text style={s.h2}>{translate("v3.profile.foodTitle")}</Text>
-          <Text style={s.label}>{translate("v3.profile.allergies")}</Text>
-          <TextInput style={s.input} value={allergies} onChangeText={setAllergies} placeholder={translate("v3.profile.listPlaceholder")} />
-          <Text style={s.label}>{translate("v3.profile.diet")}</Text>
-          <View style={s.row}>{["regular", "vegetarian", "lacto_vegetarian", "vegan", "pescetarian"].map(v => (
-            <Chip key={v} label={translate(`v3.diet.${v}`)} active={p.dietary_pattern === v} onPress={() => void update({ dietaryPattern: v })} />))}</View>
-          <Button label={translate("common.save", { defaultValue: "Save" })} onPress={() => void update({ allergies: splitList(allergies) })} />
-        </Card>
-        <View {...at("exercise")}><Card style={focused("exercise")}>
-          <Text style={s.h2}>{translate("v3.profile.exerciseTitle")}</Text>
-          <Text style={s.label}>{translate("v3.profile.fitness")}</Text>
-          <View style={s.row}>{["low", "moderate", "high", "unknown"].map(v => (
-            <Chip key={v} label={translate(`v3.profile.fitnessLevel.${v}`)} active={p.fitness_level === v} onPress={() => void update({ fitnessLevel: v })} />))}</View>
-          <Text style={s.label}>{translate("v3.profile.setting")}</Text>
-          <View style={s.row}>{["indoor", "outdoor", "either"].map(v => (
-            <Chip key={v} label={translate(`v3.profile.settingValue.${v}`)} active={p.indoor_outdoor_preference === v} onPress={() => void update({ indoorOutdoorPreference: v })} />))}</View>
-          <Text style={s.label}>{translate("v3.profile.limitations")}</Text>
-          <TextInput style={s.input} value={limitations} onChangeText={setLimitations} placeholder={translate("v3.profile.listPlaceholder")} />
-          <Text style={s.label}>{translate("v3.profile.equipment")}</Text>
-          <TextInput style={s.input} value={equipment} onChangeText={setEquipment} placeholder={translate("v3.profile.listPlaceholder")} />
-          <Text style={s.label}>{translate("v3.profile.preferences")}</Text>
-          <TextInput style={s.input} value={prefs} onChangeText={setPrefs} placeholder={translate("v3.profile.listPlaceholder")} />
-          <Text style={s.label}>{translate("v3.profile.minutes")}</Text>
-          <TextInput testID="profile-available-minutes" style={s.input} keyboardType="number-pad" value={minutes} onChangeText={setMinutes}
-            autoFocus={focus?.field === "available_minutes_per_day"} />
-          <Button testID="profile-exercise-save" label={translate("common.save", { defaultValue: "Save" })} onPress={() => void (async () => {
-            const ok = await update({
-              physicalLimitations: splitList(limitations), availableEquipment: splitList(equipment), exercisePreferences: splitList(prefs),
-              availableMinutesPerDay: minutes ? Number(minutes) : null });
-            // the plan asked for these minutes: once they are saved, go back to the plan, which is rebuilt automatically
-            if (ok && focus?.field === "available_minutes_per_day" && minutes && onOpenRecommendations) onOpenRecommendations();
-          })()} />
-        </Card></View>
-        <View {...at("activity")}><Card style={focused("activity")}>
-          <Text style={s.h2}>{translate("v3.profile.activityTitle")}</Text>
-          <NasemActivityPicker testID="profile-v3-nasem-activity" value={nasem} showError={focus?.field === "nasem_activity_category"}
-            onChange={(c) => void (async () => {
-              setNasem(c);
-              const ok = await act(() => saveNasemActivityCategory(c));
-              // the plan asked for this answer: once it is saved, go back to the plan, which is rebuilt automatically
-              if (ok && focus?.field === "nasem_activity_category" && onOpenRecommendations) onOpenRecommendations();
-            })()} />
-          <RegionalPreferencePicker testID="profile-v3-regional-preference" value={regional}
-            onChange={(r) => void (async () => {
-              setRegional(r);
-              // saving changes the context fingerprint, so recommendations and the plan are rebuilt on the next request
-              await act(() => saveRegionalFoodPreference(r));
-            })()} />
-          <Text style={s.label}>{translate("v3.measurement.daily_steps")}</Text>
-          <TextInput style={s.input} keyboardType="number-pad" value={steps} onChangeText={setSteps} />
-          <Text style={s.label}>{translate("v3.measurement.resting_heart_rate")}</Text>
-          <TextInput style={s.input} keyboardType="number-pad" value={hr} onChangeText={setHr} />
-          <Text style={s.label}>{translate("v3.measurement.weekly_activity_minutes")}</Text>
-          <TextInput style={s.input} keyboardType="number-pad" value={weekly} onChangeText={setWeekly} />
-          <Text style={s.label}>{translate("v3.measurement.sleep_duration")}</Text>
-          <TextInput style={s.input} keyboardType="decimal-pad" value={sleep} onChangeText={setSleep} />
-          <Text style={s.label}>{translate("v3.measurement.random_glucose")} (mg/dL)</Text>
-          <TextInput style={s.input} keyboardType="number-pad" value={glucose} onChangeText={setGlucose} />
-          <Button label={translate("common.save", { defaultValue: "Save" })} onPress={() => void act(async () => {
-            const now = new Date().toISOString();
-            const num = parseMeasurement;
-            const entries: [string, string][] = [["daily_steps", steps], ["resting_heart_rate", hr],
-              ["weekly_activity_minutes", weekly], ["sleep_duration", sleep], ["random_glucose", glucose]];
-            for (const [name, text] of entries) {
-              if (!text.trim()) continue;
-              const v = num(text);
-              if (v === null) throw new Error(translate("v3.profile.invalidNumber", { defaultValue: "Enter a number such as 30 or 6.5." }));
-              await addMeasurementV3(name, v, now);
-            }
-            setSteps(""); setHr(""); setWeekly(""); setSleep(""); setGlucose(""); })} />
-        </Card></View>
-        <View {...at("kidney_labs")}><Card style={focused("kidney_labs")}>
-          <Text style={s.h2}>{translate("v3.profile.kidneyLabsTitle")}</Text>
-          <Text style={s.label}>{translate("v3.measurement.serum_potassium")} (mmol/L)</Text>
-          <TextInput style={s.input} keyboardType="decimal-pad" value={potassium} onChangeText={setPotassium} />
-          <Text style={s.label}>{translate("v3.measurement.egfr")} (mL/min/1.73m²)</Text>
-          <TextInput style={s.input} keyboardType="number-pad" value={egfr} onChangeText={setEgfr} />
-          <Text style={s.label}>{translate("v3.measurement.uacr")} (mg/g)</Text>
-          <TextInput style={s.input} keyboardType="decimal-pad" value={uacr} onChangeText={setUacr} />
-          <Text style={s.label}>{translate("v3.profile.labDate")}</Text>
-          <TextInput style={s.input} value={labDate} onChangeText={setLabDate} placeholder="DD/MM/YYYY" />
-          <Button label={translate("common.save", { defaultValue: "Save" })} onPress={() => void act(async () => {
-            const at = labDateIso(labDate);
-            if (!at) throw new Error(translate("v3.profile.labDate"));
-            const entries: [string, string][] = [["serum_potassium", potassium], ["egfr", egfr], ["uacr", uacr]];
-            for (const [name, text] of entries) {
-              if (!text.trim()) continue;
-              const v = parseMeasurement(text);
-              if (v === null) throw new Error(translate("v3.profile.invalidNumber", { defaultValue: "Enter a number such as 30 or 6.5." }));
-              await addMeasurementV3(name, v, at, "lab_report");
-            }
-            setPotassium(""); setEgfr(""); setUacr(""); setLabDate(""); })} />
-          {p.measurements.map(m => <Text key={m.name} style={s.muted}>{translate(`v3.measurement.${m.name}`, { defaultValue:
-            m.name === "mscoff_yes" ? copy.mscoff : m.name === "paid5_total" ? copy.paid5 : m.name })}: {m.value} {presentationLabel("unit", m.unit, lang)} · {measurementDateLabel(m.measured_at, lang)}</Text>)}
-        </Card></View>
-      </ScrollView>
-    </LocalizedView>
-  );
+        </ScrollView>
+      </KeyboardAvoidingView>
+      {dialog}
+    </LocalizedView>);
+}
+
+/** The type of one medicine: what the plan uses now, and the full list only when the user wants to change it. */
+function MedicineType({ m, classes, sep, onChange }: { m: HealthProfileV3["medications"][number]; classes: string[]; sep: string; onChange: (c: string | null) => void }) {
+  const known = m.medication_class ? [m.medication_class] : m.engine_classes ?? [];
+  const [choose, setChoose] = useState(known.length === 0);
+  const name = (c: string) => translate(`v3.medClass.${c}`, { defaultValue: c });
+  return (
+    <View style={{ gap: 6, marginTop: 10 }}>
+      <Text style={s.h3}>{m.name}</Text>
+      <Text testID="profile-medication-engine-class" style={s.caption}>{known.length ? translate("rec18.profile.typeUsed", { list: known.map(name).join(sep) }) : translate("v3.profile.unclassified")}</Text>
+      {choose ? <View style={s.row}>{classes.map(c => <Chip key={c} label={name(c)} active={m.medication_class === c} onPress={() => { onChange(m.medication_class === c ? null : c); setChoose(false); }} />)}</View>
+        : <Text style={[s.link, { paddingVertical: 10 }]} accessibilityRole="button" onPress={() => setChoose(true)}>{translate("rec18.profile.changeType")}</Text>}
+    </View>);
 }

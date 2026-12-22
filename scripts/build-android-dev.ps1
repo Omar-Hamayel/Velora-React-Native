@@ -2,7 +2,8 @@ param(
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$AndroidSdk = $env:ANDROID_HOME,
     [string]$GradleCache = $env:GRADLE_USER_HOME,
-    [string]$Architecture = 'arm64-v8a'
+    [string]$Architecture = 'arm64-v8a',
+    [string]$Name = 'velora-rec18-arm64-debug'      # output file name; earlier builds are kept
 )
 $ErrorActionPreference = 'Stop'
 $rec12fMobile = Split-Path -Parent $PSScriptRoot
@@ -29,10 +30,10 @@ $env:VELORA_NINJA = $rec12fNinja
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & ./android/gradlew.bat -p android assembleDebug --no-daemon --max-workers 2 "-PreactNativeArchitectures=$Architecture"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$rec12fApk = Join-Path $rec12fMobile '.qa/artifacts/velora-rec12f-dev-arm64-debug.apk'
+$rec12fApk = Join-Path $rec12fMobile ".qa/artifacts/$Name.apk"
 Copy-Item -LiteralPath 'android/app/build/outputs/apk/debug/app-debug.apk' -Destination $rec12fApk -Force
 Get-FileHash -LiteralPath $rec12fApk -Algorithm SHA256
 $rec12fHash = (Get-FileHash -LiteralPath $rec12fApk -Algorithm SHA256).Hash
 [pscustomobject]@{ file = (Split-Path -Leaf $rec12fApk); sha256 = $rec12fHash; architecture = $Architecture;
     bytes = (Get-Item -LiteralPath $rec12fApk).Length; developmentClient = $true } |
-    ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $rec12fMobile '.qa/artifacts/rec12f-apk-manifest.json')
+    ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $rec12fMobile ".qa/artifacts/$Name.manifest.json")

@@ -2,17 +2,18 @@
 // Agent's release gate released (only the released parts carry content; every other part says why it is not shown),
 // or why the whole plan is withheld; a Developer account on a fixture-mode development Agent sees the research test
 // plan with a TEST banner. Every value comes from the Backend; pending and unknown values stay pending and unknown.
-import React from "react";
+import React, { useState } from "react";
 import { View } from "react-native";
 import { Text } from "../components/LocalizedText";
 import { translate } from "../localization/core";
 import type { PlanResponse } from "../api/v3Api";
 import { nutrientLine } from "./display";
 import { planHasEnglishFallback, planStatusText, presentationText } from "../localization/presentation";
-import { componentAvailability, energyActivityUnknown, exerciseWeek, foodDay, medicationFoodNotes, habitRows, mealRows, nutrientRows,
+import { componentAvailability, energyActivityUnknown, exerciseWeek, foodDay, medicationFoodNotes, habitRows, mealRows, nutrientRows, planNotes, weekNotes,
   planStatusKind, safetyMessages, stopCriteria, todayRows, todaySafety, wellnessRows, withheldComponent, type Lang,
   type MissingField, type PlanComponent } from "./plan";
-import { Button, Card, COLORS, s } from "./ui";
+import MissingInformation from "./MissingInformation";
+import { Button, Card, Chip, COLORS, s } from "./ui";
 
 function Nutrients({ n, lang }: { n: Record<string, unknown> | null; lang: Lang }) {
   return <>{nutrientRows(n as never).map(r => (
@@ -26,27 +27,25 @@ function Withheld({ plan, c, lang, onOpenProfile }: { plan: Record<string, any>;
   onOpenProfile?: (field: MissingField) => void }) {
   const a = componentAvailability(plan, c, lang);
   if (!a) return null;
-  const headline = a.state === "clinical_restriction"
+  const headline = a.status === "withheld_failed_validation" ? translate("rec18.notes.failedCheck") : a.state === "clinical_restriction"
     ? translate(`v3.plan.withheldStatus.${a.status}`, { defaultValue: translate("v3.plan.availability.clinical_restriction") })
     : translate(`v3.plan.availability.${a.state}`, { defaultValue: translate("v3.plan.withheldStatus.withheld") });
-  const target = a.missing.find(m => m.section);
   return <>
     <Text testID={`plan-${c}-availability`} style={s.text}>{headline}</Text>
     {a.missing.length > 0 && <>
       <Text style={s.label}>{translate("v3.plan.availability.missingTitle")}</Text>
-      {a.missing.map(m => <Text key={m.key} testID={`plan-${c}-missing-${m.key}`} style={s.text}>• {m.text}</Text>)}
+      <MissingInformation prefix={`plan-${c}`} rows={a.missing} onOpen={onOpenProfile} />
     </>}
     {a.state !== "information_required" && lang === "en" && a.reason ? <Text style={s.muted}>{a.reason}</Text> : null}
     {a.state === "specialist_review" && a.specialists.length > 0 && <Text style={s.muted}>{translate("v3.plan.specialistsPending",
       { list: a.specialists.map(x => translate(`v3.specialists.${x}`, { defaultValue: x.replace(/_/g, " ") }))
           .join(lang === "ar" ? "، " : ", ") })}</Text>}
-    {target && onOpenProfile && <Button testID={`plan-${c}-open-profile`} label={translate("v3.plan.availability.addInProfile")}
-      onPress={() => onOpenProfile(target)} />}
   </>;
 }
 
 export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { data: PlanResponse; lang: Lang; onRefresh: () => void;
   onOpenProfile?: (field: MissingField) => void }) {
+  const [chosen, setChosen] = useState(0);
   const kind = planStatusKind(data);
   if (kind !== "generated_test" && kind !== "production")
     return (
@@ -56,8 +55,11 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
         {kind === "other" && <Text style={s.muted}>{planStatusText(data.status, null, lang)}</Text>}
       </Card>);
   const plan = data.plan!;
-  const day = foodDay(plan);
-  const medNotes = medicationFoodNotes(plan, lang);
+  const mealPlans = (plan?.food?.plans ?? []).length as number;
+  const index = chosen < mealPlans ? chosen : 0;
+  const day = foodDay(plan, index);
+  const medNotes = medicationFoodNotes(plan, lang, index);
+  const notes = planNotes(plan, lang, index), week = weekNotes(plan, lang);
   const ex = exerciseWeek(plan, lang);
   const changed = data.changed_components ?? [];
   const production = kind === "production";
@@ -109,7 +111,9 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
             onPress={() => onOpenProfile({ key: "nasem_activity_category", field: "nasem_activity_category", section: "activity",
                                           text: translate("nasemActivity.question") })} />}
         </>}
-        {mealRows(plan, lang).map(m => (
+        {mealPlans > 1 && <View style={[s.row, { marginTop: 6 }]}>{Array.from({ length: mealPlans }, (_, i) => (
+          <Chip key={i} testID={`plan-meals-option-${i + 1}`} label={translate("v3.plan.option", { n: i + 1 })} active={index === i} onPress={() => setChosen(i)} />))}</View>}
+        {mealRows(plan, lang, index).map(m => (
           <View key={m.id} style={{ gap: 2, marginTop: 6 }}>
             <Text style={s.label}>{m.slot}</Text>
             <Text style={s.text}>{m.name}</Text>
@@ -120,7 +124,8 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
         {day.unknown.length > 0 && <Text style={s.muted}>{translate("v3.plan.unknownNutrients", { list: day.unknown
           .map(key => translate(`v3.nutrients.${key}`, { defaultValue: presentationText("unknownLabel", lang) }))
           .join(lang === "ar" ? "، " : ", ") })}</Text>}
-        {day.alternatives > 0 && <Text style={s.muted}>{translate("v3.plan.alternatives")}: {day.alternatives}</Text>}
+        {notes.length > 0 && <View testID="plan-meal-notes" style={{ gap: 4, marginTop: 6 }}>
+          <Text style={s.label}>{translate("rec18.notes.plan")}</Text>{notes.map((n, i) => <Text key={i} style={s.muted}>• {n}</Text>)}</View>}
         </>}
       </Card>
       <Card>
@@ -133,6 +138,9 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
             {x.status!=='postponed_today'&&x.minutes !== null ? ` · ${translate("v3.plan.minutes", { n: x.minutes })}` : ""}
             {x.status!=='postponed_today'&&x.intensity ? ` · ${x.intensity}` : ""}
             {x.status!=='postponed_today'&&x.dayTotal ? ` · ${translate("v3.plan.dayTotal", { n: x.dayTotal })}` : ""}</Text>))}
+        {week.today && <Text testID="plan-week-today" style={[s.text, !week.allowed && { color: COLORS.amber, fontWeight: "700" }]}>{translate("rec18.notes.todayTitle")}: {week.today}</Text>}
+        {week.preferences.length > 0 && <Text style={s.label}>{translate("rec18.notes.preferences")}</Text>}
+        {week.preferences.map((n, i) => <Text key={"p" + i} testID="plan-preference-note" style={s.muted}>• {n}</Text>)}
         {ex.explanations.map((e, i) => <Text key={i} style={s.muted}>{e}</Text>)}
         {stops.length > 0 && <>
           <Text style={s.label}>{translate("v3.plan.stopTitle")}</Text>

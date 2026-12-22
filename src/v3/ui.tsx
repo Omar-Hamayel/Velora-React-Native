@@ -7,6 +7,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { Text } from "../components/LocalizedText";
+import { translate } from "../localization/core";
 import LocalizedView from "../components/LocalizedView";
 
 export const COLORS = {
@@ -40,7 +41,7 @@ export function Header({ title, onBack, right }: { title: string; onBack: () => 
   const top = useTopInset(6);
   return (
     <View style={[s.header, { paddingTop: top }]}>
-      <TouchableOpacity accessibilityRole="button" accessibilityLabel={title} onPress={onBack} style={s.back} hitSlop={8}>
+      <TouchableOpacity testID="screen-back" accessibilityRole="button" accessibilityLabel={translate("common.back")} onPress={() => onBack()} style={s.back} hitSlop={8}>
         <Ionicons name={rtl ? "chevron-forward" : "chevron-back"} size={22} color={COLORS.teal} />
       </TouchableOpacity>
       <Text style={s.title} numberOfLines={1}>{title}</Text>
@@ -71,14 +72,16 @@ export function Chip({ label, active, onPress, icon, count, testID }: { label: s
   );
 }
 
-export function Button({ label, onPress, kind = "primary", disabled, icon, busy, testID }: { label: string; onPress: () => void;
-  kind?: "primary" | "ghost"; disabled?: boolean; icon?: IconName; busy?: boolean; testID?: string }) {
+export function Button({ label, onPress, kind = "primary", disabled, icon, busy, testID, tone }: { label: string; onPress: () => void;
+  kind?: "primary" | "ghost"; disabled?: boolean; icon?: IconName; busy?: boolean; testID?: string; tone?: "danger" }) {
+  const accent = tone === "danger" ? COLORS.error : COLORS.teal;
   return (
     <TouchableOpacity testID={testID} accessibilityRole="button" disabled={disabled || busy} onPress={onPress}
-      style={[s.button, kind === "ghost" && s.ghost, (disabled || busy) && { opacity: 0.5 }]}>
-      {busy ? <ActivityIndicator size="small" color={kind === "ghost" ? COLORS.teal : COLORS.white} />
-        : icon ? <Ionicons name={icon} size={16} color={kind === "ghost" ? COLORS.teal : COLORS.white} /> : null}
-      <Text style={[s.buttonText, kind === "ghost" && { color: COLORS.teal }]}>{label}</Text>
+      accessibilityState={{ disabled: !!(disabled || busy), busy: !!busy }}
+      style={[s.button, { backgroundColor: accent }, kind === "ghost" && [s.ghost, { borderColor: accent }], (disabled || busy) && { opacity: 0.5 }]}>
+      {busy ? <ActivityIndicator size="small" color={kind === "ghost" ? accent : COLORS.white} />
+        : icon ? <Ionicons name={icon} size={16} color={kind === "ghost" ? accent : COLORS.white} /> : null}
+      <Text style={[s.buttonText, kind === "ghost" && { color: accent }]}>{label}</Text>
     </TouchableOpacity>
   );
 }
@@ -152,7 +155,7 @@ export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.background },
   header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingBottom: 10, backgroundColor: COLORS.white,
             borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: COLORS.border, gap: 4 },
-  back: { padding: 6 },
+  back: { minWidth: 40, minHeight: 40, alignItems: "center", justifyContent: "center" },
   title: { fontSize: 18, fontWeight: "700", color: COLORS.black, flex: 1 },
   body: { padding: 16, paddingBottom: 48, gap: 12 },
   card: { backgroundColor: COLORS.white, borderRadius: 18, borderWidth: 1, borderColor: "#EDF0EF", padding: 14, gap: 6,
@@ -166,12 +169,12 @@ export const s = StyleSheet.create({
   link: { fontSize: 13, fontWeight: "700", color: COLORS.teal },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderColor: COLORS.border, borderRadius: 18,
-          paddingHorizontal: 12, paddingVertical: 7, backgroundColor: COLORS.white },
+          paddingHorizontal: 12, paddingVertical: 7, minHeight: 40, backgroundColor: COLORS.white },
   chipText: { fontSize: 13, color: COLORS.black, fontWeight: "600" },
   chipCount: { minWidth: 18, paddingHorizontal: 5, borderRadius: 9, backgroundColor: COLORS.tealTint, alignItems: "center" },
   chipCountText: { fontSize: 11, fontWeight: "700", color: COLORS.tealDark, textAlign: "center" },
   button: { flexDirection: "row", gap: 6, backgroundColor: COLORS.teal, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 16,
-            alignItems: "center", justifyContent: "center" },
+            alignItems: "center", justifyContent: "center", minHeight: 46 },
   ghost: { backgroundColor: COLORS.white, borderWidth: 1, borderColor: COLORS.teal },
   buttonText: { color: COLORS.white, fontWeight: "700", fontSize: 14 },
   iconButton: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },

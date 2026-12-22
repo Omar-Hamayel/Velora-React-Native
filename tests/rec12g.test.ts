@@ -15,7 +15,9 @@ describe('REC-12G generation reads and Today rows',()=>{
  });
  it('does not repeat failed generation reads indefinitely',async()=>{
   state.token='a';vi.useFakeTimers();const api=vi.mocked(apiRequest);api.mockReset();const busy=new ApiError('busy',409);api.mockRejectedValue(busy);
-  try {const pending=getRecommendationsV3().catch(e=>e);await vi.advanceTimersByTimeAsync(2000);expect(await pending).toBe(busy);expect(api).toHaveBeenCalledTimes(2);}
+  try {const pending=getRecommendationsV3().catch(e=>e);await vi.advanceTimersByTimeAsync(125000);expect(await pending).toBe(busy);
+   // REC18: bounded by the time one generation may take (was: one retry), and still never forces a generation
+   expect(api.mock.calls.length).toBeLessThanOrEqual(62);expect(api.mock.calls.slice(1).every(x=>!String(x[0]).includes('refresh='))).toBe(true);}
   finally {vi.useRealTimers();}
  });
  it('does not retry a busy read under another account',async()=>{

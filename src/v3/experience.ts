@@ -6,6 +6,7 @@ import type { CategoryResult, RecommendationItem, RecommendationsResponse } from
 import { pick, type Lang } from "./display";
 import { measurementName, missingInformationText, presentationLabel } from "../localization/presentation";
 import { arabicDisplayText } from "../localization/catalogArabic";
+import { missingField, requestField, type MissingField } from "./plan";
 
 export type WithheldReason = { type: string; specialist?: string; questions?: string[]; item?: string; reason?: string; reason_ar?: string; medication_class?: string; rule?: string };
 export type CategoryKind = "available" | "withheld" | "safety" | "information" | "empty" | "unavailable";
@@ -17,6 +18,8 @@ export type CategoryView = {
   details: string[];
   /** the user can act on it (complete the medication list, add a measurement) */
   action: "profile" | null;
+  /** REC18: the exact fields to fill in, each with its own screen */
+  missing?: MissingField[];
   returned: number;
   eligible: number | null;
   notice: string | null;
@@ -56,7 +59,22 @@ export function withheldDetails(reasons: WithheldReason[] | null | undefined, la
   return { details: [...new Set(details)], action };
 }
 
+/** REC18: fields the category is waiting for: the Agent's own list first, then its data requests; one row per screen field. */
+export function missingFields(c: CategoryResult | undefined, lang: Lang): MissingField[] {
+  const x = c as any;
+  const rows: MissingField[] = (x?.missing_information ?? []).filter((m: any) => m?.key).map((m: any) => missingField(m, lang));
+  if (!rows.length) for (const d of x?.data_requests ?? []) { const f = requestField(d, lang); if (f && !rows.some(r => r.text === f.text)) rows.push(f); }
+  return rows;
+}
 export function categoryView(c: CategoryResult | undefined, lang: Lang = "en"): CategoryView {
+  const v = baseView(c, lang), missing = missingFields(c, lang);
+  if (!missing.length) return v;
+  // an available list only asks for what the Agent marks as missing (not for every measurement that could refine it)
+  if (v.kind === "available" && !((c as any).missing_information ?? []).length) return v;
+  const said = new Set(missing.map(m => m.text));
+  return { ...v, missing, details: v.details.filter(d => !said.has(d)) };
+}
+function baseView(c: CategoryResult | undefined, lang: Lang): CategoryView {
   const base = { returned: 0, eligible: null as number | null, notice: null as string | null };
   if (!c) return { ...base, kind: "unavailable", headline: translate("v3.status.unavailable"), details: [], action: null };
   const items = c.items ?? [];
@@ -68,7 +86,9 @@ export function categoryView(c: CategoryResult | undefined, lang: Lang = "en"): 
         ? translate("experience.countOfEligible", { count: items.length, eligible })
         : translate("experience.count", { count: items.length }),
       // REC13D-AM Part 2: medication-food notes for the whole list (what was left out and why, timing advice)
-      details: [...new Set(((c as any).medication_food_notes ?? []).map((n: any) => String((lang === "ar" ? n?.ar : n?.en) || n?.en || "")).filter(Boolean))] as string[] };
+      // REC18: what became of the activities the user asked for, and a result a clinician must look at first
+      details: [...new Set([...((c as any).clinical_review ? [{ en: (c as any).clinical_review.reason_en, ar: (c as any).clinical_review.reason_ar }] : []),
+        ...((c as any).preference_notes ?? []), ...((c as any).medication_food_notes ?? [])].map((n: any) => String((lang === "ar" ? n?.ar : n?.en) || n?.en || "")).filter(Boolean))] as string[] };
   }
   if (c.status === "withheld") {
     const w = withheldDetails(c.withheld_because as WithheldReason[] | null | undefined, lang);
@@ -84,6 +104,8 @@ export function categoryView(c: CategoryResult | undefined, lang: Lang = "en"): 
     return { ...base, notice, kind: "information", headline: translate("v3.status.informationRequired"),
       details: (c.data_requests ?? []).map(d => missingInformationText(d.item, lang)), action: "profile" };
   }
+  // REC18: the independent final check found a violation; the category is not shown
+  if (c.status === "withheld_failed_validation") return { ...base, kind: "withheld", headline: translate("rec18.notes.failedCheck"), details: [], action: null };
   if (c.status === "withheld_test_only") return { ...base, kind: "withheld", headline: translate("v3.status.withheld"), details: [], action: null };
   if (c.status === "no_approved_recommendation" || c.status === "recommendations_available")
     return { ...base, notice, kind: "empty", headline: translate("experience.status.noneEligible"), details: [], action: null };

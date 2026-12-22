@@ -41,6 +41,29 @@ export function clearDeviceReminders():Promise<void> {
     for(const item of await n.getPresentedNotificationsAsync())if(item.request.content.data?.veloraReminder===true)await n.dismissNotificationAsync(item.request.identifier);
   });return chain;
 }
+type Notifications=Awaited<ReturnType<typeof notifications>>;
+const ours=(data:Record<string,unknown>|undefined|null)=>data?.veloraReminder===true;
+/** Cancels the scheduled and dismisses the shown notifications that match. One failure does not stop the others; it is
+ * reported at the end so that the caller tries again. */
+async function removeWhere(n:Notifications,match:(id:string,data:Record<string,unknown>)=>boolean):Promise<void> {
+  let failed:unknown=null;
+  for(const item of await n.getAllScheduledNotificationsAsync()) {
+    const data=item.content.data as Record<string,unknown>|undefined;
+    if(ours(data) && match(item.identifier,data!))try{await n.cancelScheduledNotificationAsync(item.identifier);}catch(e){failed=e;}
+  }
+  for(const item of await n.getPresentedNotificationsAsync()) {
+    const data=item.request.content.data as Record<string,unknown>|undefined;
+    if(ours(data) && match(item.request.identifier,data!))try{await n.dismissNotificationAsync(item.request.identifier);}catch(e){failed=e;}
+  }
+  if(failed)throw failed;
+}
+/** REC18: a deleted or finished medicine stops at once on this phone, by the ids of the medicine and of its reminders. */
+export function cancelMedicationNotifications(medicationId:number,reminderIds:number[]=[]):Promise<void> {
+  chain=chain.catch(()=>{}).then(async()=>{
+    if(Platform.OS==="web")return;
+    await removeWhere(await notifications(),(_id,data)=>data.medicationId===medicationId || reminderIds.includes(data.reminderId as number));
+  });return chain;
+}
 // Notifications have generic lock-screen text: medication names/health values stay inside the authenticated app.
 export function syncDeviceReminders(userId:string,rows:ReminderRecord[],history:MeasurementHistory,medications:MedicationRecord[]):Promise<void> {
   const expected=revision;
@@ -52,7 +75,9 @@ export function syncDeviceReminders(userId:string,rows:ReminderRecord[],history:
     const identifier=(r:number,t:number)=>`velora:${owner}:${r}:${t}:${i18n.language}`;
     const ids=new Set(desired.map(p=>identifier(p.reminder.id,+p.at)));
     const existing=await n.getAllScheduledNotificationsAsync();
-    for(const item of existing)if(item.content.data?.veloraReminder===true && !ids.has(item.identifier))await n.cancelScheduledNotificationAsync(item.identifier);
+    let failed:unknown=null;
+    for(const item of existing)if(item.content.data?.veloraReminder===true && !ids.has(item.identifier))
+      try{await n.cancelScheduledNotificationAsync(item.identifier);}catch(e){failed=e;}
     for(const delivered of await n.getPresentedNotificationsAsync()) {
       const data=delivered.request.content.data;if(data?.veloraReminder!==true)continue;
       const row=rows.find(r=>r.id===data.reminderId);
@@ -65,8 +90,9 @@ export function syncDeviceReminders(userId:string,rows:ReminderRecord[],history:
       if(existing.some(x=>x.identifier===id))continue;
       await n.scheduleNotificationAsync({identifier:id,content:{title:translate("reminders.notificationTitle"),
         body:translate(p.reminder.kind==="medication" ? "reminders.medicationBody" : "reminders.measurementBody"),
-        sound:"default",data:{veloraReminder:true,reminderId:p.reminder.id,occurrenceDay:dateInZone(p.at,p.reminder.timeZoneId)}},
+        sound:"default",data:{veloraReminder:true,reminderId:p.reminder.id,medicationId:p.reminder.medicationId ?? null,occurrenceDay:dateInZone(p.at,p.reminder.timeZoneId)}},
         trigger:{type:n.SchedulableTriggerInputTypes.DATE,date:p.at,channelId:"velora-reminders"}});
     }
+    if(failed)throw failed;
   });return chain;
 }

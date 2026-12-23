@@ -119,7 +119,8 @@ export default function HomeScreen({
           </LinearGradient>
 
           <View style={styles.body}>
-            <WeatherCard situation={situation} onChanged={() => setRecsKey(k => k + 1)} />
+            {/* the earlier list has its own weather card */}
+            {!HOME_LEGACY && <WeatherCard situation={situation} onChanged={() => setRecsKey(k => k + 1)} />}
             {HOME_LEGACY ? <RecommendationList />
               : onGoToRecommendationsV3 && <RecommendationsSummary key={recsKey} onOpen={tab => openRecs(tab)} onRecs={onRecs} />}
             {onGoToMyHealth && <HealthOverview onOpen={() => onGoToMyHealth(ORIGIN)} />}

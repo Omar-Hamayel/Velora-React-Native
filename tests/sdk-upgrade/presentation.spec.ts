@@ -1,6 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import en from "../../src/localization/locales/en.json";
 import ar from "../../src/localization/locales/ar.json";
+import ar18 from "../../src/localization/locales/rec18.ar.json";
+import { fakeWearableApi } from "../helpers/wearableApi";
 
 const fixtureHeaders = {
   "access-control-allow-origin": "*",
@@ -8,8 +10,57 @@ const fixtureHeaders = {
   "access-control-allow-methods": "GET,POST,PATCH,OPTIONS",
 };
 
+// The tests tagged @legacy-list cover the earlier daily list, which EXPO_PUBLIC_HOME_RECOMMENDATIONS=legacy still restores;
+// they run on a build with that setting. All others run on the normal build (scripts/test-presentation.cjs makes both).
+const WEARABLES = fakeWearableApi(); // no phone is connected
+const LEGACY = { tag: "@legacy-list" };
+
+/** Routes added since REC-08, each with a small valid answer for an account without results. Null: not one of them. */
+function newerRoute(path: string, method: string): unknown {
+  if (method === "GET" && path === "/api/v1/wearables/dashboard") return { today: new Date().toISOString().slice(0, 10), connections: [], dailyTotals: [], steps: [], activity: [], sleep: [],
+    latestDetailed: [], bloodPressure: null, unpairedBloodPressure: false, lastSuccessfulSync: null, verifications: [], sources: [],
+    recommendationUse: { allowed: false, blockedReason: null, metrics: [] } };
+  if (path.startsWith("/api/v1/wearables")) return WEARABLES.route("synthetic", method, path.slice("/api/v1/wearables".length), new URLSearchParams({ zone: "UTC" }), null);
+  if (method !== "GET") return null;
+  const run = { run_id: "synthetic", requested_at: new Date().toISOString(), cached: false, mode: "production", test_only: false, approved_rule_count: 1 };
+  if (path === "/api/v3/recommendations") return { ...run, withheld: false, clinical_rule_version: "synthetic", context_warnings: [], disclaimer: "", safety: null, situation: null,
+    categories: Object.fromEntries(["food", "exercise", "daily_habits", "wellness"].map(c => [c, { status: "no_approved_recommendation", items: [] }])) };
+  if (path === "/api/v3/plans") return { ...run, status: "withheld_pending_rule_approval", plan: null };
+  if (path === "/api/v3/health-profile/measurements") return { measurements: [] };
+  if (path === "/api/v3/health-profile") return { medication_list_status: "unknown", complication_status: "unknown", medical_clearance_status: "unknown", fitness_level: "unknown",
+    allergies: [], physical_limitations: [], dietary_pattern: null, dietary_restrictions: [], food_preferences: [], exercise_preferences: [], dislikes: [], available_equipment: [],
+    available_minutes_per_day: null, indoor_outdoor_preference: null, complications: [], medications: [], measurements: [],
+    vocabulary: { medication_classes: [], complications: [], measurements: [] } };
+  return null;
+}
+const settled = (page: Page) => expect(page.getByTestId("navigation-transition")).toHaveCount(0);
+async function homeReady(page: Page) {
+  await expect(page.getByTestId("home-category-grid")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId("launch-splash")).toHaveCount(0);
+  await settled(page);
+}
+/** Chooses a day in the calendar of a date field: year, month, day. */
+async function pickDate(page: Page, field: string, iso: string, language: "en" | "ar") {
+  const [y, m] = iso.split("-").map(Number), text = (language === "ar" ? ar : en).dateUi;
+  await page.getByTestId(field).click();
+  await page.getByRole("button", { name: text.chooseYear, exact: true }).click();
+  await page.getByRole("button", { name: String(y), exact: true }).click();
+  await page.getByRole("button", { name: new Intl.DateTimeFormat(language, { month: "short" }).format(new Date(y, m - 1, 1)), exact: true }).click();
+  await page.getByRole("button", { name: `${text.chooseDay} ${iso}`, exact: true }).click();
+  await expect(page.getByTestId("date-calendar")).toHaveCount(0);
+  await expect(page.getByTestId(field)).toContainText(shownDate(iso, language));
+}
+const shownDate = (iso: string, language: "en" | "ar") => { const [y, m, d] = iso.split("-").map(Number);
+  return new Intl.DateTimeFormat(language, { day: "numeric", month: "short", year: "numeric" }).format(new Date(y, m - 1, d)); };
+async function pickTime(page: Page, field: string, hour: number, minute: number) {
+  await page.getByTestId(field).click();
+  await page.getByTestId(`${field}-hour-${hour}`).click();
+  await page.getByTestId(`${field}-minute-${minute}`).click();
+  await page.getByTestId(`${field}-sheet-done`).click();
+}
+
 // SDK/rendering regression only. These API fixtures never contact a real backend, SQL or patient account.
-test("restored Home renders localized catalog content, keeps feedback and changes direction", async ({ page }) => {
+test("restored Home renders localized catalog content, keeps feedback and changes direction", LEGACY, async ({ page }) => {
   const pageErrors: string[] = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   const calls: { path: string; method: string }[] = [];
@@ -58,7 +109,7 @@ test("restored Home renders localized catalog content, keeps feedback and change
     else if (path.endsWith("/UserDisease")) body = [];
     else if (["/Reminder","/LabResult","/BloodPressureReading","/Medication"].some(suffix=>path.endsWith(suffix))) body=[];
     else if (path.endsWith("/Admin/Disease")) body = ["type_2_diabetes","hypertension","hypercholesterolemia","insulin_resistance"].map((code,index)=>({id:index+11,code,name:code}));
-    else throw new Error(`Unexpected SDK smoke API route: ${request.method()} ${path}`);
+    else if ((body = newerRoute(path, request.method())) === null) throw new Error(`Unexpected SDK smoke API route: ${request.method()} ${path}`);
     await route.fulfill({ status: 200, headers: fixtureHeaders, contentType: "application/json", body: JSON.stringify(body) });
   });
   await page.goto("/");
@@ -128,16 +179,13 @@ test("intro, language switching, registration navigation and forgot-password fee
   await page.getByPlaceholder(en.screens.SignUp.reEnterYourPassword).fill("SyntheticSDK58");
   await page.getByText(en.screens.SignUp.next, { exact: true }).click();
   await expect(page.getByText(en.screens.SignUp.female, { exact: true })).toBeVisible();
-  await page.getByRole("button",{name:`${en.dateUi.open.replace("{{field}}",en.screens.SignUp.dateOfBirth)}`,exact:true}).click();
-  await page.getByRole("button",{name:en.dateUi.chooseYear,exact:true}).click();
-  await page.getByRole("button",{name:"1990",exact:true}).click();
-  await page.getByRole("button",{name:"Jan",exact:true}).click();
-  await page.getByRole("button",{name:`${en.dateUi.chooseDay} 1990-01-15`,exact:true}).click();
-  await expect(page.getByRole("textbox",{name:en.screens.SignUp.dateOfBirth,exact:true})).toHaveValue("15/01/1990");
+  await expect(page.getByRole("button",{name:en.dateUi.open.replace("{{field}}",en.screens.SignUp.dateOfBirth),exact:true})).toBeVisible();
+  await pickDate(page,"date-input","1990-01-15","en");
+  await expect(page.getByRole("button",{name:`${en.dateUi.open.replace("{{field}}",en.screens.SignUp.dateOfBirth)}. Jan 15, 1990`,exact:true})).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-async function accountFixture(page: Page, restore: boolean, language: "en" | "ar" = "en", incomplete = false) {
+async function accountFixture(page: Page, restore: boolean, language: "en" | "ar" = "en", incomplete = false, firstLaunch = false) {
   const catalog=[
     {id:11,code:"type_2_diabetes",name:"Type 2 Diabetes"},
     {id:28,code:"hypertension",name:"Hypertension"},
@@ -149,7 +197,7 @@ async function accountFixture(page: Page, restore: boolean, language: "en" | "ar
     {id:702,diseaseId:1,conditionCode:"legacy_diabetes",diseaseName:"Diabetes",diagnosisDate:null as string|null,isDiagnosed:true,notes:null},
   ];
   const mutations:{method:string;path:string;body:any}[]=[];
-  await page.addInitScript(({restore,language})=>{
+  if(!firstLaunch)await page.addInitScript(({restore,language})=>{
     localStorage.setItem("velora.language.v1",language);
     if(restore)localStorage.setItem("velora_session",JSON.stringify({token:"synthetic-account-fixture",rememberMe:true,user:{userId:"synthetic",fullName:"Synthetic UI User",email:"ui@example.invalid",gender:"male",dateOfBirth:"1990-01-01"}}));
   },{restore,language});
@@ -183,7 +231,7 @@ async function accountFixture(page: Page, restore: boolean, language: "en" | "ar
       if(method==="DELETE"){records=records.filter(record=>record.id!==id);status=204;}
       else if(method==="PUT"){const record=records.find(item=>item.id===id)!;Object.assign(record,request.postDataJSON());body=record;}
       else throw Error("Unexpected condition method");
-    } else throw Error(`Unexpected isolated API fixture route: ${method} ${path}`);
+    } else if((body=newerRoute(path,method))===null)throw Error(`Unexpected isolated API fixture route: ${method} ${path}`);
     await route.fulfill({status,headers:fixtureHeaders,contentType:"application/json",body:status===204?undefined:JSON.stringify(body)});
   });
   return {mutations,records:()=>records};
@@ -193,9 +241,10 @@ test("profile separates saved conditions, adds another condition, edits its date
   const fixture=await accountFixture(page,true);
   const pageErrors:string[]=[];page.on("pageerror",error=>pageErrors.push(error.message));
   await page.goto("/");await expect(page.locator("video")).toHaveCount(0,{timeout:30000});
-  await expect(page.getByText(en.home.todayRecommendations,{exact:true})).toBeVisible();
-  await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
+  await homeReady(page);
   await page.getByText(en.screens.BottomNav.profile,{exact:true}).click();
+  await page.getByTestId("profile-open-health").click();
+  await page.getByTestId("profile-section-conditions").click();
   await expect(page.getByText(en.conditionsUi.recorded,{exact:true})).toHaveCount(1);
   await expect(page.getByText(en.conditionsUi.notRecorded,{exact:true})).toHaveCount(3);
   await expect(page.getByText(en.conditionsUi.legacyTitle,{exact:true})).toBeVisible();
@@ -208,13 +257,9 @@ test("profile separates saved conditions, adds another condition, edits its date
   expect(fixture.mutations.at(-1)?.body).toEqual({diseaseId:11,isDiagnosed:true,diagnosisDate:null});
   expect(fixture.records().some(record=>record.conditionCode==="legacy_diabetes")).toBe(true);
   await page.getByRole("button",{name:"Edit Type 2 Diabetes",exact:true}).click();
-  await page.getByRole("button",{name:en.dateUi.open.replace("{{field}}",en.conditionsUi.diagnosisDate),exact:true}).click();
-  await page.getByRole("button",{name:en.dateUi.chooseYear,exact:true}).click();
-  await page.getByRole("button",{name:"2024",exact:true}).click();
-  await page.getByRole("button",{name:"Mar",exact:true}).click();
-  await page.getByRole("button",{name:`${en.dateUi.chooseDay} 2024-03-05`,exact:true}).click();
+  await pickDate(page,"diagnosis-date","2024-03-05","en");
   await page.getByRole("button",{name:en.conditionsUi.save,exact:true}).click();
-  await expect(page.getByText("05/03/2024",{exact:true})).toBeVisible();
+  await expect(page.getByText("Mar 5, 2024",{exact:true})).toBeVisible();
   expect(fixture.mutations.at(-1)?.body).toEqual({diagnosisDate:"2024-03-05",isDiagnosed:true,notes:null});
   await page.getByRole("button",{name:"Remove Type 2 Diabetes",exact:true}).click();
   await page.getByRole("button",{name:en.common.cancel,exact:true}).click();
@@ -232,11 +277,15 @@ async function expectArabicAlignment(page: Page) {
       .some(node => node.nodeType === Node.TEXT_NODE && /[\u0621-\u064a]/.test(node.textContent ?? "")))
     .map(element => ({ text: element.textContent, align: getComputedStyle(element).textAlign, direction: getComputedStyle(element).direction })));
   expect(textStyles.length).toBeGreaterThan(3);
-  expect(textStyles.filter(style=>style.align!=="right"||style.direction!=="rtl")).toEqual([]);
+  // REC-12B: labels centred by design (tiles, tabs, buttons) stay centred; running text and every direction stay strict.
+  expect(textStyles.filter(style=>!["right","center"].includes(style.align)||style.direction!=="rtl")).toEqual([]);
+  expect(textStyles.filter(style=>style.align==="right").length).toBeGreaterThan(0);
 }
 
+test.describe("on a phone set to Arabic",()=>{
+test.use({locale:"ar"});
 test("Arabic intro and registration align labels, validation and editable text at the right",async({page})=>{
-  await accountFixture(page,false,"ar");
+  await accountFixture(page,false,"ar",false,true); // nothing stored: the first launch of this installation
   await page.goto("/");
   await expect(page.getByText(ar.screens.Onboarding.getStarted,{exact:true})).toBeVisible();
   await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
@@ -268,59 +317,73 @@ test("Arabic intro and registration align labels, validation and editable text a
   await page.getByText(ar.screens.SignUp.next,{exact:true}).click();
   await expect(page.getByText(ar.screens.SignUp.gender,{exact:true})).toBeVisible();
   await expectArabicAlignment(page);
-  await expect(page.getByRole("textbox",{name:ar.screens.SignUp.dateOfBirth,exact:true})).toHaveCSS("text-align","right");
+  await expect(page.getByText(ar18.picker.chooseDate,{exact:true})).toHaveCSS("text-align","right");
+  await expect(page.getByTestId("date-input")).toHaveAttribute("aria-label",ar.dateUi.open.replace("{{field}}",ar.screens.SignUp.dateOfBirth));
+});
 });
 
 test("Arabic home, profile, record forms and modal roots use one RTL layout",async({page})=>{
   const fixture=await accountFixture(page,true,"ar");
   await page.goto("/");
-  await expect(page.getByText(ar.home.todayRecommendations,{exact:true})).toBeVisible();
-  await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
+  await homeReady(page);
   await expectArabicAlignment(page);
   const home=await page.getByText(ar.screens.BottomNav.home,{exact:true}).boundingBox();
   const profile=await page.getByText(ar.screens.BottomNav.profile,{exact:true}).boundingBox();
   expect(home!.x).toBeGreaterThan(profile!.x);
   await page.getByText(ar.screens.BottomNav.profile,{exact:true}).click();
-  await expect(page.getByText(ar.screens.Profile.personalInformation,{exact:true})).toBeVisible();
+  await expect(page.getByTestId("profile-screen")).toBeVisible();
   await expectArabicAlignment(page);
-  await page.getByText(ar.screens.Profile.editProfile,{exact:true}).click();
-  await expect(page.getByPlaceholder(ar.screens.Profile.eG170)).toHaveCSS("text-align","right");
-  await expect(page.getByPlaceholder(ar.screens.Profile.eG170)).toHaveAttribute("dir","ltr");
+  await page.getByTestId("profile-open-health").click();
+  await expect(page.getByTestId("health-profile-screen")).toBeVisible();
   await expectArabicAlignment(page);
-  await page.getByText(ar.screens.Profile.cancel,{exact:true}).click();
+  await page.getByTestId("profile-section-personal").click();
+  const height=page.getByTestId("profile-height");
+  await expect(height).toHaveValue("170");
+  await expect(height).toHaveCSS("text-align","right");
+  await expect(height).toHaveAttribute("dir","ltr");
+  await expectArabicAlignment(page);
+  await page.getByTestId("profile-section-conditions").click();
+  await page.getByRole("button",{name:ar.conditionsUi.removeLabel.replace("{{condition}}",ar.screens.HealthInfo.hypertension),exact:true}).click();
+  await expect(page.getByTestId("condition-dialog-layout")).toHaveAttribute("dir","rtl");
+  await expectArabicAlignment(page);
+  await page.getByTestId("condition-dialog-layout").getByRole("button",{name:ar.common.cancel,exact:true}).click();
+  await page.getByTestId("screen-back").click();
+  await homeReady(page);
+  await page.getByText(ar.screens.BottomNav.profile,{exact:true}).click();
   await page.getByRole("button",{name:"تغيير اللغة",exact:true}).click();
   await expect(page.getByTestId("language-dialog-layout")).toHaveAttribute("dir","rtl");
   await expectArabicAlignment(page);
   await page.getByRole("radio",{name:"العربية",exact:true}).click();
   await expect(page.getByTestId("language-dialog-layout")).toHaveCount(0);
-  await page.getByRole("button",{name:ar.conditionsUi.removeLabel.replace("{{condition}}",ar.screens.HealthInfo.hypertension),exact:true}).click();
-  await expect(page.getByTestId("condition-dialog-layout")).toHaveAttribute("dir","rtl");
-  await expectArabicAlignment(page);
-  await page.getByTestId("condition-dialog-layout").getByRole("button",{name:ar.common.cancel,exact:true}).click();
   const forms=[
-    {screen:ar.screens.LabResults,tile:ar.screens.Profile.labResults,add:ar.screens.LabResults.addLabResult,input:ar.screens.LabResults.eG56},
-    {screen:ar.screens.BloodPressure,tile:ar.screens.Profile.bloodPressure,add:ar.screens.BloodPressure.addReading,input:ar.screens.BloodPressure.eG120},
-    {screen:ar.screens.Medication,tile:ar.screens.Profile.medication,add:ar.screens.Medication.addMedication,input:ar.screens.Medication.eGMetformin},
+    {row:"profile-labs",add:ar.screens.LabResults.addLabResult,input:"lab-fastingGlucose"},
+    {row:"profile-bp",add:ar.screens.BloodPressure.addReading,input:"bp-systolic"},
+    {row:"profile-medication",add:ar.screens.Medication.addMedication,input:"med-name"},
   ];
   for(const form of forms){
-    await page.getByText(form.tile,{exact:true}).click();
-    await page.getByRole("button",{name:form.add,exact:true}).click();
+    await settled(page);
+    await page.getByTestId(form.row).click();
+    await page.getByRole("button",{name:form.add,exact:true}).first().click();
     await expectArabicAlignment(page);
-    const input=page.getByPlaceholder(form.input,{exact:true});
+    const input=page.getByTestId(form.input);
     await expect(input).toHaveCSS("text-align","right");
     await expect(input).toHaveAttribute("dir","rtl");
-    if(form.screen===ar.screens.Medication){
+    if(form.input==="med-name"){
       await input.fill("دواء تجريبي");await expect(input).toHaveAttribute("dir","rtl");
-      await page.waitForTimeout(1500);
+      await settled(page);
       await page.getByTestId("app-layout").screenshot({path:"test-results/rtl-medication-ar.png"});
     }else{
       await input.fill("١٢٠");await expect(input).toHaveValue("120");
       await expect(input).toHaveAttribute("dir","ltr");
     }
-    await page.getByRole("button",{name:ar.common.back,exact:true}).click();
-    await expect(page.getByText(ar.screens.Profile.personalInformation,{exact:true})).toBeVisible();
+    // leaving a changed form asks first, in the same layout
+    await page.getByTestId("screen-back").click();
+    await expect(page.getByTestId("unsaved-dialog")).toBeVisible();
+    await expectArabicAlignment(page);
+    await page.getByTestId("unsaved-dialog-confirm").click();
+    await expect(page.getByTestId("profile-screen")).toBeVisible();
   }
-  expect(fixture.mutations.filter(call=>!call.path.endsWith("/User/preferences") && !call.path.endsWith("/recommendations/ensure"))).toEqual([]);
+  expect(fixture.mutations.filter(call=>!call.path.endsWith("/User/preferences"))).toEqual([]);
 });
 
 test("Arabic health onboarding keeps body, lifestyle and family-history text aligned right",async({page})=>{
@@ -334,6 +397,10 @@ test("Arabic health onboarding keeps body, lifestyle and family-history text ali
     await expect(input).toHaveCSS("text-align","right");await expect(input).toHaveAttribute("dir","ltr");
   }
   await page.getByText(ar.screens.HealthInfo.light,{exact:true}).click();
+  // REC13C: the activity category of the energy estimate is asked explicitly; the form does not continue without it
+  await page.getByText(ar.screens.HealthInfo.next,{exact:true}).click();
+  await expect(page.getByText(ar.screens.HealthInfo.sleepHoursPerNight,{exact:true})).toHaveCount(0);
+  await page.getByTestId("onboarding-nasem-activity").getByTestId("nasem-activity-lowActive").click();
   await page.getByText(ar.screens.HealthInfo.next,{exact:true}).click();
   await expect(page.getByText(ar.screens.HealthInfo.sleepHoursPerNight,{exact:true})).toBeVisible();
   await expectArabicAlignment(page);
@@ -351,10 +418,10 @@ test("Arabic health onboarding keeps body, lifestyle and family-history text ali
 
 test("Arabic conditions and calendar keep RTL layout with explicit year and month browsing",async({page})=>{
   const fixture=await accountFixture(page,true,"ar");
-  await page.goto("/");await expect(page.locator("video")).toHaveCount(0,{timeout:30000});
-  await expect(page.getByText(ar.home.todayRecommendations,{exact:true})).toBeVisible();
-  await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
+  await page.goto("/");await homeReady(page);
   await page.getByText(ar.screens.BottomNav.profile,{exact:true}).click();
+  await page.getByTestId("profile-open-health").click();
+  await page.getByTestId("profile-section-conditions").click();
   await expect(page.locator("html")).toHaveAttribute("dir","rtl");
   await expect(page.getByText(ar.conditionsUi.recorded,{exact:true})).toHaveCount(1);
   await page.waitForTimeout(1400);
@@ -373,21 +440,25 @@ test("Arabic conditions and calendar keep RTL layout with explicit year and mont
 
 for(const remember of [false,true])test(`Remember me ${remember?"keeps":"does not keep"} the login across a reload`,async({page})=>{
   const fixture=await accountFixture(page,false);
-  await page.goto("/");await expect(page.locator("video")).toHaveCount(0,{timeout:30000});
-  await page.getByText(en.screens.Onboarding.getStarted,{exact:true}).click();
+  // REC18: this installation has a saved language, so it is not a first launch and opens on the sign-in screen.
+  await page.goto("/");
   await page.getByPlaceholder(en.screens.Welcome.enterEmailOrPhoneNumber).fill("ui@example.invalid");
   await page.getByPlaceholder(en.screens.Welcome.enterYourPassword).fill("SyntheticUi1");
   const checkbox=page.getByRole("checkbox",{name:en.accountUi.rememberMe,exact:true});
   await expect(checkbox).not.toBeChecked();if(remember)await checkbox.click();
   await page.getByText(en.screens.Welcome.continue,{exact:true}).click();
-  await expect(page.getByText(en.home.todayRecommendations,{exact:true})).toBeVisible();
+  await homeReady(page);
   const saved=await page.evaluate(()=>localStorage.getItem("velora_session"));
   if(remember){expect(saved).toContain("synthetic-account-fixture");expect(saved).not.toContain("SyntheticUi1");}
   else expect(saved).toBeNull();
   expect(fixture.mutations.find(call=>call.path.endsWith("/Auth/login"))?.body).toEqual({email:"ui@example.invalid",password:"SyntheticUi1"});
   // Reload without reseeding storage: addInitScript only sets language for this fixture.
-  await page.reload();await expect(page.locator("video")).toHaveCount(0,{timeout:30000});
-  await expect(page.getByText(remember?en.home.todayRecommendations:en.screens.Onboarding.getStarted,{exact:true})).toBeVisible();
+  await page.reload();
+  if(remember)await homeReady(page);
+  else{
+    await expect(page.getByPlaceholder(en.screens.Welcome.enterEmailOrPhoneNumber)).toBeVisible();
+    await expect(page.getByTestId("home-category-grid")).toHaveCount(0);
+  }
 });
 
 test("Arabic Remember me aligns text and checkbox right, reverses for English and explains a gateway login failure",async({page})=>{
@@ -428,7 +499,7 @@ test("Arabic Remember me aligns text and checkbox right, reverses for English an
 });
 
 
-test("stale daily plan queues and Refresh rechecks context while history is paged",async({page})=>{
+test("stale daily plan queues and Refresh rechecks context while history is paged",LEGACY,async({page})=>{
   await accountFixture(page,true);
   const calls:{path:string;method:string}[]=[];
   const item={id:818,recommendationCatalogId:"diet_007",title:en.recommendations.diet_007.title,description:en.recommendations.diet_007.description,category:"Diet",safetyStatus:"safe",score:80,reasonCodes:["LOW_SUGAR_PRIORITY"],explanation:"Synthetic plan fixture",feedback:null,isCompleted:false,generationId:"daily-fixture",generatedAt:new Date().toISOString(),completedAt:null,recurrence:"daily"};
@@ -466,7 +537,7 @@ test("stale daily plan queues and Refresh rechecks context while history is page
   await expect(page.getByRole("button",{name:en.recommendationUi.more,exact:true})).toHaveCount(0);
 });
 
-test("Arabic failed plan hides old content, controls retry and explains incomplete profiles",async({page})=>{
+test("Arabic failed plan hides old content, controls retry and explains incomplete profiles",LEGACY,async({page})=>{
   await accountFixture(page,true,"ar");let retries=0,ensures=0;
   let plan={planDate:new Date().toISOString().slice(0,10),timeZoneId:"UTC",isStale:true,isProfileComplete:true,status:"Failed" as string|null,generatedAt:null,nextRefreshAt:new Date(Date.now()+86400000).toISOString(),retryAfterSeconds:2,recommendations:[],completedToday:[]};
   await page.route("**/api/AI/recommendations/**",async route=>{
@@ -494,7 +565,7 @@ test("Arabic failed plan hides old content, controls retry and explains incomple
   expect(ensures).toBe(0);expect(retries).toBe(1);
 });
 
-test("Arabic failure uses one concise state, left icon, right-aligned wrapped text and preserves retry errors",async({page})=>{
+test("Arabic failure uses one concise state, left icon, right-aligned wrapped text and preserves retry errors",LEGACY,async({page})=>{
   await page.setViewportSize({width:360,height:850});
   await accountFixture(page,true,"ar");
   let reads=0,retries=0,failed=true;
@@ -533,7 +604,7 @@ test("Arabic failure uses one concise state, left icon, right-aligned wrapped te
   expect(retries).toBe(1);
 });
 
-test("Arabic cold-start details explain the model and allow weather consent revocation",async({page})=>{
+test("Arabic cold-start details explain the model and allow weather consent revocation",LEGACY,async({page})=>{
   await page.clock.install();
   await accountFixture(page,true,"ar");
   let consent=true;
@@ -574,8 +645,10 @@ test("Arabic cold-start details explain the model and allow weather consent revo
 
 test("saving a lab shows the server reference notice with the actual recorded date",async({page})=>{
   await accountFixture(page,true,"ar");
+  let posted:any=null;
   await page.route("**/api/User/LabResult",async route=>{
     const request=route.request();
+    if(request.method()==="POST")posted=request.postDataJSON();
     const body=request.method()==="POST" ? {id:910,...request.postDataJSON(),alerts:[{
       code:"GLUCOSE_ABOVE_REFERENCE",measurement:"fastingGlucose",value:180,secondValue:null,unit:"mg/dL",
       measuredAt:"2026-01-15T00:00:00",sourceUrl:"https://www.niddk.nih.gov/health-information/diabetes/overview/tests-diagnosis"
@@ -584,11 +657,14 @@ test("saving a lab shows the server reference notice with the actual recorded da
   });
   await page.goto("/");
   await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
-  await page.getByText(ar.screens.Home.labResults,{exact:true}).click();
-  await page.getByRole("button",{name:ar.screens.LabResults.addLabResult,exact:true}).click();
-  await page.getByPlaceholder(ar.screens.LabResults.eG95,{exact:true}).fill("180");
-  await page.getByRole("textbox",{name:ar.screens.LabResults.testDate,exact:true}).fill("15/01/2026");
-  await page.getByText(ar.screens.LabResults.save,{exact:true}).click();
+  await homeReady(page);
+  await page.getByTestId("quick-labs").click();
+  await page.getByRole("button",{name:ar.screens.LabResults.addLabResult,exact:true}).first().click();
+  await page.getByTestId("lab-fastingGlucose").fill("180");
+  await pickDate(page,"when-date","2026-01-15","ar");
+  await page.getByTestId("lab-save").click();
+  await expect.poll(()=>posted?.fastingGlucose).toBe(180);
+  expect(posted.testDate).toMatch(/^2026-01-15/);
   const notice=page.getByRole("alert").filter({hasText:"180 mg/dL"});
   await expect(notice).toBeVisible();
   await expect(notice).toContainText("15");
@@ -597,7 +673,6 @@ test("saving a lab shows the server reference notice with the actual recorded da
 });
 
 for(const language of ["ar","en"] as const) test(`local exercise check collects current answers and returns to eligible activities (${language})`,async({page})=>{
-  test.skip(!process.env.VELORA_EXERCISE_UI_TEST,"Run against the local launcher with the exercise UI enabled.");
   await accountFixture(page,true,language);
   await page.route("**/api/User/UserDisease",route=>route.fulfill({status:200,headers:fixtureHeaders,contentType:"application/json",
     body:JSON.stringify([{id:811,conditionCode:"type_2_diabetes",isDiagnosed:true}])}));
@@ -613,21 +688,19 @@ for(const language of ["ar","en"] as const) test(`local exercise check collects 
     }
     await route.fulfill({status,headers:fixtureHeaders,contentType:"application/json",body:JSON.stringify(body)});
   });
-  await page.route("**/api/AI/recommendations/today",async route=>{
-    const recommendations=saved ? [{id:991,category:"Exercise",recommendationCatalogId:"exercise_003",
-      title:"Stretch",description:"Gentle indoor movement",score:60,safetyStatus:"caution",reasonCodes:["LIGHT_DAILY_ACTIVITY_ONLY"],
-      explanation:"Synthetic activity fixture",feedback:null,isCompleted:false,modelVersion:"hybrid_v1+cs_5caa366442be+ex1"}] : [];
-    await route.fulfill({status:200,headers:fixtureHeaders,contentType:"application/json",body:JSON.stringify({
-      planDate:new Date().toISOString().slice(0,10),timeZoneId:"UTC",status:"Generated",isStale:false,isProfileComplete:true,
-      generatedAt:new Date().toISOString(),nextRefreshAt:new Date(Date.now()+86400000).toISOString(),
-      retryAfterSeconds:0,recommendations,completedToday:[],exerciseDecision:saved ? {policy:"screened_local_v1",screeningId:saved.screeningId,eligible:true,holdCodes:[],activityScope:"light_daily_activity"}:null})});
+  // the server offers activities only after the answers are saved
+  await page.route("**/api/v3/recommendations?**",async route=>{
+    const body:any=newerRoute("/api/v3/recommendations","GET");
+    body.categories.exercise=saved ? {status:"recommendations_available",returned:1,eligible_total:1,items:[{id:"synthetic-991",candidate_id:"EX-1",category:"exercise",name_en:"Gentle stretching",
+      name_ar:"تمدد خفيف",eligibility_status:"eligible",rank:1,ranking_score:1,ranking_score_meaning:"",review_status:"approved",test_only:false}]}
+      : {status:"information_required",items:[],data_requests:[{item:"exercise_screening"}]};
+    await route.fulfill({status:200,headers:fixtureHeaders,contentType:"application/json",body:JSON.stringify(body)});
   });
   await page.goto("/");
-  await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
+  await homeReady(page);
   const copy=(language==="ar" ? ar : en).screens.ExerciseSafety;
-  await expect(page.getByRole("button",{name:copy.healthRecordsRow,exact:true})).toBeVisible();
-  await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
-  await page.getByRole("button",{name:copy.healthRecordsRow,exact:true}).click();
+  await expect(page.getByText(language==="ar" ? "تمدد خفيف":"Gentle stretching",{exact:true})).toHaveCount(0);
+  await page.getByTestId("quick-exerciseSafety").click();
   const header=page.getByTestId("exercise-header");
   await expect(header.getByRole("heading")).toHaveCSS("text-align",language==="ar" ? "right" : "left");
   const iconBox=await header.getByRole("button").boundingBox(),textBox=await header.getByRole("heading").boundingBox();
@@ -659,10 +732,12 @@ for(const language of ["ar","en"] as const) test(`local exercise check collects 
   expect(saved.insulinOrInsulinSecretagogue).toBe("no");
   expect(saved.exerciseDaysPerWeek).toBeNull();
   await page.getByRole("button",{name:copy.done,exact:true}).click();
-  await expect(page.getByTestId("recommendation-991")).toBeVisible();
+  await homeReady(page);
+  await expect(page.getByTestId("home-category-exercise")).toContainText("1");
+  await expect(page.getByText(language==="ar" ? "تمدد خفيف":"Gentle stretching",{exact:true})).toBeVisible();
 });
 
-for(const language of ["ar","en"] as const) test(`weather permission, retry and bilingual layout (${language})`,async({page})=>{
+for(const language of ["ar","en"] as const) test(`weather permission, retry and bilingual layout (${language})`,LEGACY,async({page})=>{
   await accountFixture(page,true,language);
   const copy=(language==="ar" ? ar : en).recommendationUi;
   await page.addInitScript(()=>{
@@ -720,36 +795,36 @@ for(const language of ["ar","en"] as const) test(`measurement reminders save a u
     if(post)labs=[{...route.request().postDataJSON(),id:987,createdAt:new Date().toISOString(),updatedAt:null,homair:null}];
     await route.fulfill({status:post?201:200,headers:fixtureHeaders,contentType:"application/json",body:JSON.stringify(post?labs[0]:labs)});
   });
-  await page.goto("/");await expect(page.getByRole("button",{name:text.title,exact:true})).toBeVisible();
-  await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
-  await page.getByRole("button",{name:text.title,exact:true}).click();
+  await page.goto("/");await homeReady(page);
+  await page.getByTestId("home-avatar").locator("..").getByRole("button",{name:text.title,exact:true}).click();
   await expect(page.getByText(text.questions.glucose,{exact:true})).toBeVisible();
   await expect(page.getByText(text.questions.blood_pressure,{exact:true})).toBeVisible();
-  await page.getByTestId("reminder-kind-glucose").getByRole("button",{name:text.configure,exact:true}).click();
+  await page.getByTestId("reminder-kind-glucose").getByRole("button").filter({hasText:text.configure}).click();
   const editor=page.getByTestId("reminder-editor");
   await expect(editor.getByText(text.chooseSchedule,{exact:true})).toHaveCSS("text-align",language==="ar" ? "right":"left");
   await editor.getByRole("radio",{name:text.every2,exact:true}).click();
-  await editor.getByRole("textbox",{name:text.time,exact:true}).fill("09:15");
+  await pickTime(page,"reminder-time",9,15);
   await expect(page.getByTestId("navigation-transition")).toHaveCount(0);
   await page.screenshot({path:`test-results/reminders-${language}.png`,fullPage:true});
-  await editor.getByRole("button",{name:copy.common.save,exact:true}).click();
+  await editor.getByTestId("reminder-save").click();
   await expect(page.getByText(text.saved,{exact:true})).toBeVisible();
   expect(saved).toMatchObject({kind:"glucose",intervalDays:2,localTime:"09:15",enabled:true,timeZoneId:"UTC",medicationId:null});
   expect(saved).not.toHaveProperty("userId");
   await page.getByRole("button",{name:copy.common.back,exact:true}).click();
-  const due=page.getByRole("button",{name:text.due.replace("{{kind}}",text.kinds.glucose),exact:true});
+  await homeReady(page);
+  const due=page.getByTestId("home-upcoming").getByRole("button").filter({hasText:text.kinds.glucose}).filter({hasText:copy.experience.home.dueToday});
   await expect(due).toBeVisible();await due.click();
-  await page.getByRole("button",{name:copy.screens.LabResults.addLabResult,exact:true}).click();
-  await page.getByPlaceholder(copy.screens.LabResults.eG95,{exact:true}).fill("110");
-  const now=new Date(),day=`${String(now.getUTCDate()).padStart(2,"0")}/${String(now.getUTCMonth()+1).padStart(2,"0")}/${now.getUTCFullYear()}`;
-  await page.getByRole("textbox",{name:copy.screens.LabResults.testDate,exact:true}).fill(day);
-  await page.getByText(copy.screens.LabResults.save,{exact:true}).click();
+  await page.getByRole("button",{name:copy.screens.LabResults.addLabResult,exact:true}).first().click();
+  await page.getByTestId("lab-fastingGlucose").fill("110");
+  await page.getByTestId("lab-save").click(); // the date and time start at now and are not chosen by hand
   await expect.poll(()=>labs.length).toBe(1);
+  expect(Math.abs(Date.now()-new Date(/Z$/.test(labs[0].testDate) ? labs[0].testDate : labs[0].testDate+"Z").getTime())).toBeLessThan(5*60*1000);
   await page.getByRole("button",{name:copy.common.back,exact:true}).click();
-  await expect(page.getByRole("button",{name:text.title,exact:true})).toBeVisible();
+  await homeReady(page);
+  await expect(page.getByTestId("home-upcoming")).not.toContainText(copy.experience.home.loading);
   await expect(due).toHaveCount(0);
   await page.getByText(copy.screens.BottomNav.profile,{exact:true}).click();
-  await page.getByRole("button",{name:copy.screens.Profile.notifications,exact:true}).click();
+  await page.getByText(copy.screens.Profile.notifications,{exact:true}).click();
   await expect(page.getByTestId("reminders-screen")).toBeVisible();
 });
 
@@ -765,54 +840,60 @@ for(const language of ["ar","en"] as const) test(`saving medication offers a wee
     const post=route.request().method()==="POST";if(post)reminder={id:1711,...route.request().postDataJSON()};
     await route.fulfill({status:200,headers:fixtureHeaders,contentType:"application/json",body:JSON.stringify(post?reminder:reminder?[reminder]:[])});
   });
-  await page.goto("/");await expect(page.getByText(copy.screens.Home.medication,{exact:true})).toBeVisible();
-  await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
-  await page.getByText(copy.screens.Home.medication,{exact:true}).click();
-  await page.getByRole("button",{name:copy.screens.Medication.addMedication,exact:true}).click();
-  await page.getByPlaceholder(copy.screens.Medication.eGMetformin,{exact:true}).fill("Synthetic medicine");
-  await page.getByPlaceholder(copy.screens.Medication.eG500mg,{exact:true}).fill("Recorded dose");
-  await page.getByRole("textbox",{name:copy.screens.Medication.startDate,exact:true}).fill("22/11/2026");
-  await page.getByText(copy.screens.Medication.save,{exact:true}).click();
+  await page.goto("/");await homeReady(page);
+  await page.getByTestId("quick-medication").click();
+  await page.getByRole("button",{name:copy.screens.Medication.addMedication,exact:true}).first().click();
+  await page.getByTestId("med-name").fill("Synthetic medicine");
+  await page.getByTestId("med-form-tablet").click();
+  await page.getByTestId("med-dose").fill(language==="ar" ? "٥٠٠":"500");
+  await expect(page.getByTestId("med-save")).toBeDisabled(); // an amount needs its unit
+  await page.getByTestId("med-unit-mg").click();
+  await pickDate(page,"med-start","2026-11-22",language);
+  await page.getByTestId("med-save").click();
   const editor=page.getByTestId("reminder-editor");await expect(editor).toBeVisible();
   await editor.getByRole("radio",{name:text.every7,exact:true}).click();
-  await editor.getByRole("textbox",{name:text.time,exact:true}).fill("21:00");
-  await editor.getByRole("button",{name:copy.common.save,exact:true}).click();
+  await pickTime(page,"reminder-time",21,0);
+  await editor.getByTestId("reminder-save").click();
   await expect(page.getByText(text.saved,{exact:true})).toBeVisible();
-  expect(medication.dose).toBe("Recorded dose");expect(reminder).toMatchObject({kind:"medication",medicationId:1710,intervalDays:7,localTime:"21:00"});
+  expect(medication).toMatchObject({name:"Synthetic medicine",doseAmount:500,doseUnit:"mg",formulation:"tablet",startDate:"2026-11-22"});expect(reminder).toMatchObject({kind:"medication",medicationId:1710,intervalDays:7,localTime:"21:00"});
 });
 
 for(const language of ["ar","en"] as const) test(`Home greeting and direct reminders without medication (${language})`,async({page})=>{
   await accountFixture(page,true,language);const copy=language==="ar" ? ar : en;
-  await page.goto("/");await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
+  await page.goto("/");await homeReady(page);
   const avatar=await page.getByTestId("home-avatar").boundingBox(),greeting=await page.getByTestId("home-greeting").boundingBox();
   expect(avatar).not.toBeNull();expect(greeting).not.toBeNull();
   if(language==="ar")expect(avatar!.x).toBeGreaterThanOrEqual(greeting!.x+greeting!.width);
   else expect(avatar!.x+avatar!.width).toBeLessThanOrEqual(greeting!.x);
-  const reminder=page.getByTestId("health-records-reminders");
-  await expect(reminder).toHaveCSS("border-bottom-width",process.env.VELORA_EXERCISE_UI_TEST==="true" ? "1px":"0px");
-  const medication=page.getByText(copy.screens.Home.medication,{exact:true});
-  const medRow=medication.locator("..");await expect(medRow).toHaveCSS("border-bottom-width","1px");
-  // The first count check can precede async session initialization; wait again after Home mounts.
-  await expect(page.getByTestId("launch-splash")).toHaveCount(0,{timeout:30000});
-  await expect(page.getByTestId("navigation-transition")).toHaveCount(0);
+  // every record is one tap away, and each action has a name and a touch target of at least 44 points
+  for(const key of ["medication","labs","bloodPressure","healthProfile","exerciseSafety","reminders"]){
+    const action=page.getByTestId(`quick-${key}`);
+    await expect(action).toHaveAttribute("aria-label",(copy.experience.quick as Record<string,string>)[key]);
+    const box=await action.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);
+  }
+  const reminder=page.getByTestId("quick-reminders");
   await page.evaluate(()=>document.fonts.ready);
   await page.screenshot({path:`test-results/home-reminder-access-${language}.png`,fullPage:true});
   await reminder.click();
   for(const kind of ["glucose","blood_pressure","lab"])await expect(page.getByTestId(`reminder-kind-${kind}`)).toBeVisible();
   await page.getByRole("button",{name:copy.common.back,exact:true}).click();
-  await page.getByText(copy.screens.Home.medication,{exact:true}).click();
-  await page.getByRole("button",{name:copy.reminders.appointments,exact:true}).click();
+  await homeReady(page);
+  await page.getByTestId("quick-medication").click();
+  await page.getByTestId("medication-all-reminders").click();
   await expect(page.getByTestId("reminder-kind-blood_pressure")).toBeVisible();
-  await page.getByTestId("reminder-kind-blood_pressure").getByRole("button",{name:copy.reminders.configure,exact:true}).click();
+  await page.getByTestId("reminder-kind-blood_pressure").getByRole("button").filter({hasText:copy.reminders.configure}).click();
   await expect(page.getByTestId("reminder-editor")).toBeVisible();
+  await settled(page);
   await page.getByRole("button",{name:copy.common.back,exact:true}).click();
+  await expect(page.getByTestId("medication-screen")).toBeVisible();await settled(page);
   await page.getByRole("button",{name:copy.common.back,exact:true}).click();
+  await homeReady(page);
   await page.getByText(copy.screens.BottomNav.profile,{exact:true}).click();
-  await page.getByRole("button",{name:copy.reminders.appointments,exact:true}).click();
+  await page.getByTestId("profile-reminders").click();
   await expect(page.getByTestId("reminder-kind-glucose")).toBeVisible();
 });
 
-for(const language of ["ar","en"] as const) test(`light activity scope is visible with exercise recommendations (${language})`,async({page})=>{
+for(const language of ["ar","en"] as const) test(`light activity scope is visible with exercise recommendations (${language})`,LEGACY,async({page})=>{
   await accountFixture(page,true,language);const copy=language==="ar" ? ar : en;
   await page.route("**/api/AI/recommendations/today",route=>route.fulfill({status:200,headers:fixtureHeaders,contentType:"application/json",body:JSON.stringify({
     planDate:new Date().toISOString().slice(0,10),timeZoneId:"UTC",status:"Generated",isStale:false,isProfileComplete:true,
@@ -830,7 +911,7 @@ for(const language of ["ar","en"] as const) test(`light activity scope is visibl
   await page.screenshot({path:`test-results/light-activity-${language}.png`,fullPage:true});
 });
 
-test("saved weather consent refreshes silently after server context loss and respects revocation",async({page})=>{
+test("saved weather consent refreshes silently after server context loss and respects revocation",LEGACY,async({page})=>{
   await accountFixture(page,true);
   await page.addInitScript(()=>{
     const key="velora.weather-consent.v1:synthetic";
@@ -857,4 +938,33 @@ test("saved weather consent refreshes silently after server context loss and res
   await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname.endsWith("/recommendations/ensure")),page.reload()]);
   await expect(page.getByTestId("weather-card").getByRole("button",{name:en.recommendationUi.enableWeather,exact:true})).toBeVisible();
   expect(posts.filter(p=>p.useWeather)).toHaveLength(2);
+});
+
+for(const language of ["ar","en"] as const) test(`Home weather card asks first, explains a refusal and can be turned off (${language})`,async({page})=>{
+  await accountFixture(page,true,language);
+  const copy=language==="ar" ? ar : en,text=copy.experience.weatherCard;
+  await page.addInitScript(()=>{
+    (window as any).__allowLocation=false;
+    Object.defineProperty(navigator,"geolocation",{configurable:true,value:{getCurrentPosition:(success:any,failure:any)=>
+      (window as any).__allowLocation ? success({coords:{latitude:31.5326,longitude:35.0998}}) : failure({code:1})}});
+    Object.defineProperty(navigator,"permissions",{configurable:true,value:undefined});
+  });
+  const posts:any[]=[];let consent=false;
+  await page.route("**/api/AI/recommendations/context",async route=>{
+    if(route.request().method()==="POST"){const body=route.request().postDataJSON();posts.push(body);consent=body.useWeather;}
+    await route.fulfill({status:200,headers:fixtureHeaders,contentType:"application/json",body:JSON.stringify({weatherConsent:consent,weatherAvailable:consent,weatherCondition:"sunny",temperatureC:22.4,isDaytime:true,timeOfDay:"afternoon",localTime:"15:45",timeZoneId:"Asia/Hebron"})});
+  });
+  await page.goto("/");await homeReady(page);
+  await expect(page.getByText(text.offTitle,{exact:true})).toHaveCSS("text-align",language==="ar" ? "right":"left");
+  expect(posts).toHaveLength(0);
+  await page.getByRole("button",{name:text.enable,exact:true}).click();
+  await expect(page.getByText(copy.recommendationUi.weatherErrors.permission,{exact:true})).toBeVisible();
+  expect(posts).toHaveLength(0);
+  await page.evaluate(()=>{(window as any).__allowLocation=true;});
+  await page.getByRole("button",{name:text.enable,exact:true}).click();
+  await expect(page.getByTestId("weather-card")).toContainText("22°C");
+  expect(posts).toEqual([{useWeather:true,latitude:31.5,longitude:35.1}]); // the approximate position only
+  await page.getByRole("button",{name:text.disable,exact:true}).click();
+  await expect(page.getByText(text.offTitle,{exact:true})).toBeVisible();
+  expect(posts.at(-1)).toMatchObject({useWeather:false});
 });

@@ -14,7 +14,7 @@ export default function FormField({ label, value, onChange, unit, placeholder, n
         <TextInput testID={testID} accessibilityLabel={unit ? `${label} (${unit})` : label} style={[styles.input, multiline && { minHeight: 72, textAlignVertical: "top" }]}
           value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={COLORS.grayLight} autoFocus={autoFocus} multiline={multiline}
           keyboardType={numeric === "decimal" ? "decimal-pad" : numeric === "integer" ? "number-pad" : "default"} maxLength={maxLength} />
-        {!!unit && <Text style={styles.unit} contentDirection="ltr">{unit}</Text>}
+        {!!unit && <Text style={styles.unit} contentDirection={/[\u0600-\u06FF]/.test(unit) ? undefined : "ltr"}>{unit}</Text>}
       </View>
       {!!error && <Text style={styles.error} accessibilityLiveRegion="polite">{error}</Text>}
       {!!hint && <Text style={styles.hint}>{hint}</Text>}

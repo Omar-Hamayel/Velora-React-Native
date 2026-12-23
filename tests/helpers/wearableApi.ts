@@ -200,5 +200,5 @@ export function fakeWearableApi(base = "http://wearables.test") {
       throw error;
     }
   }
-  return { base, fetch: fetcher, calls, token: (owner: string) => "fake:" + owner };
+  return { base, fetch: fetcher, route, calls, token: (owner: string) => "fake:" + owner };
 }

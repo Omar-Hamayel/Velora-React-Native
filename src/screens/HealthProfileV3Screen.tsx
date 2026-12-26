@@ -27,12 +27,15 @@ import { Button, Card, Chip, COLORS, EmptyState, Header, s, useBottomInset } fro
 import { Choices, Fact, LinkRow, ProfileSection, SaveBar, WordPicker } from "../profile/parts";
 import { AvailabilityFields, MealTimeFields, UsualDayFields } from "../daily/ScheduleFields";
 import { schedulePayload, scheduleProblem, type Schedule } from "../daily/view";
+import WeightGoalFields from "../profile/WeightGoal";
+import { ageOn, screenFromServer, screenPayload, WEIGHT_GOALS, type WeightGoal, type WeightScreen } from "../profile/weight";
 import { sectionFor, SECTIONS, wordLabel, type SectionKey } from "../profile/vocabulary";
 
 /** REC13B (D1): the field a plan asked for (``field``) and the section that holds it (``section``). */
 export type ProfileFocus = { field: string; section: string };
 
 type Draft = {
+  weightGoal: WeightGoal | null; weightScreen: WeightScreen;
   height: string; weight: string; waist: string; water: string; sleep: string; smoker: boolean | null; stress: StressLevel | null; activityLevel: ActivityLevel | null;
   nasem: NasemActivityCategory | null; regional: RegionalFoodPreference | null; allergies: string[]; diet: string | null;
   fitness: string; setting: string | null; limitations: string[]; equipment: string[]; preferences: string[]; minutes: string;
@@ -41,7 +44,7 @@ type Draft = {
 /** What the server accepts (typing errors), not a normal range. */
 const LIMITS: Partial<Record<keyof Draft, [number, number]>> = { height: [100, 250], weight: [20, 350], waist: [40, 250], water: [0, 15], sleep: [0, 24], minutes: [1, 600],
   steps: [0, 100000], heartRate: [25, 220], weekly: [0, 5000], glucose: [10, 1000] };
-const FIELDS: Record<SectionKey, (keyof Draft)[]> = { personal: ["height", "weight", "waist"], conditions: [], measurements: ["glucose"], medications: [],
+const FIELDS: Record<SectionKey, (keyof Draft)[]> = { personal: ["height", "weight", "waist", "weightGoal", "weightScreen"], conditions: [], measurements: ["glucose"], medications: [],
   nutrition: ["allergies", "diet", "regional", "water", "schedule"], activity: ["nasem", "activityLevel", "fitness", "minutes", "preferences", "equipment", "setting", "limitations", "steps", "heartRate", "weekly", "schedule"],
   lifestyle: ["sleep", "stress", "smoker", "schedule"], connected: [] };
 const ICON = { personal: "person-outline", conditions: "heart-outline", measurements: "flask-outline", medications: "medkit-outline", nutrition: "nutrition-outline",
@@ -51,6 +54,7 @@ const ACTIVITY_LEVELS: ActivityLevel[] = ["Sedentary", "Light", "Moderate", "Act
 const MINUTES = [15, 20, 30, 45, 60];
 
 const draftOf = (p: HealthProfileV3, b: UserHealthProfileRecord | null): Draft => ({
+  weightGoal: WEIGHT_GOALS.find(g => g === p.weight_goal) ?? null, weightScreen: screenFromServer(p.weight_screen),
   height: b ? String(b.heightCm) : "", weight: b ? String(b.weightKg) : "", waist: b ? String(b.waistCircumferenceCm) : "", water: b ? String(b.waterIntakeLitersPerDay) : "",
   sleep: b ? String(b.sleepHours) : "", smoker: b?.isSmoker ?? null, stress: b ? stressLevelFromLabel(b.stressLevel) : null, activityLevel: b ? activityLevelFromLabel(b.activityLevel) : null,
   nasem: nasemCategoryFromLabel(b?.nasemActivityCategory), regional: regionalPreferenceFromLabel(b?.regionalFoodPreference), allergies: p.allergies, diet: p.dietary_pattern ?? null,
@@ -119,14 +123,15 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
     catch (e) { setError(e instanceof ApiError || e instanceof Error ? e.message : translate("errors.server")); }
     finally { setBusy(false); }
   };
-  const ANSWERS: Record<string, keyof Draft> = { available_minutes_per_day: "minutes", nasem_activity_category: "nasem", current_activity: "weekly", weight: "weight" };
+  const ANSWERS: Record<string, keyof Draft> = { available_minutes_per_day: "minutes", nasem_activity_category: "nasem", current_activity: "weekly", weekly_activity_minutes: "weekly", weight: "weight", weight_goal: "weightGoal", weight_screen: "weightScreen" };
   const save = () => act(async () => {
     const d = draft!, on = (k: keyof Draft) => edited.includes(k), num = (k: keyof Draft) => medicalNumber(String(d[k]));
     const bodyPatch = { ...(on("height") && { heightCm: num("height") }), ...(on("weight") && { weightKg: num("weight") }), ...(on("waist") && { waistCircumferenceCm: num("waist") }),
       ...(on("water") && { waterIntakeLitersPerDay: num("water") }), ...(on("sleep") && { sleepHours: num("sleep") }), ...(on("stress") && d.stress && { stressLevel: d.stress }),
       ...(on("smoker") && d.smoker !== null && { isSmoker: d.smoker }), ...(on("activityLevel") && d.activityLevel && { activityLevel: d.activityLevel }),
       ...(on("nasem") && { nasemActivityCategory: d.nasem }), ...(on("regional") && { regionalFoodPreference: d.regional }) };
-    const profilePatch = { ...(on("allergies") && { allergies: d.allergies }), ...(on("diet") && { dietaryPattern: d.diet }), ...(on("fitness") && { fitnessLevel: d.fitness }),
+    const profilePatch = { ...(on("weightGoal") && { weightGoal: d.weightGoal ?? "not_stated" }), ...(on("weightScreen") && { weightScreen: screenPayload(d.weightScreen) }),
+      ...(on("allergies") && { allergies: d.allergies }), ...(on("diet") && { dietaryPattern: d.diet }), ...(on("fitness") && { fitnessLevel: d.fitness }),
       ...(on("setting") && { indoorOutdoorPreference: d.setting }), ...(on("limitations") && { physicalLimitations: d.limitations }), ...(on("equipment") && { availableEquipment: d.equipment }),
       ...(on("preferences") && { exercisePreferences: d.preferences }), ...(on("schedule") && { schedule: schedulePayload(d.schedule) }), ...(on("minutes") && { availableMinutesPerDay: d.minutes.trim() ? num("minutes") : null }) };
     if (Object.keys(bodyPatch).length) await patchUserHealthProfile(bodyPatch);
@@ -178,13 +183,15 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
       {body ? <>{field("height", translate("rec18.profile.height"), unit("cm"), "decimal")}{field("weight", translate("rec18.profile.weight"), unit("kg"), "decimal")}
         {field("waist", translate("rec18.profile.waist"), unit("cm"), "decimal")}<Text style={[s.caption, { marginTop: 8 }]}>{translate("rec18.profile.bodyHint")}</Text></>
         : <Text style={s.muted}>{translate("screens.Profile.noHealthProfileDataYet")}</Text>}
+      <WeightGoalFields goal={draft.weightGoal} screen={draft.weightScreen} sex={user?.gender?.toLowerCase()} age={ageOn(user?.dateOfBirth)}
+        onGoal={weightGoal => set({ weightGoal })} onScreen={weightScreen => set({ weightScreen })} />
     </>,
     conditions: () => <>
       <UserConditions onChanged={() => { setChanged(true); void load(); }} embedded />
       <View style={{ gap: 8, marginTop: 14 }}><Text style={s.h3}>{translate("v3.profile.complications")}</Text>
         <View style={s.row}>{p.vocabulary.complications.map(c => { const rec = p.complications.find(x => x.code === c);
           return <Chip key={c} label={translate(`v3.complication.${c}`, { defaultValue: c })} active={!!rec} onPress={() => void act(() => rec ? removeComplicationV3(rec.id) : addComplicationV3(c))} />; })}</View></View>
-      <Choices label={translate("v3.profile.assessed")} options={["assessed", "not_assessed", "unknown"] as const} value={p.complication_status} text={status}
+      <Choices testID="complications-checked" label={translate("v3.profile.assessed")} hint={translate("rec19a.complicationsHint")} options={["assessed", "not_assessed", "unknown"] as const} value={p.complication_status} text={status}
         onChange={v => void act(() => updateHealthProfileV3({ complicationStatus: v }), focus?.field === "complication_status")} />
       <Choices testID="clearance" label={translate("v3.profile.clearance")} options={["obtained", "not_obtained", "unknown"] as const} value={p.medical_clearance_status} text={status}
         onChange={v => void act(() => updateHealthProfileV3({ medicalClearanceStatus: v }), focus?.section === "clearance")} />

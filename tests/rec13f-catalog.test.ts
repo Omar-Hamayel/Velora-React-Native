@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { rec13fCatalogPresentation, rec13fCatalogText, REC13F_SOURCE_AGENT_COMMIT } from '../src/localization/rec13fCatalog';
-import resource from '../src/localization/locales/rec13f.catalog.ar.json';
+import base from '../src/localization/locales/rec13f.catalog.ar.json';
+import corrections from '../src/localization/locales/rec19a.names.ar.json';
+// REC19-A: corrected names are laid over the compiled catalog
+const resource = { labels: { ...base.labels, ...corrections.labels } };
 
 function protectedFields(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(protectedFields);

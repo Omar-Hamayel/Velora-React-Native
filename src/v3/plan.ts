@@ -118,6 +118,40 @@ export function componentAvailability(plan: AnyObj | null | undefined, c: PlanCo
   return { state: sp.length ? "specialist_review" : "withheld", status, missing: [], reason, specialists: sp };
 }
 
+/** REC19-A: answers that would change a part that is already shown (the part never waits for them). */
+export function improvingFields(plan: AnyObj | null | undefined, c: PlanComponent, lang: Lang): MissingField[] {
+  const a = plan?.release?.components?.[c]?.availability;
+  return a?.state === "generated" ? (a.improving_information ?? []).filter((m: AnyObj) => m?.key).map((m: AnyObj) => missingField(m, lang)) : [];
+}
+
+export type EnergyView = { rows: { key: string; text: string }[]; reason: string; uncertainty: string };
+/** REC19-A: how the energy target of the meal plans was reached: need, change for the goal, target, and why. */
+export function energyView(plan: AnyObj | null | undefined, lang: Lang): EnergyView | null {
+  const e = plan?.food?.energy_decision;
+  if (!e || !plan?.food?.plans?.length) return null;
+  const kcal = (v: unknown) => `${Math.round(Number(v)).toLocaleString("en-US")} ${presentationLabel("unit", "kcal", lang)}`;
+  const range = (r: unknown) => (Array.isArray(r) && r.length === 2 ? translate("rec19a.energy.range", { low: Math.round(r[0]).toLocaleString("en-US"), high: kcal(r[1]) }) : null);
+  const row = (key: string, value: string | null) => (value ? [{ key, text: translate(`rec19a.energy.${key}`, { value }) }] : []);
+  const num = (v: unknown) => (typeof v === "number" ? v : null), adj = num(e.adjustment_kcal);
+  return { reason: String((lang === "ar" ? e.text_ar : e.text_en) || e.text_en || ""), uncertainty: String((lang === "ar" ? e.uncertainty_ar : e.uncertainty_en) || e.uncertainty_en || ""),
+    rows: [...row("maintenance", num(e.maintenance_kcal) !== null ? kcal(e.maintenance_kcal) : range(e.maintenance_range_kcal)),
+      ...(adj !== null && adj !== 0 ? row(adj < 0 ? "less" : "more", kcal(Math.abs(adj))) : []),
+      ...row("target", num(e.target_kcal) !== null ? kcal(e.target_kcal) : range(e.plan_range_kcal)),
+      ...(e.activity_category ? row("activity", translate(`nasemActivity.${String(e.activity_category).replace(/_([a-z])/g, (_, x: string) => x.toUpperCase())}.title`, { defaultValue: String(e.activity_category).replace(/_/g, " ") })) : [])] };
+}
+
+/** REC19-A: this week against the long-term target, one line per part, and that later days are planned, not cleared. */
+export function weekStructure(plan: AnyObj | null | undefined, lang: Lang): { parts: { key: string; status: string; line: string; text: string }[]; later: string | null } {
+  const w = plan?.exercise?.plans?.[0]?.week_structure, own = (o: AnyObj | undefined, k = "") => String((lang === "ar" ? o?.[`${k}ar`] : o?.[`${k}en`]) || o?.[`${k}en`] || "");
+  return { later: own(w?.later_days) || null, parts: (w?.parts ?? []).map((p: AnyObj) => ({ key: String(p.part), status: String(p.status), text: own(p, "text_"),
+    line: translate(`rec19a.week.${p.part === "strength" ? "strength" : "aerobic"}`, { now: p.this_week, target: p.long_term_target }) })) };
+}
+
+/** REC19-A: where two parts of the plan pull in different directions, and why. */
+export function tradeOffs(plan: AnyObj | null | undefined, lang: Lang): string[] {
+  return (plan?.release?.final_validation?.cross_consistency?.trade_offs ?? []).map((n: AnyObj) => String((lang === "ar" ? n.text_ar : n.text_en) || n.text_en || "")).filter(Boolean);
+}
+
 /** REC13C (signed Q17): the meal plan's energy estimate spans all four NASEM activity categories because the explicit
  * physical activity question is not answered (the Agent asks for it with relationship ENERGY-PAL-UNKNOWN). */
 export function energyActivityUnknown(plan: AnyObj | null | undefined): boolean {

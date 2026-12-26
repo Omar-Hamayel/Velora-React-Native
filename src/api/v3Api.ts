@@ -50,6 +50,8 @@ export type CategoryResult = {
   eligible_total?: number | null; returned?: number | null; catalog_size?: number | null;
   /** REC-12B: shown in validated English while the Arabic clinical text awaits validation (Q20) */
   language_notice?: { type: string; question?: string; language?: string } | null;
+  /** REC19-A: what each saved result does in this list */
+  result_uses?: { measurement: string; value?: number | null; unit?: string | null; code?: string; changes_order?: boolean; checked_before_exercise?: boolean; text_en?: string; text_ar?: string }[] | null;
 };
 
 export type RecommendationsResponse = {
@@ -113,6 +115,8 @@ export type HealthProfileV3 = {
   medication_list_status: "complete" | "incomplete" | "unknown"; complication_status: "assessed" | "not_assessed" | "unknown";
   medical_clearance_status: string; fitness_level: string; allergies: string[]; physical_limitations: string[];
   dietary_pattern?: string | null; dietary_restrictions: string[]; food_preferences: string[]; exercise_preferences: string[];
+  /** REC19-A: weight goal and the answered safety questions (absent = not answered) */
+  weight_goal?: string | null; weight_screen?: Record<string, unknown> | null;
   dislikes: string[]; available_equipment: string[]; available_minutes_per_day?: number | null; indoor_outdoor_preference?: string | null;
   complications: { id: number; code: string; diagnosed_at?: string | null }[];
   medications: { id: number; name: string; dose?: string | null; medication_class?: string | null; active: boolean;

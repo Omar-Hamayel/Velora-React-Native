@@ -45,7 +45,8 @@ export function sectionFor(section: string | undefined, field?: string): Section
   if (field === "weight" || field === "height" || field === "waist_circumference") return "personal";
   switch (section) {
     case "medications": return "medications";
-    case "clearance": return "conditions";
+    case "clearance": case "complications": return "conditions";
+    case "weight_goal": return "personal";            // REC19-A
     case "exercise": case "activity": return "activity";
     case "kidney_labs": case "lab_results": case "blood_pressure": case "glucose": return "measurements";
     case "measurements": return "personal";            // REC19: height and weight

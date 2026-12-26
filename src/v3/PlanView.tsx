@@ -9,7 +9,7 @@ import { translate } from "../localization/core";
 import type { PlanResponse } from "../api/v3Api";
 import { nutrientLine } from "./display";
 import { planHasEnglishFallback, planStatusText, presentationText } from "../localization/presentation";
-import { componentAvailability, energyActivityUnknown, exerciseWeek, foodDay, medicationFoodNotes, habitRows, mealRows, nutrientRows, planNotes, weekNotes,
+import { componentAvailability, energyActivityUnknown, energyView, improvingFields, tradeOffs, weekStructure, exerciseWeek, foodDay, medicationFoodNotes, habitRows, mealRows, nutrientRows, planNotes, weekNotes,
   planStatusKind, safetyMessages, stopCriteria, todayRows, todaySafety, wellnessRows, withheldComponent, type Lang,
   type MissingField, type PlanComponent } from "./plan";
 import MissingInformation from "./MissingInformation";
@@ -43,6 +43,13 @@ function Withheld({ plan, c, lang, onOpenProfile }: { plan: Record<string, any>;
   </>;
 }
 
+/** REC19-A: questions whose answers would change a part that is already shown. */
+function Improve({ plan, c, lang, onOpenProfile }: { plan: Record<string, any>; c: PlanComponent; lang: Lang; onOpenProfile?: (field: MissingField) => void }) {
+  const rows = improvingFields(plan, c, lang);
+  return rows.length ? <View testID={`plan-${c}-improve`} style={{ marginTop: 8 }}><Text style={s.label}>{translate("rec19a.improve")}</Text>
+    <MissingInformation prefix={`plan-${c}-improve`} rows={rows} onOpen={onOpenProfile} /></View> : null;
+}
+
 export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { data: PlanResponse; lang: Lang; onRefresh: () => void;
   onOpenProfile?: (field: MissingField) => void }) {
   const [chosen, setChosen] = useState(0);
@@ -67,6 +74,7 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
   const stops = stopCriteria(plan, lang);
   const safety = production ? safetyMessages(plan) : [];
   const today = production ? todaySafety(plan, lang) : null;
+  const energy = energyView(plan, lang), structure = weekStructure(plan, lang), between = production ? tradeOffs(plan, lang) : [];
   return (
     <View style={{ gap: 12 }}>
       {safety.length > 0 && <Card tone="notice">
@@ -105,6 +113,12 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
         <Text style={s.h2}>{translate("v3.plan.meals")}</Text>
         {off("food") ? <Withheld plan={plan} c="food" lang={lang} onOpenProfile={onOpenProfile} /> : <>
         {day.status && day.status !== "generated" && <Text style={s.muted}>{planStatusText(day.status, day.reason, lang)}</Text>}
+        {energy && <View testID="plan-energy" style={{ gap: 2, marginTop: 6 }}>
+          <Text style={s.label}>{translate("rec19a.energy.title")}</Text>
+          {energy.rows.map(r => <Text key={r.key} testID={`plan-energy-${r.key}`} style={s.text}>{r.text}</Text>)}
+          <Text testID="plan-energy-reason" style={s.muted}>{energy.reason}</Text>
+          <Text style={s.caption}>{energy.uncertainty}</Text>
+        </View>}
         {energyActivityUnknown(plan) && <>
           <Text testID="plan-energy-activity-unknown" style={s.muted}>{translate("v3.plan.palUnknown")}</Text>
           {onOpenProfile && <Button kind="ghost" testID="plan-answer-activity" label={translate("v3.plan.answerActivity")}
@@ -126,6 +140,9 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
           .join(lang === "ar" ? "، " : ", ") })}</Text>}
         {notes.length > 0 && <View testID="plan-meal-notes" style={{ gap: 4, marginTop: 6 }}>
           <Text style={s.label}>{translate("rec18.notes.plan")}</Text>{notes.map((n, i) => <Text key={i} style={s.muted}>• {n}</Text>)}</View>}
+        {between.length > 0 && <View testID="plan-trade-offs" style={{ gap: 4, marginTop: 6 }}><Text style={s.label}>{translate("rec19a.tradeOffs")}</Text>
+          {between.map((n, i) => <Text key={i} style={s.muted}>• {n}</Text>)}</View>}
+        <Improve plan={plan} c="food" lang={lang} onOpenProfile={onOpenProfile} />
         </>}
       </Card>
       <Card>
@@ -138,7 +155,13 @@ export default function PlanView({ data, lang, onRefresh, onOpenProfile }: { dat
             {x.status!=='postponed_today'&&x.minutes !== null ? ` · ${translate("v3.plan.minutes", { n: x.minutes })}` : ""}
             {x.status!=='postponed_today'&&x.intensity ? ` · ${x.intensity}` : ""}
             {x.status!=='postponed_today'&&x.dayTotal ? ` · ${translate("v3.plan.dayTotal", { n: x.dayTotal })}` : ""}</Text>))}
+        {structure.parts.length > 0 && <View testID="plan-week-structure" style={{ gap: 4, marginTop: 6 }}>
+          <Text style={s.label}>{translate("rec19a.week.title")}</Text>
+          {structure.parts.map(p => <View key={p.key} testID={`plan-week-${p.key}-${p.status}`}><Text style={s.text}>{p.line}</Text><Text style={s.muted}>{p.text}</Text></View>)}
+        </View>}
         {week.today && <Text testID="plan-week-today" style={[s.text, !week.allowed && { color: COLORS.amber, fontWeight: "700" }]}>{translate("rec18.notes.todayTitle")}: {week.today}</Text>}
+        {!!structure.later && <Text testID="plan-later-days" style={s.muted}>{structure.later}</Text>}
+        <Improve plan={plan} c="exercise" lang={lang} onOpenProfile={onOpenProfile} />
         {week.preferences.length > 0 && <Text style={s.label}>{translate("rec18.notes.preferences")}</Text>}
         {week.preferences.map((n, i) => <Text key={"p" + i} testID="plan-preference-note" style={s.muted}>• {n}</Text>)}
         {ex.explanations.map((e, i) => <Text key={i} style={s.muted}>{e}</Text>)}

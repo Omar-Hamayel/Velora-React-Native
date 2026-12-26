@@ -1,8 +1,9 @@
 // Exact public catalog presentation overlay. Deliberately not connected to shared REC13B-W files.
 // Never mutates input, translates identifiers, applies fuzzy matches or changes ranking / safety / quantities.
 import resource from './locales/rec13f.catalog.ar.json';
+import corrections from './locales/rec19a.names.ar.json';
 
-const labels: Readonly<Record<string, string>> = resource.labels;
+const labels: Readonly<Record<string, string>> = { ...resource.labels, ...corrections.labels };      // REC19-A: same corrected names as the Agent
 export const REC13F_CATALOG_VERSION = resource.version;
 export const REC13F_SOURCE_AGENT_COMMIT = resource.source_agent_commit;
 export function rec13fHasCatalogLabel(source: string | undefined | null): boolean {

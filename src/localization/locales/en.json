@@ -1736,5 +1736,73 @@
     "lebanese": "Lebanese",
     "syrian": "Syrian",
     "middleEastern": "Middle Eastern"
+  },
+  "rec19a": {
+    "improve": "Your answers here can improve this part",
+    "tradeOffs": "Where parts of your plan pull in different directions",
+    "complicationsHint": "Choose \"Yes\" only if your care team has looked at your eyes, feet, nerves, kidneys and heart. If you are not sure, choose \"Not sure\" and ask them.",
+    "energy": {
+      "title": "Your daily energy",
+      "maintenance": "To keep your weight: about {{value}}",
+      "less": "Less for weight loss: {{value}}",
+      "more": "More for your goal: {{value}}",
+      "target": "This plan aims for: {{value}}",
+      "activity": "Usual day: {{value}}",
+      "range": "{{low}} to {{high}}"
+    },
+    "week": {
+      "title": "This week and your long-term target",
+      "aerobic": "Activity that raises your pulse: {{now}} of {{target}} minutes",
+      "strength": "Muscle strengthening: {{now}} of {{target}} days"
+    },
+    "uses": {
+      "title": "What your results do in this list",
+      "used": "Used to order this list",
+      "notUsed": "Not used to order this list",
+      "name": {
+        "hba1c": "HbA1c",
+        "fasting_glucose": "Fasting glucose",
+        "random_glucose": "Glucose (not fasting)",
+        "fasting_insulin": "Fasting insulin",
+        "systolic_bp": "Blood pressure (upper number)",
+        "total_cholesterol": "Total cholesterol",
+        "hdl": "HDL cholesterol",
+        "ldl": "LDL cholesterol",
+        "triglycerides": "Triglycerides",
+        "weight": "Weight",
+        "serum_potassium": "Potassium",
+        "egfr": "Kidney function (eGFR)",
+        "sleep_duration": "Sleep",
+        "weekly_activity_minutes": "Weekly activity"
+      }
+    },
+    "weight": {
+      "title": "Your weight goal",
+      "hint": "Meal plans use it to set your daily energy.",
+      "goal": {
+        "lose": "Lose weight",
+        "maintain": "Keep my weight",
+        "gain": "Gain weight"
+      },
+      "questions": "Before a weight-loss plan",
+      "why": "Eating less is not safe for everyone. If you are not sure, choose \"Not sure\". Your meal plan then keeps your present weight.",
+      "ask": {
+        "active_cancer_treatment": "Are you being treated for cancer now?",
+        "pregnant_or_breastfeeding": "Are you pregnant or breastfeeding?",
+        "frailty": "Has your care team told you that you are frail?",
+        "unplanned_loss": "Have you lost weight recently without trying?",
+        "eating_disorder_screen": "Has your care team checked you for an eating disorder?"
+      },
+      "answer": {
+        "no": "No",
+        "yes": "Yes",
+        "unknown": "Not sure"
+      },
+      "eating": {
+        "negative": "Checked, no concern",
+        "positive": "Checked, there is a concern",
+        "unknown": "Not checked or not sure"
+      }
+    }
   }
 }

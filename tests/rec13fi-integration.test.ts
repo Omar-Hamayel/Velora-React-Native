@@ -2,7 +2,9 @@ import { expect, it } from 'vitest';
 import { itemName, itemDescription, pick } from '../src/v3/display';
 import { mealRows, exerciseWeek, habitRows, wellnessRows } from '../src/v3/plan';
 import { hasEnglishFallback, planHasEnglishFallback } from '../src/localization/presentation';
-import resource from '../src/localization/locales/rec13f.catalog.ar.json';
+import base from '../src/localization/locales/rec13f.catalog.ar.json';
+import corrections from '../src/localization/locales/rec19a.names.ar.json';
+const resource = { labels: { ...base.labels, ...corrections.labels } };     // REC19-A: corrected names
 import type { RecommendationItem } from '../src/api/v3Api';
 
 it('uses exact catalog labels for Home/cards/details even when cached Arabic is nonempty and generic', () => {

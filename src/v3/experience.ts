@@ -66,6 +66,13 @@ export function missingFields(c: CategoryResult | undefined, lang: Lang): Missin
   if (!rows.length) for (const d of x?.data_requests ?? []) { const f = requestField(d, lang); if (f && !rows.some(r => r.text === f.text)) rows.push(f); }
   return rows;
 }
+/** REC19-A: what each saved result does in a list (``result_uses`` of the Agent). Values and sentences are shown as they came. */
+export type ResultUse = { name: string; label: string; value: string; text: string; used: boolean; code: string };
+export function resultUses(c: CategoryResult | undefined, lang: Lang): ResultUse[] {
+  return (c?.result_uses ?? []).filter(r => r?.measurement && typeof r.value === "number").map(r => ({ name: String(r.measurement), used: r.changes_order === true, code: String(r.code ?? ""),
+    label: translate(`rec19a.uses.name.${r.measurement}`, { defaultValue: measurementName(String(r.measurement), lang) }),
+    value: `${Math.round(r.value! * 10) / 10}${r.unit ? ` ${presentationLabel("unit", r.unit, lang)}` : ""}`, text: String((lang === "ar" ? r.text_ar : r.text_en) || r.text_en || "") }));
+}
 export function categoryView(c: CategoryResult | undefined, lang: Lang = "en"): CategoryView {
   const v = baseView(c, lang), missing = missingFields(c, lang);
   if (!missing.length) return v;

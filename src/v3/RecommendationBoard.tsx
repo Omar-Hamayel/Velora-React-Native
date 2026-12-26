@@ -8,9 +8,10 @@ import { translate } from "../localization/core";
 import { Text } from "../components/LocalizedText";
 import type { Category, FeedbackAction, RecommendationItem, RecommendationsResponse } from "../api/v3Api";
 import { directTodaySafety, type Lang } from "./display";
-import { categoryView } from "./experience";
+import { categoryView, resultUses } from "./experience";
 import MissingInformation from "./MissingInformation";
 import type { MissingField } from "./plan";
+import ResultUses from "./ResultUses";
 import RecommendationCard, { CATEGORY_COLOR, CATEGORY_ICON } from "./RecommendationCard";
 import { Button, Card, COLORS, IconBadge, Pill, s } from "./ui";
 
@@ -47,6 +48,7 @@ export default function RecommendationBoard({ data, category, lang, marks, onFee
         {!view.missing?.length && view.action === "profile" && onOpenProfile && (
           <Button kind="ghost" icon="create-outline" label={translate("v3.updateProfile")} onPress={() => onOpenProfile()} />)}
       </Card>
+      <ResultUses rows={resultUses(c, lang)} category={category} />
       {(c?.items ?? []).map(item => (
         <RecommendationCard key={item.id} item={item} lang={lang} previous={marks?.[item.id] ?? null} readOnly={readOnly}
           onFeedback={onFeedback ? (a, r) => onFeedback(item, a, r) : undefined} />))}

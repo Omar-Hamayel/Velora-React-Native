@@ -44,8 +44,8 @@ counter is "this phone", also under the name `android` that it used before June 
 
 Steps, distance, calories and active minutes: an interval that overlaps one already counted is skipped. Sleep: the union
 of the asleep intervals. Weight and resting heart rate: equal readings within 10 minutes are kept once, different ones are
-left out. Exercise sessions: the Backend branch `feature/mi-fitness-health-connect` keeps one record when two apps
-recorded the same session under different kinds; the server that is running now does not have this last step.
+left out. Exercise sessions: the Backend (from `901ebb7`, on the server since 26 December 2026) keeps one record when two apps
+recorded the same session under different kinds.
 
 ## Known limits
 

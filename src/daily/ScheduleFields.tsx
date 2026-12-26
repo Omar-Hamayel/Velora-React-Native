@@ -70,7 +70,7 @@ export function MealTimeFields({ value, onChange }: { value: Schedule; onChange:
   return (
     <View style={{ gap: 4, marginTop: 16 }} testID="schedule-meals">
       <Text style={s.h3}>{t("mealsTitle")}</Text>
-      <View style={{ flexDirection: "row", gap: 8 }}>{MEALS.map(m => <View key={m} style={{ flex: 1 }}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 10 }}>{MEALS.map(m => <View key={m} style={{ width: "47%" }}>
         <TimeInput testID={`meal-${m}`} optional label={t(`meal.${m}`)} value={value.meal_times?.[m] ?? ""}
           onChange={v => { const next = { ...value.meal_times, [m]: v }; if (!v) delete next[m]; onChange({ ...value, meal_times: Object.keys(next).length ? next : undefined }); }} /></View>)}</View>
     </View>);

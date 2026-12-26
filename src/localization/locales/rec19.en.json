@@ -37,7 +37,7 @@
  "place": {
   "indoor": "indoors",
   "outdoor": "outdoors",
-  "either": "indoors or outdoors"
+  "outdoor_or_indoor": "indoors or outdoors"
  },
  "day": {
   "food": "Food",
@@ -141,6 +141,8 @@
   "hint": "The value each recommendation reads and where it came from.",
   "other": "Also stored: {{list}}",
   "newest": "The newest reading is used.",
+  "systolic_bp": "Blood pressure, upper number",
+  "diastolic_bp": "Blood pressure, lower number",
   "kind": {
    "wearable": "connected app",
    "laboratory": "laboratory",
@@ -158,7 +160,7 @@
  "heart": {
   "title": "Heart rate trend",
   "range": "Your usual range: {{low}} to {{high}} beats a minute",
-  "session": "Last session: average {{average}}, highest {{peak}}",
+  "session": "Last session: average {{average}}, highest {{highest}}",
   "note": "Shown for you only. It does not change your recommendations and does not detect heart disease."
  },
  "import": {

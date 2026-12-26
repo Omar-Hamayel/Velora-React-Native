@@ -31,7 +31,7 @@ export function EffectiveValues({ values }: { values: EffectiveValue[] }) {
         <Text style={s.caption}>{t("values.hint")}</Text>
         {values.map(v => <View key={v.name} style={{ gap: 1 }}>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <Text style={[s.text, { flex: 1 }]}>{measurementName(v.name, lang)}</Text>
+            <Text style={[s.text, { flex: 1 }]}>{v.name === "systolic_bp" || v.name === "diastolic_bp" ? t(`values.${v.name}`) : measurementName(v.name, lang)}</Text>
             <Text style={[s.text, { fontWeight: "700" }]}>{`${num(v.value, lang)}${v.unit ? " " + presentationLabel("unit", v.unit, lang) : ""}`}</Text>
           </View>
           <Text style={s.caption}>{[t(`values.kind.${v.source_kind}`), date(v.date, lang)].filter(Boolean).join(" · ")}</Text>
@@ -51,7 +51,7 @@ export function HeartTrend({ view }: { view: DailyView }) {
         <Text style={s.h3}>{t("heart.title")}</Text>
         {!!h.text && <Text style={s.text}>{say(h.text, lang)}</Text>}
         {h.usual_low != null && h.usual_high != null && <Text style={s.caption}>{t("heart.range", { low: num(h.usual_low, lang), high: num(h.usual_high, lang) })}</Text>}
-        {!!h.session && <Text style={s.caption}>{t("heart.session", { average: num(h.session.average, lang), peak: num(h.session.peak, lang) })}</Text>}
+        {!!h.session && <Text style={s.caption}>{t("heart.session", { average: num(h.session.average, lang), highest: num(h.session.highest, lang) })}</Text>}
         {!!h.medicine_note && <Text style={s.caption}>{say(h.medicine_note, lang)}</Text>}
         <Text style={s.caption}>{t("heart.note")}</Text>
       </View>

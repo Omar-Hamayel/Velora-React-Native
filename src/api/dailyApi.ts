@@ -23,7 +23,7 @@ export type DailyView = { date: string; local_time: string; next_change_at: stri
   priorities: Priority[]; exercise: DailyExercise; week: { timed: boolean; days: WeekDay[] };
   sleep: { last_night: { minutes: number; stages?: Record<string, number> | null } | null; last_night_state: "recorded" | "conflict" | "not_recorded"; usual_hours: number | null; usual_basis?: string | null };
   heart: { recent: number | null; usual_low: number | null; usual_high: number | null; trend: "above" | "below" | "usual" | null; latest: [string, number] | null; text: Bilingual | null;
-    medicine_note: Bilingual | null; session: { average: number; peak: number; readings: number } | null; baseline_days: number };
+    medicine_note: Bilingual | null; session: { average: number; highest: number; readings: number } | null; baseline_days: number };
   activity: { steps_today: number | null; active_minutes_today: number | null; week_minutes: number | null; week_goal_minutes: number };
   nutrition: { next_planned_meal: { label: Bilingual; name: Bilingual; usual_time: string | null } | null; planned_meals: unknown[]; focus: { key: string; text: Bilingual }[]; energy_note: Bilingual };
   measurements_to_update: { key: string; label: Bilingual; section: string }[]; effective_values: EffectiveValue[]; conflicts: Conflict[]; check_in: CheckIn | null;

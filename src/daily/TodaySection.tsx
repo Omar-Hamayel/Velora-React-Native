@@ -110,6 +110,8 @@ export default function TodaySection({ daily, reload, onOpen, onOpenMissing, onO
   const old = !!view && expired(view), time = loadedAt ? new Date(loadedAt).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }) : null;
   // a statement about this moment is not repeated once it is out of date; restrictions and requests stay
   const items = (view?.priorities ?? []).filter(p => !old || p.level <= 3), shown = all ? items : items.filter((p, i) => i < FIRST || p.level <= 2);
+  const urgent = items.filter(p => p.level === 1);        // they come first and are always shown
+  const list = (ps: Priority[]) => view && ps.map((p, i) => <Row key={p.topic + p.code} p={p} view={view} lang={lang} onOpen={onOpen} onOpenMissing={onOpenMissing} onOpenHealth={onOpenHealth} last={i === ps.length - 1} />);
   const rows = view ? dayRows(view, lang, uses12Hour()) : [];
   return (
     <View style={{ gap: 10 }} testID="home-today">
@@ -119,8 +121,9 @@ export default function TodaySection({ daily, reload, onOpen, onOpenMissing, onO
       {!!error && <Card tone={view ? "notice" : "default"}><Text style={s.caption} testID="today-offline">{view ? t("offline", { time }) : t("unavailable")}</Text>
         {!view && <Button kind="ghost" label={translate("common.retry")} icon="refresh-outline" busy={busy} onPress={() => void refresh()} />}</Card>}
       {view && <>
-        {items.length > 0 && <Card tone={items[0].level === 1 ? "danger" : "default"} style={{ paddingVertical: 4, gap: 0 }}>
-          {shown.map((p, i) => <Row key={p.topic + p.code} p={p} view={view} lang={lang} onOpen={onOpen} onOpenMissing={onOpenMissing} onOpenHealth={onOpenHealth} last={i === shown.length - 1} />)}
+        {urgent.length > 0 && <Card tone="danger" style={{ paddingVertical: 4, gap: 0 }}>{list(urgent)}</Card>}
+        {items.length > urgent.length && <Card style={{ paddingVertical: 4, gap: 0 }}>
+          {list(shown.slice(urgent.length))}
           {items.length > shown.length || all ? <Text testID="today-all" accessibilityRole="button" onPress={() => setAll(v => !v)} style={[s.link, { paddingVertical: 10 }]}>
             {all ? t("less") : t("more", { count: items.length - shown.length })}</Text> : null}
         </Card>}

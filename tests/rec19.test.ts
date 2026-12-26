@@ -1,7 +1,7 @@
 // REC19: the Today section's logic, availability, conflicts and translations. Pure logic; the screens are exercised in the browser run.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, View: "View", TouchableOpacity: "T", StyleSheet: { create: (x: unknown) => x, hairlineWidth: 1 }, StatusBar: {}, ActivityIndicator: "A" }));
-import { becauseLines, dayRows, DAYS, exerciseView, expired, nextLoadDelay, openTarget, scheduleProblem, schedulePayload, SYMPTOMS, UPDATING_RETRY_MS } from "../src/daily/view";
+import { becauseLines, dayRows, DAYS, exerciseView, expired, importOffer, nextLoadDelay, openTarget, scheduleProblem, schedulePayload, SYMPTOMS, UPDATING_RETRY_MS } from "../src/daily/view";
 import type { DailyView, Priority } from "../src/api/dailyApi";
 import { i18n, resources } from "../src/localization/core";
 import { missingTarget } from "../src/v3/plan";
@@ -12,7 +12,7 @@ const NOW = Date.parse("2026-12-26T15:10:00Z");
 const both = (en: string, ar = en) => ({ en, ar });
 const view = (over: Record<string, unknown> = {}): DailyView => ({
   date: "2026-12-26", local_time: "", next_change_at: "2026-12-26T16:00:00Z", plan_state: "current", lists_state: "current", priorities: [],
-  exercise: { state: "later", safety: { status: "per_plan", max_intensity: null }, reasons: [], minutes: 20, slot: { start: "", end: "", start_local: "18:00", end_local: "18:30", place: "either", minutes: 30 },
+  exercise: { state: "later", safety: { status: "per_plan", max_intensity: null }, reasons: [], minutes: 20, slot: { start: "", end: "", start_local: "18:00", end_local: "18:30", place: "outdoor_or_indoor", minutes: 30 },
     alternatives: [], sessions: [{ candidate_id: "EXE-1", name: both("Walking", "المشي"), minutes: 30, remaining_minutes: 20 }] },
   week: { timed: false, days: [] }, sleep: { last_night: { minutes: 372 }, last_night_state: "recorded", usual_hours: 7.1 },
   heart: { recent: null, usual_low: null, usual_high: null, trend: null, latest: null, text: null, medicine_note: null, session: null, baseline_days: 0 },
@@ -96,5 +96,21 @@ describe("translations", () => {
       for (const k of [...SYMPTOMS.map(x => `checkIn.symptom.${x}`), ...["not_today", "needs_reading", "needs_information", "done", "now", "later", "no_time_left", "rest_day", "no_plan"].map(x => `exercise.${x}`),
         ...DAYS.map(d => `day${d}`), "more_other"]) expect(i18n.exists("rec19." + k.replace("more_other", "more"), { count: 3 }), k).toBe(true);
     }
+  });
+});
+
+describe("weight offered from a connected app", () => {
+  const w = { value: 79.62, end: "2026-12-25T07:00:00Z", provider: "health_connect", ageHours: 30 };
+  it("asks only for a recent, plausible and different weight, once", () => {
+    const offer = importOffer(w, 82, null)!;
+    expect(offer.value).toBe(79.6);
+    expect(importOffer(w, 82, offer.id)).toBeNull();
+    expect(importOffer({ ...w, value: 78 }, 82, offer.id)).not.toBeNull();
+    expect(importOffer(w, 79.4, null)).toBeNull();
+    expect(importOffer({ ...w, ageHours: 721 }, 82, null)).toBeNull();
+    expect(importOffer({ ...w, ageHours: -1 }, 82, null)).toBeNull();
+    for (const value of [null, 0, 19, 351]) expect(importOffer({ ...w, value }, 82, null)).toBeNull();
+    expect(importOffer(w, null, null)).toBeNull();
+    expect(importOffer(null, 82, null)).toBeNull();
   });
 });

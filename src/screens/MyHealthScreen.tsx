@@ -17,6 +17,7 @@ import { latest, useHealthOverview } from "../wearables/useHealthOverview";
 import { anyMeasurement, connectionView } from "../wearables/healthView";
 import { sleepStages, type HistoryRow } from "../wearables/sleepStages";
 import { sourceAppName } from "../wearables/sourceName";
+import { MI_FITNESS_STATUSES, miFitnessStatuses, sourceSummary } from "../wearables/miFitness";
 import MetricTile from "../home/MetricTile";
 import WeekChart from "../home/WeekChart";
 import { formatNumber, metric, type MetricKey } from "../home/metrics";
@@ -37,6 +38,7 @@ export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onB
   const { state, providerName, code, connection, capability } = useHealthOverview(true);
   const expoGo = capability === "expo_go";
   const [privacy, setPrivacy] = useState(false);
+  const [miHelp, setMiHelp] = useState(false);
   const [background, setBackground] = useState<boolean | null>(null);
   const provider = providerName ?? t("provider.none");
 
@@ -97,6 +99,11 @@ export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onB
       unit, days: v.length }) : null;
   };
   const glucose = latest(o, "glucose");
+  const history = (state as { history?: HistoryRow[] }).history;
+  const apps = sourceSummary(history);
+  const mi = miFitnessStatuses(history, code);
+  const names = (types: string[]) => types.map(x => t(x)).join(locale === "ar" ? "، " : ", ");
+  const platform = code === "healthkit" ? "apple" : "android";
 
   return (
     <LocalizedView style={s.screen}>
@@ -181,6 +188,44 @@ export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onB
                 relation: t("mealRelation." + (glucose.mealRelation ?? "unknown")) })}</Text>
               <Confirmation row={glucose} kind="glucose_meter" />
             </>}
+          </Card>)}
+
+        {/* Which apps the measurements came from */}
+        {apps.length > 0 && (
+          <Card>
+            <Text style={s.h3}>{t("sourceApps.title")}</Text>
+            <View style={{ gap: 6 }} testID="my-health-apps">
+              {apps.map(x => <View key={x.app}>
+                <Text style={s.text}>{x.app}</Text>
+                {x.types.length > 0 && <Text style={s.caption}>{names(x.types)}</Text>}
+              </View>)}
+            </View>
+            {apps.length > 1 && <Text style={s.caption}>{t("sourceApps.once")}</Text>}
+          </Card>)}
+
+        {/* Mi Fitness (Xiaomi): shares through the phone's health platform, no connection of its own */}
+        {providerName && !expoGo && (
+          <Card>
+            <TouchableOpacity accessibilityRole="button" accessibilityState={{ expanded: miHelp }} testID="my-health-mi-fitness"
+              onPress={() => setMiHelp(v => !v)} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Ionicons name="watch-outline" size={18} color={COLORS.teal} />
+              <Text style={[s.h3, { flex: 1 }]}>{t("miFitness.title")}</Text>
+              {mi.received.length > 0 && <Pill tone="green" label={t("miFitness.receiving")} />}
+              <Ionicons name={miHelp ? "chevron-up" : "chevron-down"} size={16} color={COLORS.teal} />
+            </TouchableOpacity>
+            {miHelp && (
+              <View style={{ gap: 8 }} testID="my-health-mi-fitness-help">
+                <Text style={s.caption}>{t("miFitness.how", { provider })}</Text>
+                {(["cloud", "link", "allow"] as const).map((step, i) =>
+                  <Text key={step} style={s.text}>{`${formatNumber(i + 1, locale, 0)}. ${t(`miFitness.${platform}.${step}`)}`}</Text>)}
+                <Text style={s.caption}>{t(`miFitness.${platform}.note`)}</Text>
+                <Text style={s.caption}>{t("miFitness.oneApp")}</Text>
+                {MI_FITNESS_STATUSES.filter(k => mi[k].length > 0).map(k => <View key={k} testID={`mi-fitness-${k}`}>
+                  <Text style={s.text}>{t(`miFitness.status.${k}`)}</Text>
+                  <Text style={s.caption}>{names(mi[k])}</Text>
+                </View>)}
+                <Text style={s.caption}>{t("miFitness.scale")}</Text>
+              </View>)}
           </Card>)}
 
         {/* Permissions and privacy */}

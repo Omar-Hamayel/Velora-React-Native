@@ -123,7 +123,8 @@ export function androidProvider(api) {
               id: r.metadata.id,
               externalId: r.metadata.id,
               source: r.metadata.dataOrigin,
-              device: r.metadata.device?.model ?? null,
+              // an app may record a device without a model; an empty name is "not given", not an invalid record
+              device: r.metadata.device?.model?.trim() ? r.metadata.device.model : null,
               recordingMethod:
                 ["unknown", "actively_recorded", "automatic", "manual"][
                   r.metadata.recordingMethod ?? 0

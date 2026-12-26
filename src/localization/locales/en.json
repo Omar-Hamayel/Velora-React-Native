@@ -994,7 +994,8 @@
         "evidence_not_verified": "This day's suggestion is not shown yet: its source is still being checked.",
         "no_eligible_focus": "No suitable wellness suggestion was available for this day."
       },
-      "option": "Option {{n}}", "profileFocus": "Fill in this field so we can build your exercise plan.",
+      "option": "Option {{n}}",
+      "profileFocus": "Fill in this field so we can build your exercise plan.",
       "palUnknown": "Your energy estimate covers all four activity categories because the physical activity question has not been answered yet. Answer it for a more precise meal plan.",
       "answerActivity": "Answer the activity question"
     },
@@ -1411,7 +1412,7 @@
     "openSettings": "Open {{provider}}",
     "managePermissions": "Manage permissions",
     "noPlatform": "Health data sync is available in the VeLora app on Android (Health Connect) and iPhone (Apple Health).",
-    "noRecords": "Connected and synced, but {{provider}} has no measurements from the last 7 days. If you use Samsung Health or another fitness app, allow it to share your data with {{provider}}, then sync again.",
+    "noRecords": "Connected and synced, but {{provider}} has no measurements from the last 7 days. If you use Samsung Health, Mi Fitness or another fitness app, allow it to share your data with {{provider}}, then sync again.",
     "noRecordsApple": "Connected and synced, but no measurements from the last 7 days were shared. Check which data VeLora may read in the Health app (Sharing > Apps > VeLora), then sync again.",
     "activityWindow": "Weekly active minutes start counting toward your recommendations once 7 full days have been synced.",
     "stagesLine": "Last night: deep {{deep}} {{unit}} · REM {{rem}} {{unit}} · light {{light}} {{unit}}",
@@ -1430,7 +1431,39 @@
       "garmin": "Garmin Connect",
       "withings": "Withings",
       "omron": "OMRON connect",
+      "miFitness": "Mi Fitness (Xiaomi)",
+      "zeppLife": "Zepp Life",
+      "xiaomiHome": "Xiaomi Home",
       "other": "a connected app"
+    },
+    "sourceApps": {
+      "title": "Apps your data comes from",
+      "once": "When two apps recorded the same time, VeLora counts it once."
+    },
+    "miFitness": {
+      "title": "Mi Fitness (Xiaomi)",
+      "receiving": "Receiving data",
+      "how": "Xiaomi and Redmi bands and watches share their data through {{provider}}. VeLora reads it from there and never asks for your Xiaomi account.",
+      "android": {
+        "cloud": "In Mi Fitness, open Profile > App settings > Sync with the cloud and turn it on.",
+        "link": "Open Profile > Third-party data > Health Connect, tap Connect and allow the data you want to share.",
+        "allow": "In VeLora, connect Health Connect, allow the same data, then tap Sync now.",
+        "note": "Needs Android 9 or later. Menu names can differ by region, device and app version. If Health Connect isn't listed, update Mi Fitness."
+      },
+      "apple": {
+        "cloud": "In Mi Fitness, open Profile > Third-party data and turn on Health.",
+        "link": "Choose the data you want to share with Apple Health.",
+        "allow": "In VeLora, connect Apple Health, allow the same data, then tap Sync now.",
+        "note": "Menu names can differ by region, device and app version. New data can take a while to appear in Apple Health."
+      },
+      "oneApp": "Connect your band or watch to one Xiaomi app only, Mi Fitness or Zepp Life.",
+      "status": {
+        "received": "Received from Mi Fitness",
+        "supported": "Supported: Xiaomi says it shares these",
+        "unverified": "Not verified yet: may arrive, depending on your device",
+        "unavailable": "Not available: Xiaomi bands and watches don't measure these"
+      },
+      "scale": "Weight from the Xiaomi S200 and S400 scales doesn't reach Mi Fitness, so it can't arrive this way."
     }
   },
   "experience": {

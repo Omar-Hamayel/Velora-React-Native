@@ -10,7 +10,6 @@ import { createHealthSync, errorCode, RETRY_DELAYS_MS } from "../wearables/healt
 import { androidProvider } from "../wearables/providers";
 import { fakeWearableApi } from "./helpers/wearableApi";
 import { resources } from "../src/localization/core";
-import { sleepStages } from "../src/wearables/sleepStages";
 import { sourceAppKey } from "../src/wearables/sourceName";
 import { metric } from "../src/home/metrics";
 import { anyMeasurement, connectionView } from "../src/wearables/healthView";
@@ -158,13 +157,10 @@ describe("My Health presentation", () => {
     expect(anyMeasurement(o)).toBe(true);
   });
 
-  it("gives sleep stages from one source and nothing when the night has no stages", () => {
-    const row = (stage: string, start: string, end: string, source = "watch") =>
-      ({ provider: "health_connect", record: { type: "sleep", start, end, value: 0, source, sleep: { stage } } });
-    const h = [row("5", "2026-12-15T23:00:00Z", "2026-12-16T00:30:00Z"), row("6", "2026-12-16T00:30:00Z", "2026-12-16T01:30:00Z"),
-      row("4", "2026-12-16T01:30:00Z", "2026-12-16T05:00:00Z"), row("4", "2026-12-15T23:00:00Z", "2026-12-16T05:00:00Z", "phone")];
-    expect(sleepStages(h, "2026-12-16", 0)).toEqual({ deep: 90, rem: 60, light: 210 });
-    expect(sleepStages([row("unstaged", "2026-12-15T23:00:00Z", "2026-12-16T05:00:00Z")], "2026-12-16", 0)).toBeNull();
+  it("shows the stages of the night the server chose, never a second choice of its own (REC19)", () => {
+    const screen = readFileSync("src/screens/MyHealthScreen.tsx", "utf8");
+    expect(screen).toContain("night.stages.deep");
+    expect(screen).not.toContain("sleepStages(");
   });
 
   it("names source apps without package names", () => {

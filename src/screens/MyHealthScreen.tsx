@@ -15,12 +15,17 @@ import { Button, Card, COLORS, Header, IconBadge, IconButton, Pill, s, SectionHe
 import { healthSync } from "../wearables/appHealthSync";
 import { latest, useHealthOverview } from "../wearables/useHealthOverview";
 import { anyMeasurement, connectionView } from "../wearables/healthView";
-import { sleepStages, type HistoryRow } from "../wearables/sleepStages";
 import { sourceAppName } from "../wearables/sourceName";
 import { MI_FITNESS_STATUSES, miFitnessStatuses, sourceSummary } from "../wearables/miFitness";
 import MetricTile from "../home/MetricTile";
 import WeekChart from "../home/WeekChart";
 import { formatNumber, metric, type MetricKey } from "../home/metrics";
+import { clearSourceChoice } from "../api/dailyApi";
+import { useDaily } from "../daily/useDaily";
+import SourceConflicts, { optionName } from "../daily/SourceConflicts";
+import { EffectiveValues, HeartTrend, WeekTimes } from "../daily/HealthDetails";
+import WeightImport from "../daily/WeightImport";
+import type { HistoryRow } from "../wearables/sleepStages";
 
 // Metric type codes of the wire contract -> their label keys under "wearables." (REC-10)
 export const typeLabelKey = (type: string) =>
@@ -31,7 +36,7 @@ const GRID: MetricKey[][] = [["steps", "activity"], ["distance", "walking"], ["e
   ["sleep", "weight"], ["bloodPressure", "glucose"], ["oxygen"]];
 const ACTIVITY_WINDOW = "the last 7 complete days are not yet fully covered by consent and a later sync";
 
-export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onBack: () => void; onOpenActivityQuestion?: () => void }) {
+export default function MyHealthScreen({ onBack, onOpenActivityQuestion, onOpenWeight }: { onBack: () => void; onOpenActivityQuestion?: () => void; onOpenWeight?: () => void }) {
   const { i18n } = useTranslation();
   const locale = i18n.language === "ar" ? "ar" : "en";
   const bottom = useBottomInset();
@@ -40,6 +45,9 @@ export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onB
   const [privacy, setPrivacy] = useState(false);
   const [miHelp, setMiHelp] = useState(false);
   const [background, setBackground] = useState<boolean | null>(null);
+  // REC19: open questions between sources, the values the recommendations read, and the person's own heart rate trend
+  const daily = useDaily();
+  const changed = () => { healthSync().load().catch(() => undefined); void daily.reload(); };
   const provider = providerName ?? t("provider.none");
 
   const run = (action: () => Promise<unknown>) => { action().catch(() => undefined); };
@@ -90,8 +98,9 @@ export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onB
   const steps = (o?.steps ?? []).map(d => ({ day: d.day, value: d.value }));
   const activity = (o?.activity ?? []).map(d => ({ day: d.day, value: d.value }));
   const sleep = (o?.sleep ?? []).map(n => ({ day: n.night, value: n.minutes == null ? null : Math.round(n.minutes / 6) / 10 }));
-  const lastNight = [...(o?.sleep ?? [])].reverse().find(n => n.minutes != null)?.night ?? null;
-  const stages = lastNight ? sleepStages((state as { history?: HistoryRow[] }).history, lastNight) : null;
+  // REC19: the total and the stages come from the same record the server chose for that night
+  const night = [...(o?.sleep ?? [])].reverse().find(n => n.minutes != null) ?? null;
+  const stages = night?.stages && (night.stages.deep || night.stages.rem || night.stages.light) ? night.stages : null;
   const hours = (m?: number) => formatNumber((m ?? 0) / 60, locale, 1);
   const average = (xs: { value: number | null }[], digits: number, unit: string) => {
     const v = xs.map(x => x.value).filter((x): x is number => x !== null);
@@ -148,6 +157,11 @@ export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onB
             icon="walk-outline" onPress={onOpenActivityQuestion} />
         </Card>}
 
+        <SourceConflicts conflicts={daily.view?.conflicts ?? []} onChosen={changed} />
+        {/* one question about weight at a time, and none after "use what I entered" */}
+        {!daily.view?.conflicts.some(c => c.metric === "weight") && !o?.sourceChoices?.some(c => c.metric === "weight" && c.provider === "manual") &&
+          <WeightImport overview={o} onChanged={changed} onEnter={onOpenWeight} />}
+
         {/* Measurements */}
         <SectionHeader title={translate("experience.health.latest")} />
         <View style={{ gap: 10 }} testID="my-health-grid">
@@ -173,6 +187,10 @@ export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onB
           unit={t("units.h")} lang={locale} digits={1} testID="chart-sleep" summary={average(sleep, 1, t("units.h"))} />
         {stages && <Text style={s.caption} testID="sleep-stages">{t("stagesLine", { deep: hours(stages.deep), rem: hours(stages.rem),
           light: hours(stages.light), unit: t("units.h") })}</Text>}
+        {!!night?.sources?.[0] && <Text style={s.caption} testID="sleep-source">{translate("rec19.sourceUsed.sleep", { source: sourceAppName(night.sources[0]) })}</Text>}
+        {daily.view && <HeartTrend view={daily.view} />}
+        {daily.view && <WeekTimes view={daily.view} />}
+        {daily.view && <EffectiveValues values={daily.view.effective_values} />}
 
         {/* Measuring devices: the safety checks use consumer blood pressure and glucose only from a confirmed device */}
         {o && (o.bloodPressure || glucose || o.unpairedBloodPressure) && (
@@ -189,6 +207,15 @@ export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onB
               <Confirmation row={glucose} kind="glucose_meter" />
             </>}
           </Card>)}
+
+        {/* REC19: the sources the user chose; removing a choice returns to the automatic comparison */}
+        {(o?.sourceChoices ?? []).length > 0 && <Card>
+          <Text style={s.h3}>{translate("rec19.sourceUsed.title")}</Text>
+          {o!.sourceChoices!.map(c => <View key={c.metric} style={{ flexDirection: "row", alignItems: "center", gap: 8 }} testID={`source-choice-${c.metric}`}>
+            <Text style={[s.text, { flex: 1 }]}>{translate("rec19.sourceUsed.line", { metric: t(c.metric), source: optionName(c) })}</Text>
+            <Text accessibilityRole="button" style={[s.link, { paddingVertical: 10 }]} onPress={() => run(async () => { await clearSourceChoice(c.metric); changed(); })}>{translate("rec19.sourceUsed.clear")}</Text>
+          </View>)}
+        </Card>}
 
         {/* Which apps the measurements came from */}
         {apps.length > 0 && (

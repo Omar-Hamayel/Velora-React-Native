@@ -4,12 +4,14 @@ import en from "./locales/en.json";
 import ar from "./locales/ar.json";
 import rec18en from "./locales/rec18.en.json";
 import rec18ar from "./locales/rec18.ar.json";
+import rec19en from "./locales/rec19.en.json";
+import rec19ar from "./locales/rec19.ar.json";
 
 export type Language = "en" | "ar";
 export function isLanguage(value: unknown): value is Language { return value === "en" || value === "ar"; }
 export function deviceLanguage(code?: string | null): Language { return code?.split(/[-_]/)[0] === "ar" ? "ar" : "en"; }
 export function direction(language: string): "rtl" | "ltr" { return language === "ar" ? "rtl" : "ltr"; }
-export const resources = { en: { translation: { ...en, rec18: rec18en } }, ar: { translation: { ...ar, rec18: rec18ar } } };
+export const resources = { en: { translation: { ...en, rec18: rec18en, rec19: rec19en } }, ar: { translation: { ...ar, rec18: rec18ar, rec19: rec19ar } } };
 export function makeI18n(language: Language = "en") {
   const instance = createInstance().use(initReactI18next);
   void instance.init({ resources, lng: language, supportedLngs: ["en", "ar"], fallbackLng: "en", returnNull: false, returnEmptyString: false,

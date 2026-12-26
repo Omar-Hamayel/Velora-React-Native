@@ -23,8 +23,8 @@ import { Card, COLORS, IconButton, Pill, s, SectionHeader } from "../v3/ui";
 const KIND_ICON: Record<string, string> = { meal: "nutrition-outline", exercise: "walk-outline", habit: "repeat-outline",
   wellness: "leaf-outline", sleep: "moon-outline" };
 
-export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (tab?: Category | "plan") => void;
-  onRecs?: (r: RecommendationsResponse | null) => void }) {
+export default function RecommendationsSummary({ onOpen, onRecs, safetyShown = false }: { onOpen: (tab?: Category | "plan") => void;
+  onRecs?: (r: RecommendationsResponse | null) => void; /** REC19: the Today section already shows today's safety decision */ safetyShown?: boolean }) {
   const { i18n } = useTranslation();
   const lang: Lang = i18n.language === "ar" ? "ar" : "en";
   const [recs, setRecs] = useState<RecommendationsResponse | null>(null);
@@ -106,7 +106,7 @@ export default function RecommendationsSummary({ onOpen, onRecs }: { onOpen: (ta
               </TouchableOpacity>);
           })}
         </View>)}
-      {safety.length > 0 && (
+      {safety.length > 0 && !safetyShown && (
         <Card tone="notice" style={{ paddingVertical: 10 }}>
           <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
             <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.amber} />

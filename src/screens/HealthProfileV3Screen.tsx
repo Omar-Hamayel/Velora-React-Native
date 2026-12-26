@@ -25,6 +25,8 @@ import { dateLabel, localDateAndTime, measuredAtPayload, nowFields, timeKey, whe
 import { isoToDdmmyyyy } from "../components/dateText";
 import { Button, Card, Chip, COLORS, EmptyState, Header, s, useBottomInset } from "../v3/ui";
 import { Choices, Fact, LinkRow, ProfileSection, SaveBar, WordPicker } from "../profile/parts";
+import { AvailabilityFields, MealTimeFields, UsualDayFields } from "../daily/ScheduleFields";
+import { schedulePayload, scheduleProblem, type Schedule } from "../daily/view";
 import { sectionFor, SECTIONS, wordLabel, type SectionKey } from "../profile/vocabulary";
 
 /** REC13B (D1): the field a plan asked for (``field``) and the section that holds it (``section``). */
@@ -34,14 +36,14 @@ type Draft = {
   height: string; weight: string; waist: string; water: string; sleep: string; smoker: boolean | null; stress: StressLevel | null; activityLevel: ActivityLevel | null;
   nasem: NasemActivityCategory | null; regional: RegionalFoodPreference | null; allergies: string[]; diet: string | null;
   fitness: string; setting: string | null; limitations: string[]; equipment: string[]; preferences: string[]; minutes: string;
-  steps: string; heartRate: string; weekly: string;
+  steps: string; heartRate: string; weekly: string; schedule: Schedule;
   glucose: string; glucoseContext: string; measuredAt: string; time: string };
 /** What the server accepts (typing errors), not a normal range. */
 const LIMITS: Partial<Record<keyof Draft, [number, number]>> = { height: [100, 250], weight: [20, 350], waist: [40, 250], water: [0, 15], sleep: [0, 24], minutes: [1, 600],
   steps: [0, 100000], heartRate: [25, 220], weekly: [0, 5000], glucose: [10, 1000] };
 const FIELDS: Record<SectionKey, (keyof Draft)[]> = { personal: ["height", "weight", "waist"], conditions: [], measurements: ["glucose"], medications: [],
-  nutrition: ["allergies", "diet", "regional", "water"], activity: ["nasem", "activityLevel", "fitness", "minutes", "preferences", "equipment", "setting", "limitations", "steps", "heartRate", "weekly"],
-  lifestyle: ["sleep", "stress", "smoker"], connected: [] };
+  nutrition: ["allergies", "diet", "regional", "water", "schedule"], activity: ["nasem", "activityLevel", "fitness", "minutes", "preferences", "equipment", "setting", "limitations", "steps", "heartRate", "weekly", "schedule"],
+  lifestyle: ["sleep", "stress", "smoker", "schedule"], connected: [] };
 const ICON = { personal: "person-outline", conditions: "heart-outline", measurements: "flask-outline", medications: "medkit-outline", nutrition: "nutrition-outline",
   activity: "walk-outline", lifestyle: "moon-outline", connected: "watch-outline" } as const;
 const GLUCOSE_CONTEXTS = ["random", "before_meal", "after_meal", "before_exercise", "low_symptoms_gone"] as const;
@@ -53,7 +55,7 @@ const draftOf = (p: HealthProfileV3, b: UserHealthProfileRecord | null): Draft =
   sleep: b ? String(b.sleepHours) : "", smoker: b?.isSmoker ?? null, stress: b ? stressLevelFromLabel(b.stressLevel) : null, activityLevel: b ? activityLevelFromLabel(b.activityLevel) : null,
   nasem: nasemCategoryFromLabel(b?.nasemActivityCategory), regional: regionalPreferenceFromLabel(b?.regionalFoodPreference), allergies: p.allergies, diet: p.dietary_pattern ?? null,
   fitness: p.fitness_level, setting: p.indoor_outdoor_preference ?? null, limitations: p.physical_limitations, equipment: p.available_equipment, preferences: p.exercise_preferences,
-  minutes: p.available_minutes_per_day ? String(p.available_minutes_per_day) : "", steps: "", heartRate: "", weekly: "", glucose: "", glucoseContext: "", ...nowFields() });
+  minutes: p.available_minutes_per_day ? String(p.available_minutes_per_day) : "", steps: "", heartRate: "", weekly: "", schedule: p.schedule ?? {}, glucose: "", glucoseContext: "", ...nowFields() });
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, focus, onOpenLabs, onOpenBloodPressure, onOpenMedications, onOpenReminders, onOpenConnected }: {
@@ -107,7 +109,7 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
     if (["steps", "heartRate", "minutes", "weekly"].includes(k) && !Number.isInteger(v)) return translate("rec18.bp.whole");
     return v < limit[0] || v > limit[1] ? translate("rec18.profile.range", { min: limit[0], max: limit[1] }) : null;
   };
-  const valid = edited.every(k => !problem(k)) && !(edited.includes("glucose") && !!whenProblem(draft!.measuredAt, draft!.time));
+  const valid = edited.every(k => !problem(k)) && !(edited.includes("schedule") && !!scheduleProblem(draft!.schedule)) && !(edited.includes("glucose") && !!whenProblem(draft!.measuredAt, draft!.time));
 
   /** Runs one saving action, shows its result, and goes back to the plan that asked for the field once it is answered. */
   const act = async (fn: () => Promise<unknown>, answered = false) => {
@@ -126,7 +128,7 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
       ...(on("nasem") && { nasemActivityCategory: d.nasem }), ...(on("regional") && { regionalFoodPreference: d.regional }) };
     const profilePatch = { ...(on("allergies") && { allergies: d.allergies }), ...(on("diet") && { dietaryPattern: d.diet }), ...(on("fitness") && { fitnessLevel: d.fitness }),
       ...(on("setting") && { indoorOutdoorPreference: d.setting }), ...(on("limitations") && { physicalLimitations: d.limitations }), ...(on("equipment") && { availableEquipment: d.equipment }),
-      ...(on("preferences") && { exercisePreferences: d.preferences }), ...(on("minutes") && { availableMinutesPerDay: d.minutes.trim() ? num("minutes") : null }) };
+      ...(on("preferences") && { exercisePreferences: d.preferences }), ...(on("schedule") && { schedule: schedulePayload(d.schedule) }), ...(on("minutes") && { availableMinutesPerDay: d.minutes.trim() ? num("minutes") : null }) };
     if (Object.keys(bodyPatch).length) await patchUserHealthProfile(bodyPatch);
     if (Object.keys(profilePatch).length) await updateHealthProfileV3(profilePatch);
     const now = new Date().toISOString();
@@ -156,7 +158,7 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
       ...latest.labs.slice(0, 2).map(v => `${translate(`rec18.labs.test.${v.field.key}`)} ${v.value}`)].filter(Boolean).join(" · ") || none,
     medications: [active.length ? active.map(m => m.name).join(sep) : translate("rec18.profile.noMedicines"), latest.reminders ? translate("rec18.profile.reminders", { count: latest.reminders }) : ""].filter(Boolean).join(" · "),
     nutrition: [p.dietary_pattern ? translate(`v3.diet.${p.dietary_pattern}`, { defaultValue: p.dietary_pattern }) : "", p.allergies.length ? `${translate("v3.profile.allergies")}: ${list("allergy", p.allergies)}` : ""].filter(Boolean).join(" · ") || none,
-    activity: [stored?.nasem ? nasemCategoryTitle(stored.nasem) : translate("rec18.profile.activityUnanswered"), p.available_minutes_per_day ? translate("v3.plan.minutes", { n: p.available_minutes_per_day }) : "",
+    activity: [stored?.nasem ? nasemCategoryTitle(stored.nasem) : translate("rec18.profile.activityUnanswered"), p.schedule?.available_windows?.length ? translate("rec19.schedule.summary", { count: p.schedule.available_windows.length }) : "", p.available_minutes_per_day ? translate("v3.plan.minutes", { n: p.available_minutes_per_day }) : "",
       p.exercise_preferences.length ? list("activity", p.exercise_preferences) : ""].filter(Boolean).join(" · "),
     lifestyle: body ? [translate("rec18.profile.sleepLine", { hours: body.sleepHours }), translate(body.isSmoker ? "rec18.profile.smoker" : "rec18.profile.nonSmoker")].join(" · ") : none,
     connected: translate("rec18.profile.connectedLine") };
@@ -216,11 +218,13 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
       <WordPicker kind="allergy" label={translate("v3.profile.allergies")} hint={translate("rec18.profile.allergyHint")} value={draft.allergies} onChange={allergies => set({ allergies })} />
       {body && <RegionalPreferencePicker testID="profile-v3-regional-preference" value={draft.regional} onChange={regional => set({ regional })} />}
       {body && field("water", translate("rec18.profile.water"), translate("rec18.profile.litres"), "decimal")}
+      <MealTimeFields value={draft.schedule} onChange={schedule => set({ schedule })} />
     </>,
     activity: () => <>
       {body && <NasemActivityPicker testID="profile-v3-nasem-activity" value={draft.nasem} showError={focus?.field === "nasem_activity_category"} onChange={nasem => set({ nasem })} />}
       <View style={{ gap: 8, marginTop: 4 }}>{field("minutes", translate("v3.profile.minutes"), translate("rec18.profile.min"), "integer", { testID: "profile-available-minutes", hint: translate("rec18.profile.minutesHint"), maxLength: 3 })}
         <View style={s.row}>{MINUTES.map(n => <Chip key={n} testID={`minutes-${n}`} label={translate("v3.plan.minutes", { n })} active={draft.minutes.trim() === String(n)} onPress={() => set({ minutes: String(n) })} />)}</View></View>
+      <AvailabilityFields value={draft.schedule} onChange={schedule => set({ schedule })} />
       <WordPicker kind="activity" label={translate("v3.profile.preferences")} hint={translate("rec18.profile.preferencesHint")} value={draft.preferences} onChange={preferences => set({ preferences })} />
       <WordPicker kind="equipment" label={translate("rec18.profile.equipment")} value={draft.equipment} onChange={equipment => set({ equipment })} />
       <WordPicker kind="limitation" label={translate("v3.profile.limitations")} value={draft.limitations} onChange={limitations => set({ limitations })} />
@@ -233,11 +237,12 @@ export default function HealthProfileV3Screen({ onBack, onOpenRecommendations, f
       {field("steps", translate("v3.measurement.daily_steps"), undefined, "integer", { hint: saved("daily_steps") })}
       {field("heartRate", translate("v3.measurement.resting_heart_rate"), undefined, "integer", { hint: saved("resting_heart_rate") })}
     </>,
-    lifestyle: () => body ? <>
+    lifestyle: () => <>{body ? <>
       {field("sleep", translate("rec18.profile.sleep"), translate("rec18.profile.hours"), "decimal", { hint: saved("sleep_duration") })}
       <Choices label={translate("rec18.profile.stress")} options={["Low", "Medium", "High"] as StressLevel[]} value={draft.stress} text={v => translate(`rec18.profile.stressLevel.${v}`)} onChange={stress => set({ stress })} />
       <Choices label={translate("rec18.profile.smoking")} options={["yes", "no"] as const} value={draft.smoker === null ? null : draft.smoker ? "yes" : "no"} text={v => translate(`rec18.profile.${v}`)} onChange={v => set({ smoker: v === "yes" })} />
-    </> : <Text style={s.muted}>{translate("screens.Profile.noHealthProfileDataYet")}</Text>,
+    </> : <Text style={s.muted}>{translate("screens.Profile.noHealthProfileDataYet")}</Text>}
+      <UsualDayFields value={draft.schedule} onChange={schedule => set({ schedule })} /></>,
     connected: () => <LinkRow testID="profile-open-connected" icon="watch-outline" title={translate("wearables.homeEntry")} value={translate("rec18.profile.connectedHint")} onPress={onOpenConnected && (() => guard(onOpenConnected))} /> };
 
   return (

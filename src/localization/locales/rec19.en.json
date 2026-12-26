@@ -1,0 +1,219 @@
+{
+ "title": "Today",
+ "updating": "Your recommendations are being updated…",
+ "offline": "No connection. This was loaded at {{time}}.",
+ "unavailable": "Today's view could not be loaded.",
+ "why": "Why am I seeing this?",
+ "sources": "Sources",
+ "more_one": "Show 1 more",
+ "more_other": "Show {{count}} more",
+ "less": "Show less",
+ "addToImprove": "Add to make this more personal:",
+ "minutes": "{{n}} min",
+ "hours": "{{h}} h",
+ "hoursMinutes": "{{h}} h {{m}} min",
+ "kg": "{{value}} kg",
+ "exercise": {
+  "title": "Exercise now?",
+  "now": "A good time to exercise",
+  "later": "Better a little later today",
+  "not_today": "Do not exercise now",
+  "needs_reading": "Take a reading first",
+  "needs_information": "Some information is needed first",
+  "done": "Today's exercise is done",
+  "no_time_left": "No free time is left today",
+  "rest_day": "Rest day in your plan",
+  "no_plan": "No exercise plan yet",
+  "preparing": "Your new plan is being prepared",
+  "withheld": "No exercise plan is available for you now",
+  "outdated": "Refresh to see whether now is suitable",
+  "time": "{{start}} to {{end}}",
+  "next": "Next exercise day: {{day}}",
+  "indoor": "Indoors instead: {{name}}",
+  "otherTimes": "Other times today: {{list}}",
+  "recorded": "Already recorded today: {{n}} min",
+  "stop": "When to stop"
+ },
+ "place": {
+  "indoor": "indoors",
+  "outdoor": "outdoors",
+  "either": "indoors or outdoors"
+ },
+ "day": {
+  "food": "Food",
+  "nextMeal": "Next, {{meal}}: {{name}}",
+  "sleep": "Sleep",
+  "lastNight": "Last night {{value}}",
+  "sleepConflict": "Two sources disagree about last night",
+  "sleepMissing": "Last night was not recorded",
+  "usualSleep": "Usually {{value}}",
+  "movement": "Movement",
+  "week": "{{done}} of {{goal}} active minutes a week",
+  "steps": "{{n}} steps",
+  "heart": "Resting heart rate",
+  "heartWeek": "{{n}} beats a minute this week",
+  "heartLatest": "Latest: {{n}} beats a minute"
+ },
+ "because": {
+  "bedtime": "Your bedtime is {{value}}",
+  "last_night_minutes": "You slept {{value}} last night",
+  "temperature_c": "It is {{value}}°C now",
+  "free_time_windows": "It fits a time you said you are free",
+  "free_time_waking_hours": "It fits your usual waking hours",
+  "stress": "You said your stress is high today",
+  "tiredness_or_soreness": "You said you are very tired or sore today",
+  "time_of_day": "It is daytime",
+  "recorded_minutes": "Your recorded sessions today",
+  "conditions": "Your health conditions",
+  "medication": "Your medicines",
+  "exercise_safety": "Today's safety check of your health record",
+  "sleep": "Your connected apps recorded different values",
+  "weight": "Your connected scale and your entry differ",
+  "after_meal": "Your usual meal time",
+  "preferred_time": "The time of day you prefer",
+  "near_bedtime": "Your bedtime is close",
+  "dark": "It will be dark outside",
+  "weather_unknown": "The weather is not known"
+ },
+ "becauseSource": {
+  "reading_or_symptom": "A reading or symptom you recorded",
+  "health_assessment": "Your health record",
+  "missing": "This information is missing",
+  "environmental_safety": "The weather or air quality",
+  "clinical_rule": "A safety rule for your health"
+ },
+ "checkIn": {
+  "open": "How do you feel today?",
+  "change": "Change today's answer",
+  "title": "How do you feel today?",
+  "hint": "For today only. Symptoms are checked against your safety rules. This is not a diagnosis.",
+  "symptoms": "Any symptoms now?",
+  "noSymptoms": "No symptoms",
+  "hasSymptoms": "Yes, I have",
+  "tiredness": "Tiredness (optional)",
+  "soreness": "Muscle soreness (optional)",
+  "stress": "Stress (optional)",
+  "save": "Save",
+  "clear": "Remove answer",
+  "feeling": {
+   "none": "None",
+   "some": "Some",
+   "strong": "Strong"
+  },
+  "stressLevel": {
+   "low": "Low",
+   "moderate": "Moderate",
+   "high": "High"
+  },
+  "symptom": {
+   "chest_pain": "Chest pain",
+   "chest_pressure": "Chest pressure",
+   "fainting": "Fainting",
+   "near_fainting": "Feeling faint",
+   "severe_breathlessness": "Severe breathlessness",
+   "confusion": "Confusion",
+   "unusual_shortness_of_breath": "Unusual shortness of breath",
+   "palpitations": "Heart racing or skipping",
+   "dizziness": "Dizziness",
+   "unwell": "Feeling unwell",
+   "nausea": "Nausea",
+   "vomiting": "Vomiting",
+   "abdominal_pain": "Stomach pain",
+   "dehydrated": "Dehydration",
+   "severe_joint_pain": "Severe joint pain",
+   "new_muscle_pain": "New muscle pain",
+   "new_muscle_weakness": "New muscle weakness",
+   "dark_urine": "Dark urine",
+   "new_foot_blister_or_wound": "New foot blister or wound"
+  }
+ },
+ "conflict": {
+  "title": {
+   "sleep": "Two sources disagree about your sleep",
+   "steps": "Two sources disagree about your steps",
+   "weight": "Which weight is right?"
+  },
+  "text": "{{day}}. Choose the one to use from now on. Until then it is not used. Nothing is deleted.",
+  "entered": "You entered"
+ },
+ "values": {
+  "title": "Values used now",
+  "hint": "The value each recommendation reads and where it came from.",
+  "other": "Also stored: {{list}}",
+  "newest": "The newest reading is used.",
+  "kind": {
+   "wearable": "connected app",
+   "laboratory": "laboratory",
+   "calculated": "calculated",
+   "device": "your device",
+   "manual": "you entered"
+  }
+ },
+ "sourceUsed": {
+  "title": "Source used",
+  "line": "{{metric}}: {{source}}",
+  "clear": "Choose automatically",
+  "sleep": "Sleep from {{source}}"
+ },
+ "heart": {
+  "title": "Heart rate trend",
+  "range": "Your usual range: {{low}} to {{high}} beats a minute",
+  "session": "Last session: average {{average}}, highest {{peak}}",
+  "note": "Shown for you only. It does not change your recommendations and does not detect heart disease."
+ },
+ "import": {
+  "title": "Use your weight from {{source}}?",
+  "text": "Your profile says {{old}}. The connected app recorded {{value}} on {{date}}.",
+  "accept": "Use {{value}}",
+  "keep": "Keep my entry",
+  "correct": "Enter it myself",
+  "done": "Your profile was updated."
+ },
+ "schedule": {
+  "title": "When are you free to exercise? (optional)",
+  "hint": "Your plan will use only these times. Without them it uses minutes per day.",
+  "add": "Add a time",
+  "remove": "Remove this time",
+  "start": "From",
+  "end": "To",
+  "copy": "Same times every day",
+  "preferred": "Preferred time of day (optional)",
+  "part": {
+   "morning": "Morning",
+   "afternoon": "Afternoon",
+   "evening": "Evening"
+  },
+  "dayTitle": "Your usual day (optional)",
+  "dayHint": "Used to suggest a suitable time, for example not right before you sleep.",
+  "bedtime": "Bedtime",
+  "wake": "Wake-up time",
+  "workStart": "Work or study starts",
+  "workEnd": "Work or study ends",
+  "workDays": "Work or study days",
+  "mealsTitle": "Usual meal times (optional)",
+  "meal": {
+   "breakfast": "Breakfast",
+   "lunch": "Lunch",
+   "dinner": "Dinner"
+  },
+  "problem": {
+   "windowTimes": "Choose a start and an end for each time.",
+   "windowOrder": "Each time must end at least 10 minutes after it starts.",
+   "windowOverlap": "Two times on the same day overlap.",
+   "sleepTimes": "Bedtime and wake-up time cannot be the same.",
+   "workBoth": "Enter both the start and the end of work or study.",
+   "workOrder": "Work or study must end after it starts."
+  },
+  "summary_one": "1 free time",
+  "summary_other": "{{count}} free times",
+  "week": "This week's exercise times",
+  "doesNotFit": "does not fit your free time"
+ },
+ "day0": "Monday",
+ "day1": "Tuesday",
+ "day2": "Wednesday",
+ "day3": "Thursday",
+ "day4": "Friday",
+ "day5": "Saturday",
+ "day6": "Sunday"
+}

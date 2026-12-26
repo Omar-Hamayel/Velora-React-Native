@@ -47,7 +47,9 @@ export function sectionFor(section: string | undefined, field?: string): Section
     case "medications": return "medications";
     case "clearance": return "conditions";
     case "exercise": case "activity": return "activity";
-    case "kidney_labs": case "lab_results": case "blood_pressure": return "measurements";
+    case "kidney_labs": case "lab_results": case "blood_pressure": case "glucose": return "measurements";
+    case "measurements": return "personal";            // REC19: height and weight
+    case "sleep": case "lifestyle": return "lifestyle";
     default: return null;
   }
 }

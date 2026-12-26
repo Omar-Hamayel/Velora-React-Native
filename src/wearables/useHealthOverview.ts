@@ -6,9 +6,12 @@ import { healthCapability, healthSync, platformProviderName } from "./appHealthS
 export type Total = { day: string; value: number | null; unit: string; partial: boolean; skipped: number };
 export type Latest = { provider: string; type: string; value: number | null; unit: string; end: string; source: string; device?: string | null;
   recordingMethod?: string | null; mealRelation?: string | null; pairId?: string | null; ageHours: number; stale: boolean };
+/** REC19: one night after the server compared its sources: the value used, from which source, and each source's own record. */
+export type Night = { night: string; minutes: number | null; sources: string[]; provider?: string | null; status?: string; stages?: Record<string, number> | null; awakeMinutes?: number | null };
 export type Overview = {
+  sourceChoices?: { metric: string; provider: string; source: string }[];
   today: string; connections: { provider: string; active: boolean; grantedTypes: string[]; lastSuccessfulSync: string | null }[];
-  dailyTotals: { type: string; total: Total }[]; steps: Total[]; activity: Total[]; sleep: { night: string; minutes: number | null; sources: string[] }[];
+  dailyTotals: { type: string; total: Total }[]; steps: Total[]; activity: Total[]; sleep: Night[];
   latestDetailed: Latest[]; bloodPressure: { systolic: number; diastolic: number; end: string; provider: string; source: string; device?: string | null } | null;
   unpairedBloodPressure: boolean; lastSuccessfulSync: string | null;
   verifications: { id: number; provider: string; source: string; device?: string | null; kind: string }[];

@@ -20,6 +20,9 @@ import RecommendationsSummary from "../home/RecommendationsSummary";
 import HealthOverview from "../home/HealthOverview";
 import UpcomingCard from "../home/UpcomingCard";
 import QuickActions, { type QuickAction } from "../home/QuickActions";
+import TodaySection from "../daily/TodaySection";
+import { useDaily } from "../daily/useDaily";
+import type { MissingField } from "../v3/plan";
 import { COLORS, useTopInset } from "../v3/ui";
 
 const HOME_LEGACY = process.env.EXPO_PUBLIC_HOME_RECOMMENDATIONS === "legacy";
@@ -43,6 +46,7 @@ export default function HomeScreen({
   onGoToFoodCamera,
   onGoToHealthProfileV3,
   onGoToMyHealth,
+  onOpenMissing,
 }: {
   onGoToProfile?: (origin: ScreenPoint) => void;
   onGoToLabResults?: (origin: ScreenPoint) => void;
@@ -56,6 +60,8 @@ export default function HomeScreen({
   onGoToFoodCamera?: (origin: ScreenPoint) => void;
   onGoToHealthProfileV3?: (origin: ScreenPoint) => void;
   onGoToMyHealth?: (origin: ScreenPoint) => void;
+  /** REC19: opens the screen that holds a missing value, at its field. */
+  onOpenMissing?: (m: MissingField) => void;
 }) {
   const { i18n } = useTranslation();
   const lang = i18n.language === "ar" ? "ar" : "en";
@@ -64,7 +70,10 @@ export default function HomeScreen({
   const firstName = (user?.fullName ?? "").trim().split(/\s+/)[0] || null;
   const [situation, setSituation] = useState<Record<string, unknown> | null>(null);
   const [recsKey, setRecsKey] = useState(0);
-  const onRecs = useCallback((r: RecommendationsResponse | null) => setSituation(r?.situation ?? null), []);
+  // REC19: today's view; when the server has finished new recommendations, the lists and the plan below load again
+  const daily = useDaily(() => setRecsKey(k => k + 1));
+  const { reload } = daily;
+  const onRecs = useCallback((r: RecommendationsResponse | null) => { setSituation(r?.situation ?? null); void reload(); }, [reload]);
   const openRecs = (tab?: RecommendationsTab) =>
     onOpenRecommendations ? onOpenRecommendations(tab) : onGoToRecommendationsV3?.(ORIGIN);
   const at = (fn?: (o: ScreenPoint) => void) => (fn ? () => fn(ORIGIN) : undefined);
@@ -121,8 +130,10 @@ export default function HomeScreen({
           <View style={styles.body}>
             {/* the earlier list has its own weather card */}
             {!HOME_LEGACY && <WeatherCard situation={situation} onChanged={() => setRecsKey(k => k + 1)} />}
+            {!HOME_LEGACY && onGoToRecommendationsV3 && <TodaySection daily={daily} reload={reload} onOpen={tab => openRecs(tab)} onOpenMissing={onOpenMissing}
+              onOpenHealth={onGoToMyHealth && (() => onGoToMyHealth(ORIGIN))} />}
             {HOME_LEGACY ? <RecommendationList />
-              : onGoToRecommendationsV3 && <RecommendationsSummary key={recsKey} onOpen={tab => openRecs(tab)} onRecs={onRecs} />}
+              : onGoToRecommendationsV3 && <RecommendationsSummary key={recsKey} onOpen={tab => openRecs(tab)} onRecs={onRecs} safetyShown={!!daily.view} />}
             {onGoToMyHealth && <HealthOverview onOpen={() => onGoToMyHealth(ORIGIN)} />}
             <UpcomingCard onOpenReminders={() => onGoToReminders?.(ORIGIN)} onOpenKind={openKind} />
             <QuickActions actions={quick} />

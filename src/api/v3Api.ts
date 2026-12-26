@@ -109,6 +109,7 @@ export function latestFeedback(entries: FeedbackEntry[]): Record<string, Feedbac
 
 // ---------------------------------------------------------------- health profile (v3)
 export type HealthProfileV3 = {
+  schedule?: import("../daily/view").Schedule | null;
   medication_list_status: "complete" | "incomplete" | "unknown"; complication_status: "assessed" | "not_assessed" | "unknown";
   medical_clearance_status: string; fitness_level: string; allergies: string[]; physical_limitations: string[];
   dietary_pattern?: string | null; dietary_restrictions: string[]; food_preferences: string[]; exercise_preferences: string[];

@@ -371,12 +371,14 @@ function AppContent() {
             onGoToFoodCamera={RECOMMENDATIONS_V3_ENABLED ? transitionTo("foodCamera") : undefined}
             onGoToHealthProfileV3={RECOMMENDATIONS_V3_ENABLED ? transitionTo("healthProfileV3") : undefined}
             onGoToMyHealth={transitionTo("myHealth")}
+            onOpenMissing={RECOMMENDATIONS_V3_ENABLED ? m => openMissing(m, null) : undefined}
           />
         )}
         {screen === "myHealth" && (
           <MyHealthScreen onBack={() => transitionTo("home")({ x: contentLeft + 30, y: 60 })}
             onOpenActivityQuestion={() => { setProfileFocus({ field: "nasem_activity_category", section: "activity" });
-              transitionTo("healthProfileV3")({ x: contentLeft + 30, y: 60 }); }} />
+              transitionTo("healthProfileV3")({ x: contentLeft + 30, y: 60 }); }}
+            onOpenWeight={() => { setProfileFocus({ field: "weight", section: "personal" }); transitionTo("healthProfileV3")({ x: contentLeft + 30, y: 60 }); }} />
         )}
         {screen === "recommendationsV3" && RECOMMENDATIONS_V3_ENABLED && (
           <RecommendationsV3Screen key={`${recommendationsTab ?? "all"}-${updating}`} initialTab={recommendationsTab}

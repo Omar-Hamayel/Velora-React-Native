@@ -196,7 +196,7 @@ export default function MyHealthScreen({ onBack, onOpenActivityQuestion }: { onB
             <Text style={s.h3}>{t("sourceApps.title")}</Text>
             <View style={{ gap: 6 }} testID="my-health-apps">
               {apps.map(x => <View key={x.app}>
-                <Text style={s.text}>{x.app}</Text>
+                <Text style={s.text}>{x.app.charAt(0).toUpperCase() + x.app.slice(1)}</Text>
                 {x.types.length > 0 && <Text style={s.caption}>{names(x.types)}</Text>}
               </View>)}
             </View>

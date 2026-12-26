@@ -13,6 +13,20 @@
       "ios": {
         "simulator": false
       }
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "ios": {
+        "simulator": false
+      },
+      "env": {
+        "APP_VARIANT": "preview",
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.qusaybdier.com",
+        "EXPO_PUBLIC_ALLOW_LOCAL_HTTP": "false"
+      }
     }
   },
   "cli": {

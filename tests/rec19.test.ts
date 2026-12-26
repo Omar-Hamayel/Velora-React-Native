@@ -1,7 +1,7 @@
 // REC19: the Today section's logic, availability, conflicts and translations. Pure logic; the screens are exercised in the browser run.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("react-native", () => ({ Platform: { OS: "web" }, View: "View", TouchableOpacity: "T", StyleSheet: { create: (x: unknown) => x, hairlineWidth: 1 }, StatusBar: {}, ActivityIndicator: "A" }));
-import { becauseLines, dayRows, DAYS, exerciseView, expired, importOffer, nextLoadDelay, openTarget, scheduleProblem, schedulePayload, SYMPTOMS, UPDATING_RETRY_MS } from "../src/daily/view";
+import { becauseLines, dayRows, DAYS, exerciseView, expired, importOffer, nextLoadDelay, openTarget, say, scheduleProblem, schedulePayload, SYMPTOMS, UPDATING_RETRY_MS } from "../src/daily/view";
 import type { DailyView, Priority } from "../src/api/dailyApi";
 import { i18n, resources } from "../src/localization/core";
 import { missingTarget } from "../src/v3/plan";
@@ -112,5 +112,16 @@ describe("weight offered from a connected app", () => {
     for (const value of [null, 0, 19, 351]) expect(importOffer({ ...w, value }, 82, null)).toBeNull();
     expect(importOffer(w, null, null)).toBeNull();
     expect(importOffer(null, 82, null)).toBeNull();
+  });
+});
+
+describe("Arabic text with readings", () => {
+  it("keeps a reading and a date together and changes no character of the text", () => {
+    const ar = "آخر قراءة (186/122 mmHg، 2026-12-26) عند 180/120";
+    const shown = say({ en: "x 186/122 mmHg", ar }, "ar");
+    expect(shown).toContain("\u2066186/122\u00a0mmHg\u2069،");
+    expect(shown).toContain("\u20662026\u2060-\u206012\u2060-\u206026\u2069");
+    expect(shown.replace(/[\u2066\u2069\u2060]/g, "").replace(/\u00a0/g, " ")).toBe(ar);
+    expect(say({ en: "x 186/122 mmHg", ar }, "en")).toBe("x 186/122 mmHg");
   });
 });

@@ -8,7 +8,9 @@ import type { MissingField } from "../v3/plan";
 import type { IconName, Tone } from "../v3/ui";
 
 export type Lang = "en" | "ar";
-export const say = (b: Bilingual | null | undefined, lang: Lang): string => (b ? (lang === "ar" ? b.ar || b.en : b.en) || "" : "");
+/** Readings and dates keep their own left-to-right order inside Arabic text; without the isolates "186/122 mmHg, 2026-12-26" is shown in pieces. The joiners keep a date on one line. */
+export const readable = (text: string) => text.replace(/\d+\/\d+(?: mmHg)?|\d{4}-\d{2}-\d{2}/g, m => `\u2066${m.replace(/-/g, "\u2060-\u2060").replace(" ", "\u00a0")}\u2069`);
+export const say = (b: Bilingual | null | undefined, lang: Lang): string => (b ? (lang === "ar" ? readable(b.ar || b.en || "") : b.en) || "" : "");
 const t = (k: string, o?: Record<string, unknown>) => translate("rec19." + k, o);
 const known = (k: string) => i18n.exists("rec19." + k);
 

@@ -1,5 +1,6 @@
 // STEP 5E: client for the Backend /api/v3 endpoints (direct recommendation engine, food camera, meals,
 // recommendation health profile). The app never calls the Python services directly.
+import { PLAN_POLL_MS, PLAN_WAIT_MS, type Generation } from "../v3/generation";
 import { ApiError, apiBaseUrl, apiRequest, getAuthToken } from "./authApi";
 import { translate } from "./v3Errors";
 import { debugErrors, describeFailure, parseBody } from "./errorText";
@@ -283,7 +284,23 @@ export type PlanResponse = {
   run_id: string; requested_at: string; cached: boolean; mode: string; test_only: boolean; approved_rule_count: number;
   status: "withheld_pending_rule_approval" | "withheld_test_only" | "generated_test_only" | string; reason?: string | null;
   plan_version?: number | null; changed_components?: string[] | null; plan?: Record<string, any> | null; warnings?: string[];
+  /** REC19-B: with status "generating" or "generation_failed" */
+  generation?: Generation | null;
 };
-/** The Backend rebuilds the context and regenerates only the affected components when the stored record changed. */
-export const getPlanV3 = (refresh = false) =>
-  generationRead(retry=>apiRequest<PlanResponse>(`/api/v3/plans${refresh && !retry ? "?refresh=true" : ""}`));
+/** The Backend rebuilds the context and regenerates only the affected components when the stored record changed. REC19-B: it answers
+ * at once; while the plan is being made this asks again and reports the state, so the lists and the screen never wait for a plan. The
+ * result is a finished plan, "generation_failed", or the last "generating" when the wait ended (or `onState` returned false). A server
+ * from before REC19-B ignores wait=false and answers with the plan. */
+export async function getPlanV3(refresh = false, onState?: (p: PlanResponse) => boolean | void): Promise<PlanResponse> {
+  const session = getAuthToken(), until = Date.now() + PLAN_WAIT_MS;
+  for (let first = true; ; first = false) {
+    const force = refresh && first;
+    const plan = await generationRead(retry => apiRequest<PlanResponse>(`/api/v3/plans?wait=false${force && !retry ? "&refresh=true" : ""}`));
+    if (plan.status !== "generating") return plan;
+    if (onState?.(plan) === false || Date.now() >= until || getAuthToken() !== session) return plan;
+    await new Promise(resolve => setTimeout(resolve, PLAN_POLL_MS));
+    if (getAuthToken() !== session) return plan;
+  }
+}
+/** Starts a failed preparation again without waiting for it. */
+export const retryPlanV3 = () => getPlanV3(true, () => false);

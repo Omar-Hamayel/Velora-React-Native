@@ -7,13 +7,13 @@ import { useTranslation } from "react-i18next";
 import { Text } from "../components/LocalizedText";
 import { translate } from "../localization/core";
 import { uses12Hour } from "../components/nativePicker";
-import type { Category } from "../api/v3Api";
+import { retryPlanV3, type Category } from "../api/v3Api";
 import type { DailyView, Priority } from "../api/dailyApi";
 import type { MissingField } from "../v3/plan";
 import { Button, Card, COLORS, IconBadge, IconButton, Pill, s, SectionHeader } from "../v3/ui";
 import CheckInCard from "./CheckInCard";
 import type { DailyState } from "./useDaily";
-import { becauseLines, dayRows, exerciseView, expired, isUpdating, LEVEL_TONE, openTarget, priorityIcon, say, slotTime, type Lang } from "./view";
+import { becauseLines, dayRows, exerciseView, expired, isUpdating, updateFailed, LEVEL_TONE, openTarget, priorityIcon, say, slotTime, type Lang } from "./view";
 
 const t = (k: string, o?: Record<string, unknown>) => translate("rec19." + k, o);
 const COLOR = { red: [COLORS.redTint, COLORS.red], amber: [COLORS.amberTint, COLORS.amber], blue: [COLORS.blueTint, COLORS.blue], teal: [COLORS.tealTint, COLORS.tealDark],
@@ -106,7 +106,7 @@ export default function TodaySection({ daily, reload, onOpen, onOpenMissing, onO
   const [busy, setBusy] = useState(false);
   const { view, loading, error, unsupported, loadedAt } = daily;
   if (unsupported) return null;
-  const refresh = async () => { setBusy(true); await reload(); setBusy(false); };
+  const refresh = async () => { setBusy(true); if (updateFailed(view)) await retryPlanV3().catch(() => null); await reload(); setBusy(false); };
   const old = !!view && expired(view), time = loadedAt ? new Date(loadedAt).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" }) : null;
   // a statement about this moment is not repeated once it is out of date; restrictions and requests stay
   const items = (view?.priorities ?? []).filter(p => !old || p.level <= 3), shown = all ? items : items.filter((p, i) => i < FIRST || p.level <= 2);
@@ -115,11 +115,13 @@ export default function TodaySection({ daily, reload, onOpen, onOpenMissing, onO
   const rows = view ? dayRows(view, lang, uses12Hour()) : [];
   return (
     <View style={{ gap: 10 }} testID="home-today">
-      <SectionHeader title={t("title")} subtitle={isUpdating(view) ? t("updating") : time ? translate("experience.updated", { time }) : null}
+      <SectionHeader title={t("title")} subtitle={updateFailed(view) ? t("generation.short") : isUpdating(view) ? t("updating") : time ? translate("experience.updated", { time }) : null}
         right={<IconButton icon="refresh" label={translate("v3.refresh")} busy={busy} onPress={() => void refresh()} />} />
       {loading && !view && <Card><ActivityIndicator color={COLORS.teal} accessibilityLabel={translate("common.loading")} /></Card>}
       {!!error && <Card tone={view ? "notice" : "default"}><Text style={s.caption} testID="today-offline">{view ? t("offline", { time }) : t("unavailable")}</Text>
         {!view && <Button kind="ghost" label={translate("common.retry")} icon="refresh-outline" busy={busy} onPress={() => void refresh()} />}</Card>}
+      {updateFailed(view) && <Card tone="notice"><Text style={s.caption} testID="today-generation-failed">{t("generation.failed")}</Text>
+        <Button kind="ghost" label={translate("common.retry")} icon="refresh-outline" busy={busy} onPress={() => void refresh()} /></Card>}
       {view && <>
         {urgent.length > 0 && <Card tone="danger" style={{ paddingVertical: 4, gap: 0 }}>{list(urgent)}</Card>}
         {items.length > urgent.length && <Card style={{ paddingVertical: 4, gap: 0 }}>

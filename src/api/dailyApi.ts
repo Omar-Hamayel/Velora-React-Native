@@ -1,6 +1,7 @@
 // REC19: today's view (GET /api/v3/daily), the short daily check-in, and the choice between two sources that disagree.
 import { apiRequest } from "./authApi";
 import type { Bilingual } from "./v3Api";
+import type { Generation } from "../v3/generation";
 
 export type Level = 1 | 2 | 3 | 4 | 5;
 export type Because = { input: string; value: unknown; source?: string | null; at?: string | null };
@@ -28,7 +29,9 @@ export type DailyView = { date: string; local_time: string; next_change_at: stri
   nutrition: { next_planned_meal: { label: Bilingual; name: Bilingual; usual_time: string | null } | null; planned_meals: unknown[]; focus: { key: string; text: Bilingual }[]; energy_note: Bilingual };
   measurements_to_update: { key: string; label: Bilingual; section: string }[]; effective_values: EffectiveValue[]; conflicts: Conflict[]; check_in: CheckIn | null;
   stop_criteria: { criteria: (Bilingual & { id: string })[] }; precautions: Bilingual[]; sources: { id: string; title: string; year?: number | null; url?: string | null }[]; limits: Bilingual;
-  wearables_connected: boolean; weather_shared: boolean };
+  wearables_connected: boolean; weather_shared: boolean;
+  /** REC19-B: what the server is doing for this account now (absent from earlier servers) */
+  generation?: Generation | null };
 
 export const getDaily = () => apiRequest<DailyView>("/api/v3/daily");
 export type CheckInAnswer = { symptoms: string[]; tiredness?: string | null; soreness?: string | null; stress?: string | null };

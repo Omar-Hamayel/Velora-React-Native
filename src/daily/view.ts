@@ -6,6 +6,7 @@ import type { Bilingual } from "../api/v3Api";
 import type { Because, DailyView, ExerciseState, Level, Priority, Reason } from "../api/dailyApi";
 import type { MissingField } from "../v3/plan";
 import type { IconName, Tone } from "../v3/ui";
+import { generationFailed } from "../v3/generation";
 
 export type Lang = "en" | "ar";
 /** Readings and dates keep their own left-to-right order inside Arabic text; without the isolates "186/122 mmHg, 2026-12-26" is shown in pieces. The joiners keep a date on one line. */
@@ -27,7 +28,10 @@ export function priorityIcon(p: Priority): IconName {
 export const GRACE_MS = 5 * 60 * 1000;
 export const expired = (v: DailyView, now = Date.now()) => now > Date.parse(v.next_change_at) + GRACE_MS;
 export const UPDATING_RETRY_MS = [8000, 20000, 45000];
-export const isUpdating = (v: DailyView | null) => v?.plan_state === "updating" || v?.lists_state === "updating";
+const outdated = (v: DailyView | null) => v?.plan_state === "updating" || v?.lists_state === "updating";
+/** REC19-B: new recommendations are needed and the server could not make them; it is not "updating" any more. */
+export const updateFailed = (v: DailyView | null) => outdated(v) && generationFailed(v?.generation);
+export const isUpdating = (v: DailyView | null) => outdated(v) && !updateFailed(v);
 /** When to ask again: soon while the server prepares new recommendations, otherwise when the answer can change by time. */
 export function nextLoadDelay(v: DailyView, tries: number, now = Date.now()): number {
   if (isUpdating(v) && tries < UPDATING_RETRY_MS.length) return UPDATING_RETRY_MS[tries];
@@ -42,8 +46,8 @@ export function exerciseView(v: DailyView, lang: Lang, hour12: boolean, now = Da
   const x = v.exercise;
   if (expired(v, now)) return { state: "outdated", title: t("exercise.outdated"), tone: "gray", time: null, place: null, sessions: [], reasons: [], note: null };
   const minutes = (n: number) => t("minutes", { n });
-  const waiting = x.state === "no_plan" && v.plan_state === "updating";
-  return { state: x.state, title: waiting ? t("exercise.preparing") : x.state === "no_plan" && v.plan_state === "withheld" ? t("exercise.withheld") : t(`exercise.${x.state}`), tone: TONE[x.state],
+  const waiting = x.state === "no_plan" && v.plan_state === "updating", failed = waiting && updateFailed(v);
+  return { state: x.state, title: failed ? t("exercise.failed") : waiting ? t("exercise.preparing") : x.state === "no_plan" && v.plan_state === "withheld" ? t("exercise.withheld") : t(`exercise.${x.state}`), tone: TONE[x.state],
     time: x.slot ? slotTime(x.slot, lang, hour12) : null,
     place: x.slot && known(`place.${x.slot.place}`) ? t(`place.${x.slot.place}`) : null,
     sessions: x.sessions.map(s => `${say(s.name, lang)} · ${minutes(s.remaining_minutes ?? s.minutes ?? 0)}`),

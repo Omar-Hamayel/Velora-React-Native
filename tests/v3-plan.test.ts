@@ -114,7 +114,7 @@ describe("general education and measurements", () => {
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe("Bearer synthetic-token");
     fetchMock.mockResolvedValueOnce(ok(response({})));
     await v3.getPlanV3(true);
-    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/v3/plans?refresh=true");
+    expect(String(fetchMock.mock.calls[1][0])).toContain("/api/v3/plans?wait=false&refresh=true");
   });
   it("has the new strings in English and Arabic", () => {
     const en = (resources.en.translation as any).v3, ar = (resources.ar.translation as any).v3;

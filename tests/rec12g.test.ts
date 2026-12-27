@@ -10,7 +10,7 @@ describe('REC-12G generation reads and Today rows',()=>{
   state.token='a';vi.useFakeTimers();const api=vi.mocked(apiRequest);api.mockReset();
   api.mockRejectedValueOnce(new ApiError('busy',409)).mockResolvedValueOnce({status:'generated'});
   try {const pending=getPlanV3(true);await vi.advanceTimersByTimeAsync(2000);expect(await pending).toEqual({status:'generated'});
-   expect(api.mock.calls.map(x=>x[0])).toEqual(['/api/v3/plans?refresh=true','/api/v3/plans']);}
+   expect(api.mock.calls.map(x=>x[0])).toEqual(['/api/v3/plans?wait=false&refresh=true','/api/v3/plans?wait=false']);}
   finally {vi.useRealTimers();}
  });
  it('does not repeat failed generation reads indefinitely',async()=>{

@@ -6,7 +6,7 @@
 // - the generated plan and the user's activity history as further tabs;
 // - verified general education only when a category has no personalised item (no generic paragraphs otherwise).
 // Developer research views moved to Profile > Developer settings.
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { Text } from "../components/LocalizedText";
@@ -28,7 +28,8 @@ import { CATEGORY_ICON } from "../v3/RecommendationCard";
 import { situationLine, type MissingField } from "../v3/plan";
 import { categoryCounts, updatedLine } from "../v3/experience";
 import type { Lang } from "../v3/display";
-import { Card, Chip, COLORS, Header, IconButton, s } from "../v3/ui";
+import { planWait, planWaitText } from "../v3/generation";
+import { Button, Card, Chip, COLORS, Header, IconButton, s } from "../v3/ui";
 
 export type RecommendationsTab = Category | "plan" | "activity";
 
@@ -60,6 +61,7 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [planLoading, setPlanLoading] = useState(false);
 
   const load = useCallback(async (refresh = false) => {
     if (refresh) setRefreshing(true); else setLoading(true);
@@ -77,15 +79,21 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  // REC19-B: the plan has its own loading state, so the lists stay usable while it is made. Only the newest request may show its result.
+  const planRequest = useRef(0), planAsked = useRef(false);
+  useEffect(() => () => { planRequest.current++; planAsked.current = false; }, []);
   const loadPlan = useCallback(async (refresh = false) => {
-    setLoading(true); setError(null);
-    try { setPlan(await getPlanV3(refresh)); }
-    catch (e) { setError(e instanceof ApiError && e.status === 404 ? translate("v3.status.unavailable") : (e as Error).message); }
-    finally { setLoading(false); }
+    const mine = ++planRequest.current;
+    setPlanLoading(true); setPlan(null); setError(null);
+    try {
+      const p = await getPlanV3(refresh, state => { if (mine !== planRequest.current) return false; setPlan(state); });
+      if (mine === planRequest.current) setPlan(p);
+    } catch (e) { if (mine === planRequest.current) setError(e instanceof ApiError && e.status === 404 ? translate("v3.status.unavailable") : (e as Error).message); }
+    finally { if (mine === planRequest.current) setPlanLoading(false); }
   }, []);
   // REC18: coming back after saving a requested value needs no forced generation: the changed record has a new fingerprint,
   // so the server computes once and every other reader of the same record gets that result.
-  useEffect(() => { if (tab === "plan" && !plan) void loadPlan(); }, [tab, plan, loadPlan]);
+  useEffect(() => { if (tab === "plan" && !planAsked.current) { planAsked.current = true; void loadPlan(); } }, [tab, loadPlan]);
   // REC13B-W: synchronised measurements that changed the recommendation context reload this screen's content.
   useMeasurementsChanged(() => { void load(); if (plan) void loadPlan(); });
 
@@ -99,6 +107,7 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
       return true;
     } catch (e) { setError((e as Error).message); return false; }
   };
+  const wait = planWait(plan?.status, plan?.generation);
   const counts = categoryCounts(data);
   const updated = updatedLine(data?.requested_at, lang);
   const sit = situationLine(data?.situation);
@@ -119,11 +128,15 @@ export default function RecommendationsV3Screen({ onBack, onOpenProfile, initial
         {(!!updated || !!sit) && (
           <Text style={s.caption} testID="recommendations-updated">{[updated, data?.cached ? translate("experience.cachedNote") : null, sit]
             .filter(Boolean).join(" · ")}</Text>)}
-        {loading && <View style={{ gap: 8, paddingVertical: 12 }}><ActivityIndicator color={COLORS.teal} accessibilityLabel={translate("common.loading")} />
-          {(updating || tab === "plan") && <Text testID="recommendations-updating" style={[s.caption, { textAlign: "center" }]}>{translate("rec18.missing.updating")}</Text>}</View>}
+        {tab === "plan" && (planLoading || !!wait) && <Card><View style={{ gap: 8, paddingVertical: 4 }}>
+          {planLoading && <ActivityIndicator color={COLORS.teal} accessibilityLabel={translate("common.loading")} />}
+          {!!wait && <Text testID={`plan-generation-${wait}`} style={[s.text, { textAlign: "center" }]}>{planWaitText(wait)}</Text>}
+          {!planLoading && <Button kind="ghost" icon="refresh-outline" label={translate("common.retry")} onPress={() => void loadPlan(true)} />}</View></Card>}
+        {loading && tab !== "plan" && <View style={{ gap: 8, paddingVertical: 12 }}><ActivityIndicator color={COLORS.teal} accessibilityLabel={translate("common.loading")} />
+          {updating && <Text testID="recommendations-updating" style={[s.caption, { textAlign: "center" }]}>{translate("rec18.missing.updating")}</Text>}</View>}
         {error && <ErrorBanner message={error} />}
         {tab === "activity" && <ActivityList entries={activity} lang={lang} />}
-        {!loading && tab === "plan" && plan && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} onOpenProfile={f => onOpenProfile(f, "plan")} />}
+        {tab === "plan" && plan && !wait && <PlanView data={plan} lang={lang} onRefresh={() => void loadPlan(true)} onOpenProfile={f => onOpenProfile(f, "plan")} />}
         {!loading && isCategory && data && (
           <RecommendationBoard data={data} category={tab as Category} lang={lang} marks={marks} onFeedback={feedback}
             onOpenProfile={f => onOpenProfile(f, tab)} />)}

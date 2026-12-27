@@ -32,7 +32,8 @@
   "indoor": "Indoors instead: {{name}}",
   "otherTimes": "Other times today: {{list}}",
   "recorded": "Already recorded today: {{n}} min",
-  "stop": "When to stop"
+  "stop": "When to stop",
+  "failed": "Your new plan could not be prepared"
  },
  "place": {
   "indoor": "indoors",
@@ -217,5 +218,13 @@
  "day3": "Thursday",
  "day4": "Friday",
  "day5": "Saturday",
- "day6": "Sunday"
+ "day6": "Sunday",
+ "generation": {
+  "waiting": "Your plan is waiting for its turn. Your other recommendations are ready.",
+  "running": "Your plan is being prepared. This usually takes less than half a minute.",
+  "retrying": "Preparing your plan did not work yet. It is being tried again.",
+  "superseded": "Your health information changed, so a new plan is being prepared.",
+  "failed": "Your new plan could not be prepared. Your saved information is safe.",
+  "short": "Not up to date"
+ }
 }

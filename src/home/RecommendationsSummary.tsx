@@ -33,17 +33,19 @@ export default function RecommendationsSummary({ onOpen, onRecs, safetyShown = f
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<Record<string, FeedbackAction>>({});
-  const mounted = useRef(true);
+  const mounted = useRef(true), request = useRef(0);
 
   const load = useCallback(async (refresh = false) => {
+    const mine = ++request.current;
     if (refresh) setRefreshing(true);
     setError(null);
     try {
-      const [r, p] = await Promise.all([
-        getRecommendationsV3(CATEGORIES, refresh),
-        getPlanV3(refresh).catch(err => (err instanceof ApiError && err.status === 404 ? null : null))]);
-      if (!mounted.current) return;
-      setRecs(r); setPlan(p); onRecs?.(r);
+      const r = await getRecommendationsV3(CATEGORIES, refresh);
+      if (!mounted.current || mine !== request.current) return;
+      setRecs(r); onRecs?.(r);
+      // REC19-B: the lists are shown at once; the plan of an earlier record is not kept while a new one is made
+      void getPlanV3(refresh, p => { if (!mounted.current || mine !== request.current) return false; setPlan(p); }).catch(() => null)
+        .then(p => { if (mounted.current && mine === request.current) setPlan(p); });
     } catch (e) { if (mounted.current) setError((e as Error).message); }
     finally { if (mounted.current) { setLoading(false); setRefreshing(false); } }
   }, [onRecs]);
